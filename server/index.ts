@@ -293,6 +293,8 @@ app.put(
   '/api/projects/:id',
   wrap((req) => {
     const current = loadProject(pid(req));
+    if (!Number.isSafeInteger(req.body?.rev)) throw Object.assign(new Error('A project revision is required.'), { status: 400 });
+    if (req.body.rev !== (current.rev ?? 0)) throw Object.assign(new Error('The project changed elsewhere. Your edits have not been saved.'), { status: 409 });
     // Assets are owned by the server (imports, proxies); the editor only sends the timeline.
     const next: Project = { ...req.body, id: current.id, assets: current.assets, rev: current.rev, createdAt: current.createdAt };
     saveProject(next, origin(req));
@@ -518,16 +520,20 @@ app.post(
       return t;
     };
     return startJob('captions', p.id, async (update) => {
+      const source = src.clips.map(({ id, text }) => ({ id, text: text || '' }));
       const texts = await translateLines(
-        src.clips.map((c) => c.text || ''),
+        source.map((c) => c.text),
         to,
         from,
         update,
       );
       const track = mutate(p.id, (draft) => {
+        const live = needCaptionTrack(draft, src.id);
+        if (live.lang !== src.lang || live.clips.length !== source.length || live.clips.some((clip, i) => clip.id !== source[i].id || (clip.text || '') !== source[i].text)) {
+          throw new Error('The captions changed while they were being translated. Translate again.');
+        }
         // keepOriginal: the translation goes on its own caption layer above the original, for two-language captions.
-        const target = b.keepOriginal ? copyCaptionTrack(draft, src.id, `${src.name} (${CAPTION_LANGS[to].name})`) : needCaptionTrack(draft, src.id);
-        if (target.clips.length !== texts.length) throw new Error('The captions changed while they were being translated. Translate again.');
+        const target = b.keepOriginal ? copyCaptionTrack(draft, src.id, `${live.name} (${CAPTION_LANGS[to].name})`) : live;
         return setCaptionTexts(draft, target.id, texts, to);
       });
       return { trackId: track.id, captions: track.clips.length, language: to, keptOriginal: !!b.keepOriginal, preview: track.clips.slice(0, 5).map((c) => c.text) };

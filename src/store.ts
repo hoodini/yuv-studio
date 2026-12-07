@@ -56,26 +56,42 @@ interface State {
 
 let saveTimer: any;
 let toastTimer: any;
+let dirty = false;
+let pendingSave: Promise<void> | undefined;
+
 function scheduleSave() {
+  dirty = true;
   clearTimeout(saveTimer);
   useStore.setState({ saving: true });
   saveTimer = setTimeout(async () => {
-    const p = useStore.getState().project;
-    if (!p) return;
-    try {
-      await api.save(p);
-    } catch (e: any) {
-      useStore.getState().notify(String(e.message));
-    }
-    useStore.setState({ saving: false });
+    await flushSave().catch(() => {});
   }, 350);
 }
 /** Push pending edits to the server now. Call before asking the server to edit the project itself. */
 export async function flushSave() {
   clearTimeout(saveTimer);
-  const p = useStore.getState().project;
-  if (p) await api.save(p);
-  useStore.setState({ saving: false });
+  if (!dirty) return;
+  pendingSave ??= saveDraft().catch((error: Error) => {
+    useStore.getState().notify(error.message);
+    throw error;
+  }).finally(() => {
+    pendingSave = undefined;
+    useStore.setState({ saving: false });
+  });
+  await pendingSave;
+}
+
+async function saveDraft() {
+  while (dirty) {
+    const draft = useStore.getState().project;
+    if (!draft) return;
+    const { rev } = await api.save({ ...draft, rev: draft.rev ?? 0 });
+    const current = useStore.getState().project;
+    if (!current || current.id !== draft.id) return;
+    // Edits made during the request build on this draft and use the accepted revision.
+    dirty = current !== draft;
+    useStore.setState({ project: { ...current, rev } });
+  }
 }
 const afterChange = (p: Project) => playback.setDuration(projectDuration(p));
 
@@ -113,7 +129,9 @@ export const useStore = create<State>((set, get) => ({
     if (review) get().edit((p) => syncChanges(p, review.before, changes));
   },
   open: async (id) => {
+    await flushSave();
     const project = await api.load(id);
+    await flushSave();
     localStorage.setItem('studio.project', id);
     history.replaceState(null, '', `?project=${id}`);
     set({ project, selection: [], past: [], future: [], review: null, hoverChange: null, drawing: false, marks: null });
@@ -123,9 +141,10 @@ export const useStore = create<State>((set, get) => ({
   },
   reload: async () => {
     const cur = get().project;
-    if (!cur) return;
+    if (!cur || dirty) return;
     const project = await api.load(cur.id);
-    agentFx.diff(get().project, project);
+    if (dirty || get().project !== cur) return;
+    agentFx.diff(cur, project);
     set({ project, selection: get().selection.filter((id) => project.tracks.some((t) => t.clips.some((c) => c.id === id))) });
     afterChange(project);
   },
@@ -145,7 +164,7 @@ export const useStore = create<State>((set, get) => ({
   undo: () => {
     const { past, project, future } = get();
     if (!past.length || !project) return;
-    const prev: Project = { ...JSON.parse(past[past.length - 1]), assets: project.assets };
+    const prev: Project = { ...JSON.parse(past[past.length - 1]), assets: project.assets, rev: project.rev };
     set({ project: prev, past: past.slice(0, -1), future: [JSON.stringify(project), ...future] });
     afterChange(prev);
     scheduleSave();
@@ -153,7 +172,7 @@ export const useStore = create<State>((set, get) => ({
   redo: () => {
     const { past, project, future } = get();
     if (!future.length || !project) return;
-    const next: Project = { ...JSON.parse(future[0]), assets: project.assets };
+    const next: Project = { ...JSON.parse(future[0]), assets: project.assets, rev: project.rev };
     set({ project: next, future: future.slice(1), past: [...past, JSON.stringify(project)] });
     afterChange(next);
     scheduleSave();
@@ -170,10 +189,12 @@ export const useStore = create<State>((set, get) => ({
 /** Live updates: edits made through the API or MCP, and job progress. */
 export function connectEvents() {
   const es = new EventSource('/api/events');
-  es.addEventListener('project', (e) => {
+  es.addEventListener('project', async (e) => {
     const d = JSON.parse((e as MessageEvent).data);
+    if (d.origin === clientId || d.id !== useStore.getState().project?.id) return;
+    await pendingSave?.catch(() => {});
     const s = useStore.getState();
-    if (d.id === s.project?.id && d.origin !== clientId) void s.reload();
+    if (s.project && d.id === s.project.id && d.rev > (s.project.rev ?? 0)) void s.reload();
   });
   es.addEventListener('activity', (e) => {
     const a: Activity = JSON.parse((e as MessageEvent).data);

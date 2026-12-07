@@ -69,34 +69,67 @@ export function AgentTab() {
   /** Voice note: recording, then being transcribed by the studio's own engine. */
   const [voice, setVoice] = useState<'' | 'rec' | 'text'>('');
   const rec = useRef<MediaRecorder | null>(null);
+  const voiceSession = useRef<{ stream?: MediaStream } | null>(null);
+  useEffect(() => () => {
+    voiceSession.current?.stream?.getTracks().forEach((track) => track.stop());
+    voiceSession.current = null;
+    rec.current = null;
+  }, []);
+
   const toggleVoice = async () => {
-    if (voice === 'rec') return void rec.current?.stop();
-    if (voice) return;
+    if (rec.current?.state === 'recording') return void rec.current.stop();
+    if (voiceSession.current) return;
+    const session: { stream?: MediaStream } = {};
+    voiceSession.current = session;
+    const release = () => {
+      if (voiceSession.current !== session) return;
+      voiceSession.current = null;
+      rec.current = null;
+      setVoice('');
+    };
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
+      if (voiceSession.current !== session) return;
+      release();
       return useStore.getState().notify(L('אין גישה למיקרופון. צריך לאשר אותה בדפדפן.', 'No access to the microphone. Allow it in the browser.'));
     }
+    if (voiceSession.current !== session) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    session.stream = stream;
     const chunks: Blob[] = [];
-    const r = new MediaRecorder(stream);
-    rec.current = r;
+    let r: MediaRecorder;
+    try {
+      r = new MediaRecorder(stream);
+      rec.current = r;
+      r.start();
+    } catch (error) {
+      stream.getTracks().forEach((track) => track.stop());
+      release();
+      useStore.getState().notify(String(error));
+      return;
+    }
     r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     r.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop());
+      if (voiceSession.current !== session) return;
       setVoice('text');
       try {
         const res = await fetch(`/api/voice-note?lang=${isHe ? 'he' : 'en'}`, { method: 'POST', headers: { 'content-type': r.mimeType || 'audio/webm' }, body: new Blob(chunks, { type: r.mimeType || 'audio/webm' }) });
         const data = await res.json().catch(() => ({}));
+        if (voiceSession.current !== session) return;
         if (!res.ok) throw new Error(data.error || res.statusText);
         if (data.text) setText((cur) => (cur.trim() ? `${cur.trim()} ${data.text}` : data.text));
         else useStore.getState().notify(L('לא נשמע דיבור בהקלטה', 'No speech was heard in the recording'));
       } catch (e: any) {
-        useStore.getState().notify(String(e.message || e));
+        if (voiceSession.current === session) useStore.getState().notify(String(e.message || e));
+      } finally {
+        release();
       }
-      setVoice('');
     };
-    r.start();
     setVoice('rec');
   };
   const saveRules = (rules: string[]) => void save({ rules });
