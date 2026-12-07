@@ -12,6 +12,7 @@ import { AgentFx } from '../components/AgentFx';
 import { AgentTab } from '../components/AgentTab';
 import { Stage } from '../components/Stage';
 import { connectEvents, flushSave, useStore } from '../store';
+import { pro } from '../proSlot';
 import { takeShared } from './share';
 import './mobile.css';
 
@@ -171,6 +172,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const toDesktop = useDesktop();
+  const [reel, setReel] = useState(false);
 
   const start = async (file: File) => {
     setError('');
@@ -242,6 +244,11 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
               <Plus size={22} /> {t('newVideo')}
             </button>
             <p className="m-hint">{t('newHint')}</p>
+            {pro && (
+              <button className="m-cta m-reel" onClick={() => setReel(true)}>
+                <Sparkles size={20} /> {he ? 'סרטון אוטומטי מכמה קליפים' : 'Auto reel from many clips'}
+              </button>
+            )}
           </>
         )}
         {error && <p className="m-error" dir="auto">{t('failed')}: {error}</p>}
@@ -266,6 +273,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
         )}
       </section>
 
+      {reel && pro && <pro.ReelWizard onClose={() => setReel(false)} onDone={onOpen} />}
       <footer className="m-foot">
         <button className="m-link" onClick={toDesktop}>
           <Monitor size={16} /> {t('fullEditor')}

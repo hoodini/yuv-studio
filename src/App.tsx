@@ -1,4 +1,5 @@
-import { Bot, Check, ChevronDown, Download, FolderPlus, Loader2, Plug, Trash2, X } from 'lucide-react';
+import { Bot, Check, ChevronDown, Download, FolderPlus, Loader2, Plug, Sparkles, Trash2, X } from 'lucide-react';
+import { pro } from './proSlot';
 import { useEffect, useRef, useState } from 'react';
 import { setProjectSettings } from '../shared/ops';
 import { EXPORT_PRESETS } from '../shared/presets';
@@ -24,10 +25,11 @@ import { connectEvents, flushSave, useStore } from './store';
 function ProjectMenu() {
   const project = useStore((s) => s.project)!;
   const { open, edit, checkpoint } = useStore.getState();
-  const { t } = useT();
+  const { t, isHe } = useT();
   const [show, setShow] = useState(false);
   const [list, setList] = useState<{ id: string; name: string; clips: number }[]>([]);
   const [newOpen, setNewOpen] = useState(false);
+  const [reelOpen, setReelOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!show) return;
@@ -59,6 +61,11 @@ function ProjectMenu() {
           <button className="menu-item strong" onClick={create}>
             <FolderPlus size={16} /> {t('newProject')}
           </button>
+          {pro && (
+            <button className="menu-item strong" onClick={() => (setShow(false), setReelOpen(true))}>
+              <Sparkles size={16} /> {isHe ? 'סרטון אוטומטי' : 'Auto reel'}
+            </button>
+          )}
           <div className="menu-list">
             {list.map((p) => (
               <button key={p.id} className={`menu-item${p.id === project.id ? ' active' : ''}`} onClick={async () => (await flushSave(), await open(p.id), setShow(false))}>
@@ -73,6 +80,7 @@ function ProjectMenu() {
         </div>
       )}
       {newOpen && <NewProjectDialog onClose={() => setNewOpen(false)} />}
+      {reelOpen && pro && <pro.ReelWizard onClose={() => setReelOpen(false)} />}
     </div>
   );
 }

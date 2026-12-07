@@ -126,6 +126,8 @@ export interface SpeakOptions {
   text: string;
   voiceId?: string;
   voiceName?: string;
+  /** Make this voice the default for next time (default true). False for a one-off voice. */
+  remember?: boolean;
   language?: string;
   speed?: number;
   emotion?: string;
@@ -171,7 +173,7 @@ export async function speak(projectId: string, o: SpeakOptions, origin = 'server
     fs.rmSync(file, { force: true });
     throw e;
   }
-  if (o.voiceId && o.voiceId !== c.voiceId) saveSettings({ voice: { voiceId: o.voiceId, voiceName: o.voiceName || '' } });
+  if (o.remember !== false && o.voiceId && o.voiceId !== c.voiceId) saveSettings({ voice: { voiceId: o.voiceId, voiceName: o.voiceName || '' } });
   const place = o.addToTimeline ?? o.start != null;
   const clip = place ? mutate(projectId, (p) => addMediaClip(p, asset.id, { start: o.start, trackId: o.trackId }), origin) : undefined;
   return { asset, clip, voiceId, language, model: c.model, characters: text.length };

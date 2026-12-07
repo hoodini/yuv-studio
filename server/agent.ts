@@ -121,17 +121,29 @@ export function textModel(): { ok: true; label: string; model: string } | { ok: 
   return { ok: true, label: info.label, model };
 }
 
-/** One request, one text answer, with the AI tab's provider and model (no tools). Used for translation. */
-export async function completeText(system: string, user: string, signal?: AbortSignal): Promise<string> {
+/** Whether the AI tab's provider can read images (frames of a video). */
+export const modelSeesImages = () => SEES_IMAGES.has(loadAgentSettings().provider);
+
+export interface CompleteOpts {
+  /** JPEG images (base64, no data: prefix) shown to the model before the text. Needs a provider that sees images. */
+  images?: string[];
+  effort?: 'low' | 'medium' | 'high';
+}
+
+/** One request, one text answer, with the AI tab's provider and model (no tools). Used for translation and analysis. */
+export async function completeText(system: string, user: string, signal?: AbortSignal, opts: CompleteOpts = {}): Promise<string> {
   const ready = textModel();
   if (!ready.ok) throw Object.assign(new Error(ready.error), { status: 400 });
   const s = loadAgentSettings();
   const info = PROVIDERS[s.provider];
   const key = keyFor(s, s.provider);
+  const images = opts.images?.length ? opts.images : null;
+  if (images && !SEES_IMAGES.has(s.provider)) throw Object.assign(new Error(`${info.label} cannot read images. Pick Anthropic, OpenAI, xAI or OpenRouter in the AI agent tab.`), { status: 400 });
   if (s.provider === 'anthropic') {
     const client = new Anthropic({ apiKey: key });
+    const content: any = images ? [...images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text: user }] : user;
     try {
-      const res: any = await client.messages.create({ model: ready.model, max_tokens: 16000, system, messages: [{ role: 'user', content: user }], output_config: { effort: 'low' } } as any, { signal });
+      const res: any = await (client.messages.stream({ model: ready.model, max_tokens: 32000, system, messages: [{ role: 'user', content }], output_config: { effort: opts.effort || 'low' } } as any, { signal }) as any).finalMessage();
       if (res.stop_reason === 'refusal') throw new Error('The model declined to translate this text.');
       return res.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
     } catch (e) {
@@ -146,7 +158,14 @@ export async function completeText(system: string, user: string, signal?: AbortS
     method: 'POST',
     headers,
     signal,
-    body: JSON.stringify({ model: ready.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0.2 }),
+    body: JSON.stringify({
+      model: ready.model,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: images ? [...images.map((d) => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${d}` } })), { type: 'text', text: user }] : user },
+      ],
+      temperature: 0.2,
+    }),
   }).catch((e) => {
     throw Object.assign(new Error(info.local ? `Could not reach ${info.label} at ${baseFor(s)}. Is it running?` : `Could not reach ${info.label}: ${e?.message || e}`), { status: 502 });
   });

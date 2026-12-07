@@ -921,6 +921,14 @@ app.post('/mcp', async (req, res) => {
 });
 app.all('/mcp', (_req, res) => void res.status(405).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Use POST' }, id: null }));
 
+// ---------- pro features (private edition only) ----------
+// server/pro is not part of the open-source edition; there the folder is simply missing.
+if (fs.existsSync(path.join(ROOT, 'server', 'pro', 'index.ts'))) {
+  const spec = './pro/index.ts';
+  const pro = await import(spec);
+  pro.mount(app, { wrap, pid });
+}
+
 // ---------- the editor UI ----------
 
 if (DEV) {
