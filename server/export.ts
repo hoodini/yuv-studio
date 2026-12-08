@@ -10,7 +10,7 @@ import { watermarkRect, BLUR_PX, SPIN_DEG, ZOOMING, mediaRect } from '../shared/
 import { brandCardRanges } from '../shared/brand';
 import { EXPORT_PRESETS } from '../shared/presets';
 import { overlaySegments, textBands } from '../shared/renderText';
-import type { Clip, Ease, Keyframe, Project, Transition } from '../shared/types';
+import type { Asset, Clip, Ease, Keyframe, Project, Transition } from '../shared/types';
 import { audioFades, clipEnd, projectDuration, uid } from '../shared/types';
 import { FFMPEG, hasNvenc, run } from './media';
 import { DIRS } from './store';
@@ -31,7 +31,23 @@ export interface ExportOpts {
   reframe?: 'fit' | 'fill';
 }
 
-const n = (v: number) => (Math.round(v * 10000) / 10000).toString();
+// A non-finite value would print as "NaN" (or "Infinity") into a filter string, where it is at best a hard failure and at
+// worst part of an expression. Every number that reaches a filter goes through here, so the string can only hold digits.
+const n = (v: number) => (Number.isFinite(v) ? (Math.round(v * 10000) / 10000).toString() : '0');
+
+/**
+ * A number that is safe to splice into an ffmpeg filter description. Project JSON is a file on disk that a client can
+ * write over REST (`PUT /api/projects/:id` stores the body as-is), so a field that ends up in a filter string cannot be
+ * trusted to be a number. A `;` or `:` in such a value starts a new filter or option: `;movie=<path>` reads any file the
+ * server can read, or fetches any URL, from inside ffmpeg, which is why this is not only a cosmetic check.
+ *
+ * Returns `fallback` for anything that is not a finite number, and clamps to [lo, hi].
+ */
+const safeNum = (v: unknown, lo: number, hi: number, fallback: number): number => {
+  const x = typeof v === 'number' ? v : Number(v);
+  if (!Number.isFinite(x)) return fallback;
+  return Math.min(hi, Math.max(lo, x));
+};
 const ff = (p: string) => p.replace(/\\/g, '/');
 
 function findBrowser() {
@@ -108,8 +124,12 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const preset = opts.preset ? EXPORT_PRESETS.find((x) => x.id === opts.preset) : undefined;
   if (opts.preset && !preset) throw Object.assign(new Error(`Unknown preset "${opts.preset}". Presets: ${EXPORT_PRESETS.map((x) => x.id).join(', ')}`), { status: 400 });
   if (preset) opts = { ...opts, width: preset.width, height: preset.height, fps: opts.fps || preset.fps };
-  if (opts.fps) p.fps = opts.fps;
-  const { width: W, height: H, fps } = p;
+  // Coerce and bound first: these three are spliced into the lavfi description below, so they have to be numbers
+  // before they become part of a filter string.
+  if (opts.fps != null) p.fps = safeNum(opts.fps, 1, 120, p.fps);
+  const W = safeNum(p.width, 16, 7680, 1920);
+  const H = safeNum(p.height, 16, 7680, 1080);
+  const fps = safeNum(p.fps, 1, 120, 30);
   const total = projectDuration(p);
   if (total <= 0) throw new Error('The timeline is empty, there is nothing to export');
   const totalFrames = Math.ceil(total * fps - 1e-6);
@@ -149,8 +169,100 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   let label = 0;
   const k = Math.min(W, H) / 1080;
 
-  const audioChain = (idx: number, clip: Clip) => {
-    const f: string[] = ['asetpts=PTS-STARTPTS'];
+  // One input per asset, or per run of nearby uses of it, instead of one per clip: a file used by N clips is opened
+  // and decoded once, and each clip is cut out of that stream with trim / atrim. The work then follows the footage
+  // the timeline actually uses rather than how many clips point at it.
+  interface Use {
+    clip: Clip;
+    asset: Asset;
+    /** The part of the source this clip reads. */
+    from: number;
+    to: number;
+    /** The clip reads this input's picture stream / sound stream. */
+    v: boolean;
+    a: boolean;
+  }
+  const uses = new Map<string, Use[]>();
+  const use = (asset: Asset, clip: Clip, v: boolean, a: boolean) => {
+    const list = uses.get(asset.id) || [];
+    // A hand-written project file can carry any speed; a sane one keeps the input span meaningful.
+    const speed = Math.max(0.01, clip.speed || 1);
+    list.push({ clip, asset, from: clip.in, to: clip.in + clip.duration * speed, v, a });
+    uses.set(asset.id, list);
+  };
+  for (const track of p.tracks) {
+    if (track.kind === 'audio') {
+      if (track.muted) continue;
+      for (const clip of track.clips) {
+        const asset = p.assets.find((a) => a.id === clip.assetId);
+        if (!asset || clip.muted || clip.volume <= 0 || clip.duration <= 0) continue;
+        use(asset, clip, false, true);
+      }
+      continue;
+    }
+    if (track.kind !== 'video') continue;
+    for (const clip of track.clips) {
+      const asset = p.assets.find((a) => a.id === clip.assetId);
+      if (!asset) continue;
+      // A clip of length 0 has nothing to show or play, and a `trim` of zero length is not "no frames": ffmpeg reads
+      // it as no limit and would keep the whole rest of the file, adding a full extra copy to the picture and the mix.
+      if (clip.duration <= 0) continue;
+      const audible = asset.hasAudio && !clip.muted && !track.muted && clip.volume > 0;
+      if (track.hidden && !audible) continue;
+      // A still is looped for exactly the clip's length: it costs the clip, not the file, so it keeps its own input.
+      if (clip.type === 'image') continue;
+      use(asset, clip, !track.hidden, audible);
+    }
+  }
+
+  // Clips of one asset share an input while reading it once from the first in point to the last is about what
+  // they would read anyway. A second per extra clip in the run covers the seek the input no longer does. Without
+  // this, three clips at 0 s, 5 s and 25 s of a minute of footage would decode the whole file for 3 s of picture.
+  const SEEK_COST = 1;
+  const source = new Map<Clip, { idx: number; v?: string; a?: string; from: number }>();
+  for (const list of uses.values()) {
+    list.sort((x, y) => x.from - y.from || x.to - y.to);
+    const groups: Use[][] = [];
+    for (const u of list) {
+      const g = groups[groups.length - 1];
+      if (g) {
+        const from = g[0].from;
+        const to = Math.max(u.to, ...g.map((x) => x.to));
+        const read = g.reduce((s, x) => s + (x.to - x.from), 0) + (u.to - u.from);
+        if (to - from <= read + SEEK_COST * g.length) {
+          g.push(u);
+          continue;
+        }
+      }
+      groups.push([u]);
+    }
+    for (const g of groups) {
+      const from = g[0].from;
+      const span = Math.max(...g.map((x) => x.to)) - from;
+      // The seek still starts the input at the earliest in point, so a deep in point stays as cheap as it is today.
+      // ffmpeg's built-in VP9 decoder drops the alpha channel; libvpx keeps it.
+      const alpha = g[0].asset.alpha ? ['-c:v', 'libvpx-vp9'] : [];
+      const idx = addInput(...alpha, '-ss', n(from), '-t', n(span), '-i', g[0].asset.path);
+      // One stream per clip that reads it; a single reader takes the only stream directly, because `split=1` is
+      // rejected. The clip's own trim happens in its chain, where it can also restore the clip's timeline.
+      const branches = (stream: 'v' | 'a', list: Use[], tag: string) => {
+        if (list.length <= 1) return list.length === 1 ? [`[${idx}:${stream}]`] : [];
+        const names = list.map((_, i) => `[${tag}${i}]`);
+        filters.push(`[${idx}:${stream}]${stream === 'v' ? 'split' : 'asplit'}=${list.length}${names.join('')}`);
+        return names;
+      };
+      const vs = branches('v', g.filter((x) => x.v), `g${idx}v`);
+      const as = branches('a', g.filter((x) => x.a), `g${idx}a`);
+      let vi = 0;
+      let ai = 0;
+      for (const x of g) source.set(x.clip, { idx, v: x.v ? vs[vi++] : undefined, a: x.a ? as[ai++] : undefined, from });
+    }
+  }
+
+  const audioChain = (src: string, clip: Clip, from: number) => {
+    // Cut the clip out of the shared input first, then speed it up. Doing the cut before anything else makes the
+    // samples identical to the ones `-ss` / `-t` on the input would have handed over.
+    const f: string[] = [`atrim=start=${n(clip.in - from)}:duration=${n(clip.duration * clip.speed)}`, 'asetpts=PTS-STARTPTS'];
     let s = clip.speed;
     while (s < 0.5) (f.push('atempo=0.5'), (s /= 0.5));
     while (s > 2) (f.push('atempo=2'), (s /= 2));
@@ -162,7 +274,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
     if (fout > 0) f.push(`afade=t=out:st=${n(Math.max(0, clip.duration - fout))}:d=${n(fout)}`);
     f.push(`adelay=${Math.round(clip.start * 1000)}:all=1`);
     const out = `[a${label++}]`;
-    filters.push(`[${idx}:a]${f.join(',')}${out}`);
+    filters.push(`${src}${f.join(',')}${out}`);
     audio.push(out);
   };
 
@@ -173,8 +285,10 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       if (track.muted) continue;
       for (const clip of track.clips) {
         const asset = p.assets.find((a) => a.id === clip.assetId);
-        if (!asset || clip.muted || clip.volume <= 0) continue;
-        audioChain(addInput('-ss', n(clip.in), '-t', n(clip.duration * clip.speed), '-i', asset.path), clip);
+        if (!asset || clip.muted || clip.volume <= 0 || clip.duration <= 0) continue;
+        const src = source.get(clip);
+        if (!src?.a) continue;
+        audioChain(src.a, clip, src.from);
       }
       continue;
     }
@@ -184,17 +298,20 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
     for (const clip of track.clips) {
       const asset = p.assets.find((a) => a.id === clip.assetId);
       if (!asset) continue;
+      // A clip of length 0 has nothing to show or play. `-t 0` is not "no frames": ffmpeg reads it as no limit and
+      // passes the whole rest of the file, so a zero-length clip would add a full extra copy to the picture and to
+      // the mix. The editor cannot build one (it clamps to a frame), but a project written over the REST API can.
+      if (clip.duration <= 0) continue;
       const audible = asset.hasAudio && !clip.muted && !track.muted && clip.volume > 0;
       if (track.hidden && !audible) continue;
-      let idx: number;
-      if (clip.type === 'image') {
-        idx = /\.gif$/i.test(asset.path) ? addInput('-ignore_loop', '0', '-t', n(clip.duration), '-i', asset.path) : addInput('-loop', '1', '-framerate', String(fps), '-t', n(clip.duration), '-i', asset.path);
-      } else if (asset.alpha) {
-        // ffmpeg's built-in VP9 decoder drops the alpha channel; libvpx keeps it.
-        idx = addInput('-c:v', 'libvpx-vp9', '-ss', n(clip.in), '-t', n(clip.duration * clip.speed), '-i', asset.path);
-      } else idx = addInput('-ss', n(clip.in), '-t', n(clip.duration * clip.speed), '-i', asset.path);
-      if (audible) audioChain(idx, clip);
+      const src = source.get(clip);
+      // A hidden clip still needs its sound mixed in, so audio comes first; a still needs neither input nor sound.
+      if (audible && src?.a) audioChain(src.a, clip, src.from);
       if (track.hidden) continue;
+      if (!src && clip.type !== 'image') continue;
+      // A still is looped for exactly as long as it is on the timeline, so it costs the clip, not the file: it keeps
+      // its own input. Every moving picture comes from the one input its asset shares.
+      const idx = clip.type === 'image' ? (/\.gif$/i.test(asset.path) ? addInput('-ignore_loop', '0', '-t', n(clip.duration), '-i', asset.path) : addInput('-loop', '1', '-framerate', String(fps), '-t', n(clip.duration), '-i', asset.path)) : src!.idx;
 
       // Keyframes: the picture is prepared at its largest size, then shrunk frame by frame, so a zoom stays sharp.
       const kfs = clip.keyframes?.length ? clip.keyframes : null;
@@ -208,7 +325,11 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       const r = mediaRect(p, asset, clip, { ...first, scale: sMax });
       const w0 = Math.max(2, Math.round(r.w / 2) * 2);
       const h0 = Math.max(2, Math.round(r.h / 2) * 2);
-      const f: string[] = [`setpts=(PTS-STARTPTS)/${n(clip.speed)}`, `fps=${fps}`, `scale=${w0}:${h0}:flags=bicubic`, 'setsar=1'];
+      // Cut this clip out of the shared input. `src.from` is timeline zero of the input, so the trim starts at
+      // the clip's own in point. PTS-STARTPTS in the next setpts is then the first kept frame. A still has no
+      // source stream; its input is already exactly as long as the clip.
+      const f: string[] = clip.type === 'image' ? [] : [`trim=start=${n(clip.in - src!.from)}:duration=${n(clip.duration * clip.speed)}`];
+      f.push(`setpts=(PTS-STARTPTS)/${n(clip.speed)}`, `fps=${fps}`, `scale=${w0}:${h0}:flags=bicubic`, 'setsar=1');
       const { fx, tin, tout } = clip;
       const tf = first;
       if (fx.brightness !== 1) f.push(`colorchannelmixer=rr=${n(fx.brightness)}:gg=${n(fx.brightness)}:bb=${n(fx.brightness)}`);
@@ -301,7 +422,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       if (zoomIn || zoomOut || moveS) f.push(`scale=w='max(2,${n(cw)}*${zLocal})':h='max(2,${n(ch)}*${zLocal})':eval=frame`);
       f.push(`setpts=PTS+${n(clip.start)}/TB`);
       const v = `[v${label++}]`;
-      filters.push(`[${idx}:v]${f.join(',')}${v}`);
+      filters.push(`${clip.type === 'image' ? `[${idx}:v]` : src!.v}${f.join(',')}${v}`);
 
       const cx = kfs ? `(${keyExpr(kfs, (q) => q.x * W, main)})` : n(r.cx);
       const cy = kfs ? `(${keyExpr(kfs, (q) => q.y * H, main)})` : n(r.cy);
@@ -341,10 +462,12 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   if (textList) overlayText(textList, 'top');
   // Output size. Same shape as the project: a plain resize. Another shape (a preset, or width and height): reframe.
   let outW = 0;
-  let outH = opts.height && opts.height !== H ? Math.round(opts.height / 2) * 2 : 0;
-  if (opts.width && opts.height) {
-    outW = Math.round(opts.width / 2) * 2;
-    outH = Math.round(opts.height / 2) * 2;
+  const reqH = opts.height != null ? Math.round(safeNum(opts.height, 16, 7680, 0) / 2) * 2 : 0;
+  const reqW = opts.width != null ? Math.round(safeNum(opts.width, 16, 7680, 0) / 2) * 2 : 0;
+  let outH = reqH && reqH !== H ? reqH : 0;
+  if (reqW && reqH) {
+    outW = reqW;
+    outH = reqH;
     if (outW === W && outH === H) outW = outH = 0;
   }
   const sameShape = !outW || Math.abs(outW / outH - W / H) < 0.01;
