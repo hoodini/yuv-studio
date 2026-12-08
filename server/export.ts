@@ -31,7 +31,23 @@ export interface ExportOpts {
   reframe?: 'fit' | 'fill';
 }
 
-const n = (v: number) => (Math.round(v * 10000) / 10000).toString();
+// A non-finite value would print as "NaN" (or "Infinity") into a filter string, where it is at best a hard failure and at
+// worst part of an expression. Every number that reaches a filter goes through here, so the string can only hold digits.
+const n = (v: number) => (Number.isFinite(v) ? (Math.round(v * 10000) / 10000).toString() : '0');
+
+/**
+ * A number that is safe to splice into an ffmpeg filter description. Project JSON is a file on disk that a client can
+ * write over REST (`PUT /api/projects/:id` stores the body as-is), so a field that ends up in a filter string cannot be
+ * trusted to be a number. A `;` or `:` in such a value starts a new filter or option: `;movie=<path>` reads any file the
+ * server can read, or fetches any URL, from inside ffmpeg, which is why this is not only a cosmetic check.
+ *
+ * Returns `fallback` for anything that is not a finite number, and clamps to [lo, hi].
+ */
+const safeNum = (v: unknown, lo: number, hi: number, fallback: number): number => {
+  const x = typeof v === 'number' ? v : Number(v);
+  if (!Number.isFinite(x)) return fallback;
+  return Math.min(hi, Math.max(lo, x));
+};
 const ff = (p: string) => p.replace(/\\/g, '/');
 
 function findBrowser() {
@@ -108,8 +124,12 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const preset = opts.preset ? EXPORT_PRESETS.find((x) => x.id === opts.preset) : undefined;
   if (opts.preset && !preset) throw Object.assign(new Error(`Unknown preset "${opts.preset}". Presets: ${EXPORT_PRESETS.map((x) => x.id).join(', ')}`), { status: 400 });
   if (preset) opts = { ...opts, width: preset.width, height: preset.height, fps: opts.fps || preset.fps };
-  if (opts.fps) p.fps = opts.fps;
-  const { width: W, height: H, fps } = p;
+  // Coerce and bound first: these three are spliced into the lavfi description below, so they have to be numbers
+  // before they become part of a filter string.
+  if (opts.fps != null) p.fps = safeNum(opts.fps, 1, 120, p.fps);
+  const W = safeNum(p.width, 16, 7680, 1920);
+  const H = safeNum(p.height, 16, 7680, 1080);
+  const fps = safeNum(p.fps, 1, 120, 30);
   const total = projectDuration(p);
   if (total <= 0) throw new Error('The timeline is empty, there is nothing to export');
   const totalFrames = Math.ceil(total * fps - 1e-6);
@@ -442,10 +462,12 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   if (textList) overlayText(textList, 'top');
   // Output size. Same shape as the project: a plain resize. Another shape (a preset, or width and height): reframe.
   let outW = 0;
-  let outH = opts.height && opts.height !== H ? Math.round(opts.height / 2) * 2 : 0;
-  if (opts.width && opts.height) {
-    outW = Math.round(opts.width / 2) * 2;
-    outH = Math.round(opts.height / 2) * 2;
+  const reqH = opts.height != null ? Math.round(safeNum(opts.height, 16, 7680, 0) / 2) * 2 : 0;
+  const reqW = opts.width != null ? Math.round(safeNum(opts.width, 16, 7680, 0) / 2) * 2 : 0;
+  let outH = reqH && reqH !== H ? reqH : 0;
+  if (reqW && reqH) {
+    outW = reqW;
+    outH = reqH;
     if (outW === W && outH === H) outW = outH = 0;
   }
   const sameShape = !outW || Math.abs(outW / outH - W / H) < 0.01;
