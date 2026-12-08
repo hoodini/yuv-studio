@@ -173,7 +173,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       if (track.muted) continue;
       for (const clip of track.clips) {
         const asset = p.assets.find((a) => a.id === clip.assetId);
-        if (!asset || clip.muted || clip.volume <= 0) continue;
+        if (!asset || clip.muted || clip.volume <= 0 || clip.duration <= 0) continue;
         audioChain(addInput('-ss', n(clip.in), '-t', n(clip.duration * clip.speed), '-i', asset.path), clip);
       }
       continue;
@@ -184,6 +184,10 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
     for (const clip of track.clips) {
       const asset = p.assets.find((a) => a.id === clip.assetId);
       if (!asset) continue;
+      // A clip of length 0 has nothing to show or play. `-t 0` is not "no frames": ffmpeg reads it as no limit and
+      // passes the whole rest of the file, so a zero-length clip would add a full extra copy to the picture and to
+      // the mix. The editor cannot build one (it clamps to a frame), but a project written over the REST API can.
+      if (clip.duration <= 0) continue;
       const audible = asset.hasAudio && !clip.muted && !track.muted && clip.volume > 0;
       if (track.hidden && !audible) continue;
       let idx: number;
