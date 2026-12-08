@@ -165,7 +165,9 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const uses = new Map<string, Use[]>();
   const use = (asset: Asset, clip: Clip, v: boolean, a: boolean) => {
     const list = uses.get(asset.id) || [];
-    list.push({ clip, asset, from: clip.in, to: clip.in + clip.duration * clip.speed, v, a });
+    // A hand-written project file can carry any speed; a sane one keeps the input span meaningful.
+    const speed = Math.max(0.01, clip.speed || 1);
+    list.push({ clip, asset, from: clip.in, to: clip.in + clip.duration * speed, v, a });
     uses.set(asset.id, list);
   };
   for (const track of p.tracks) {
@@ -173,7 +175,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       if (track.muted) continue;
       for (const clip of track.clips) {
         const asset = p.assets.find((a) => a.id === clip.assetId);
-        if (!asset || clip.muted || clip.volume <= 0) continue;
+        if (!asset || clip.muted || clip.volume <= 0 || clip.duration <= 0) continue;
         use(asset, clip, false, true);
       }
       continue;
@@ -182,6 +184,9 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
     for (const clip of track.clips) {
       const asset = p.assets.find((a) => a.id === clip.assetId);
       if (!asset) continue;
+      // A clip of length 0 has nothing to show or play, and a `trim` of zero length is not "no frames": ffmpeg reads
+      // it as no limit and would keep the whole rest of the file, adding a full extra copy to the picture and the mix.
+      if (clip.duration <= 0) continue;
       const audible = asset.hasAudio && !clip.muted && !track.muted && clip.volume > 0;
       if (track.hidden && !audible) continue;
       // A still is looped for exactly the clip's length: it costs the clip, not the file, so it keeps its own input.
