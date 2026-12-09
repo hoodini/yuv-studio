@@ -16,6 +16,7 @@ import { playback, usePlayhead } from '../playback';
 import { useFonts } from '../customFonts';
 import { getSelected, useStore } from '../store';
 import { MotionFields } from './Motion';
+import { SpeedPercent } from './SpeedPercent';
 
 const cp = () => useStore.getState().checkpoint();
 
@@ -334,6 +335,7 @@ function ClipInspector({ clip, track }: { clip: Clip; track: Track }) {
             ))}
           </div>
           <Slider label={t('speed')} value={clip.speed} min={0.1} max={8} step={0.05} onChange={(speed) => edit((d) => void setClipSpeed(d, clip.id, speed, useStore.getState().ripple), true)} show={(v) => `${v.toFixed(2)}×`} />
+          <SpeedPercent value={clip.speed} onApply={(speed) => (cp(), edit((d) => void setClipSpeed(d, clip.id, speed, useStore.getState().ripple), true))} />
         </Section>
       )}
       {(clip.type === 'video' || clip.type === 'audio') && (
