@@ -135,7 +135,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   );
   tool(
     'update_clip',
-    `Change a clip. patch fields: start, duration, in, speed (set_speed also moves the clips after it), volume (1 = as recorded, 0..2), muted, fadeIn / fadeOut (audio fade, seconds), text, transform {x,y,scale,rotation,opacity}, fx {brightness,contrast,saturation,blur}, tin / tout {type,duration} (transition in / out: ${TRANSITIONS.map((t) => t.id).join(', ')}), style {...} for text.`,
+    `Change a clip. patch fields: start, duration, in, speed (set_speed also moves the clips after it), volume (1 = as recorded, 0..2), muted, fadeIn / fadeOut (audio fade, seconds), text, transform {x,y,scale,rotation,opacity}, fx {brightness,contrast,saturation,blur, and a colour grade per RGB channel: liftR/G/B, gammaR/G/B, gainR/G/B — out = gain*x^(1/gamma)+lift, neutral 0/1/1}, lut (a 3D LUT id from list_luts, null to remove), tin / tout {type,duration} (transition in / out: ${TRANSITIONS.map((t) => t.id).join(', ')}), style {...} for text.`,
     { projectId: pid, clipId: z.string(), patch: z.record(z.string(), z.any()) },
     ({ projectId, ...rest }) => op(projectId, 'update_clip', rest),
   );
@@ -363,6 +363,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
     fxPresets: FX_PRESETS.map((f) => ({ id: f.id, fx: f.fx })),
     sfx: SFX.map((s) => s.id),
   }));
+  tool('list_luts', 'List the uploaded 3D LUTs (.cube colour grades). A clip uses one via update_clip with lut: <id>.', {}, () => api('GET', '/api/luts'));
   tool(
     'export',
     `Render the timeline to an MP4 file (H.264 + AAC, at the project frame rate, up to 60 fps). Waits until the file is ready and returns its path. preset sizes it for a platform: ${EXPORT_PRESETS.map((x) => `${x.id} (${x.width}x${x.height})`).join(', ')}; a preset of another shape than the project reframes it: reframe 'fit' keeps the whole picture over a blurred copy, 'fill' crops the middle.`,

@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit",
     "test:diff": "tsx scripts/test-diff.ts",
     "test:edit": "tsx scripts/test-edit.ts",
+    "test:color": "tsx scripts/test-color.ts",
     "oss:export": "node scripts/oss-export.mjs"
   },
   "dependencies": {

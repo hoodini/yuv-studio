@@ -3,7 +3,7 @@
 import { LAYOUTS, CAPTION_PRESETS, TITLE_PRESETS, baseStyle, neutralFx, noTransition } from './presets';
 import { coverScale, slotTransform, EASES, pickTransform, transformAt } from './geometry';
 import { addBumper, applyBrandStyle, brandCaptionStyle, brandTitleStyle, clearBrandStyle } from './brand';
-import type { Asset, BlendMode, Clip, Ease, Keyframe, Project, TextStyle, Track, TrackKind, Transform, Watermark, Word } from './types';
+import type { Asset, BlendMode, Clip, Ease, Fx, Keyframe, Project, TextStyle, Track, TrackKind, Transform, Watermark, Word } from './types';
 import { audioFades, clamp, clipEnd, projectDuration, uid } from './types';
 
 const EPS = 1e-4;
@@ -578,6 +578,10 @@ export function updateClip(p: Project, clipId: string, patch: Partial<Clip>) {
   const { transform, fx, tin, tout, style, id, type, keyframes, ...rest } = patch as any;
   if (rest.blend !== undefined && rest.blend !== null && !BLEND_MODES.includes(rest.blend)) throw Object.assign(new Error(`Blend modes: ${BLEND_MODES.join(', ')}`), { status: 400 });
   if (rest.blend === 'normal' || rest.blend === null) rest.blend = undefined;
+  if (rest.lut !== undefined) {
+    if (rest.lut !== null && typeof rest.lut !== 'string') throw Object.assign(new Error('lut must be a LUT id or null'), { status: 400 });
+    if (!rest.lut) rest.lut = undefined;
+  }
   if (rest.speed != null) {
     const speed = clamp(rest.speed, 0.1, 8);
     // the animation keeps its place in the picture: it stretches with the clip
@@ -596,7 +600,22 @@ export function updateClip(p: Project, clipId: string, patch: Partial<Clip>) {
     if (Array.isArray(keyframes) && keyframes.length) clip.keyframes = cleanKeyframes(clip, keyframes);
     else delete clip.keyframes;
   }
-  if (fx) clip.fx = { ...clip.fx, ...fx };
+  if (fx) {
+    clip.fx = { ...clip.fx, ...fx };
+    // Clamp the grade fields and drop the ones back at neutral, so ungraded clips keep their old JSON shape.
+    const grade: [keyof Fx, number, number, number][] = [
+      ['liftR', -1, 1, 0], ['liftG', -1, 1, 0], ['liftB', -1, 1, 0],
+      ['gammaR', 0.05, 10, 1], ['gammaG', 0.05, 10, 1], ['gammaB', 0.05, 10, 1],
+      ['gainR', 0, 4, 1], ['gainG', 0, 4, 1], ['gainB', 0, 4, 1],
+    ];
+    for (const [key, lo, hi, neutral] of grade) {
+      const v = clip.fx[key];
+      if (v == null) continue;
+      const c = clamp(Number(v) || neutral, lo, hi);
+      if (c === neutral) delete clip.fx[key];
+      else clip.fx[key] = c;
+    }
+  }
   if (tin) clip.tin = { ...clip.tin, ...tin };
   if (tout) clip.tout = { ...clip.tout, ...tout };
   if (style) clip.style = { ...(clip.style || baseStyle), ...style };

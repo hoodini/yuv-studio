@@ -62,6 +62,19 @@ export interface Fx {
   contrast: number;
   saturation: number;
   blur: number;
+  /**
+   * Colour grade, per channel on sRGB 0..1: out = gain·x^(1/gamma) + lift, clamped.
+   * Unset = neutral (lift 0, gamma 1, gain 1). Applied before brightness / contrast / saturation.
+   */
+  liftR?: number;
+  liftG?: number;
+  liftB?: number;
+  gammaR?: number;
+  gammaG?: number;
+  gammaB?: number;
+  gainR?: number;
+  gainG?: number;
+  gainB?: number;
 }
 
 export interface Word {
@@ -135,6 +148,8 @@ export interface Clip {
   style?: TextStyle;
   /** Video and image clips: how they mix with the layers below. Unset = normal. */
   blend?: BlendMode;
+  /** Video and image clips: id of an uploaded 3D LUT (.cube), applied before `fx`. See /api/luts. */
+  lut?: string;
   /** Text clips: the title preset the clip was made from, so a brand kit can restyle it in kind. */
   preset?: string;
 }
