@@ -87,7 +87,16 @@ export const api = {
   settings: () => req<any>('GET', '/api/settings'),
   saveSettings: (body: any) => req<any>('PUT', '/api/settings', body),
   peaks: (id: string, assetId: string) => req<{ rate: number; peaks: number[] }>('GET', `/api/projects/${id}/assets/${assetId}/peaks`),
+  luts: () => req<{ id: string; name: string; points: number }[]>('GET', '/api/luts'),
+  uploadLut: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return req<{ id: string; name: string; points: number }>('POST', '/api/luts', fd);
+  },
+  removeLut: (id: string) => req('DELETE', `/api/luts/${id}`),
 };
+
+export const lutUrl = (id: string) => `/api/luts/${id}/file`;
 
 /**
  * Upload one file in 8 MB pieces (server/uploads.ts). Survives a dropped connection: on an error it waits,

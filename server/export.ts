@@ -6,13 +6,14 @@ import type { BlendMode } from '../shared/types';
 import fs from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { watermarkRect, BLUR_PX, SPIN_DEG, ZOOMING, mediaRect } from '../shared/geometry';
+import { watermarkRect, BLUR_PX, SPIN_DEG, ZOOMING, mediaRect, lggActive, lggOf } from '../shared/geometry';
 import { brandCardRanges } from '../shared/brand';
 import { EXPORT_PRESETS } from '../shared/presets';
 import { overlaySegments, textBands } from '../shared/renderText';
 import type { Clip, Ease, Keyframe, Project, Transition } from '../shared/types';
 import { audioFades, clipEnd, projectDuration, uid } from '../shared/types';
 import { FFMPEG, hasNvenc, run } from './media';
+import { lutPath } from './luts';
 import { DIRS } from './store';
 
 export interface ExportOpts {
@@ -33,6 +34,9 @@ export interface ExportOpts {
 
 const n = (v: number) => (Math.round(v * 10000) / 10000).toString();
 const ff = (p: string) => p.replace(/\\/g, '/');
+// A file path as a quoted filtergraph option value (lut3d=filename=...). The graph file given to
+// -/filter_complex is still parsed as filtergraph syntax, so Windows drive colons and spaces need quoting.
+const fq = (p: string) => `'${ff(p).replace(/'/g, "'\\''")}'`;
 
 function findBrowser() {
   const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
@@ -211,6 +215,22 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       const f: string[] = [`setpts=(PTS-STARTPTS)/${n(clip.speed)}`, `fps=${fps}`, `scale=${w0}:${h0}:flags=bicubic`, 'setsar=1'];
       const { fx, tin, tout } = clip;
       const tf = first;
+      // The grade matches the preview: LUT first, then lift/gamma/gain, then the simple look filters.
+      if (clip.lut) {
+        let file: string;
+        try {
+          file = lutPath(clip.lut);
+        } catch {
+          throw Object.assign(new Error(`Clip "${clip.name || clip.id}" uses a LUT that was deleted`), { status: 400 });
+        }
+        f.push(`lut3d=file=${fq(file)}:interp=tetrahedral`);
+      }
+      if (lggActive(fx)) {
+        // out = gain·x^(1/gamma) + lift per channel, the formula of shared/geometry's SVG preview filter.
+        const { lift, gamma, gain } = lggOf(fx);
+        const ch = (i: number) => `'clip(255*(${n(gain[i])}*pow(val/255,${n(1 / gamma[i])})+${n(lift[i])}),0,255)'`;
+        f.push(`lutrgb=r=${ch(0)}:g=${ch(1)}:b=${ch(2)}`);
+      }
       if (fx.brightness !== 1) f.push(`colorchannelmixer=rr=${n(fx.brightness)}:gg=${n(fx.brightness)}:bb=${n(fx.brightness)}`);
       if (fx.contrast !== 1 || fx.saturation !== 1) f.push(`eq=contrast=${n(fx.contrast)}:saturation=${n(fx.saturation)}`);
       if (fx.blur > 0) f.push(`gblur=sigma=${n(fx.blur * k)}`);

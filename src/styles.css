@@ -1043,6 +1043,49 @@ textarea {
   color: var(--ink-2);
   text-align: end;
 }
+/* Lift / gamma / gain colour wheels (ColorWheels.tsx) */
+.wheels {
+  display: grid;
+  gap: 10px;
+}
+.wheel-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wheel {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.wheel-disc {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  cursor: crosshair;
+  touch-action: none;
+  /* the hue ring is a hint of each direction's tint; the maths lives in ColorWheels.tsx */
+  background: radial-gradient(circle, #808080 0%, rgba(128, 128, 128, 0) 72%), conic-gradient(#e33, #e3e, #33e, #3ee, #3e3, #ee3, #e33);
+}
+.wheel-puck {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #0008;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  box-shadow: 0 0 3px #000a;
+}
+.wheel-label {
+  font-size: 11px;
+  color: var(--ink-2);
+}
 input[type='range'] {
   accent-color: var(--sp-rose);
   width: 100%;

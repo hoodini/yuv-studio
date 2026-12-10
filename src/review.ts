@@ -29,6 +29,7 @@ const FIELD: Record<string, [string, string]> = {
   keyframes: ['תנועה וזום', 'motion and zoom'],
   transform: ['מיקום וגודל', 'position and size'],
   fx: ['מראה', 'look'],
+  lut: ['LUT', 'LUT'],
   tin: ['מעבר כניסה', 'transition in'],
   tout: ['מעבר יציאה', 'transition out'],
   text: ['טקסט', 'text'],

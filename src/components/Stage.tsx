@@ -3,7 +3,7 @@ import { DrawLayer } from './DrawLayer';
 import { stage } from '../stageCapture';
 import { actions } from '../actions';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import { cssFilter, mediaRect, transformAt, transitionState, watermarkRect } from '../../shared/geometry';
+import { cssFilter, lggActive, lggOf, mediaRect, transformAt, transitionState, watermarkRect } from '../../shared/geometry';
 import { applyTransform, captionTransform } from '../../shared/ops';
 import { drawOverlay, textBands } from '../../shared/renderText';
 import type { Box } from '../../shared/renderText';
@@ -11,6 +11,7 @@ import type { Clip, Project, Track, Transform } from '../../shared/types';
 import { audioFades, clamp, clipEnd, projectDuration } from '../../shared/types';
 import { assetUrl } from '../api';
 import { loadFonts } from '../fonts';
+import { LutLayer } from '../lut3d';
 import { useT } from '../i18n';
 import { monitor, playback, timecode, useMonitor, usePlayhead, usePlaying } from '../playback';
 import { getSelected, useStore } from '../store';
@@ -21,7 +22,7 @@ import { brandCardRanges } from '../../shared/brand';
 type El = HTMLVideoElement | HTMLAudioElement | HTMLImageElement;
 
 /** Keep one media element per clip near the playhead, positioned and in sync with the clock. */
-function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, els: Map<string, El>, resync: () => void) {
+function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, els: Map<string, El>, luts: Map<string, LutLayer>, resync: () => void) {
   const alive = new Set<string>();
   const k = Math.min(p.width, p.height) / 1080;
   p.tracks.forEach((track, ti) => {
@@ -53,12 +54,31 @@ function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, e
       }
       if (clip.type !== 'audio') {
         const visible = active && !track.hidden;
-        el.style.visibility = visible ? 'visible' : 'hidden';
+        // A clip with a 3D LUT shows a WebGL canvas (src/lut3d.ts) instead of its media element; the
+        // element keeps playing hidden as the frame (and audio) source. Until the LUT texture is
+        // loaded — or when WebGL is unavailable — the plain element stays visible.
+        let layer = luts.get(clip.id);
+        if (clip.lut && !(el instanceof HTMLAudioElement)) {
+          if (!layer) {
+            layer = new LutLayer();
+            layer.onReady = resync;
+            if (!layer.failed) host.appendChild(layer.canvas);
+            luts.set(clip.id, layer);
+          }
+          layer.setLut(clip.lut);
+        } else if (layer) {
+          layer.dispose();
+          luts.delete(clip.id);
+          layer = undefined;
+        }
+        const onCanvas = !!(visible && layer && layer.ready && !layer.failed);
+        el.style.visibility = visible && !onCanvas ? 'visible' : 'hidden';
+        if (layer) layer.canvas.style.visibility = onCanvas ? 'visible' : 'hidden';
         if (visible) {
           const tf = transformAt(clip, t - clip.start);
           const r = mediaRect(p, asset, clip, tf);
           const ts = transitionState(clip, t - clip.start, p.width, p.height);
-          const s = el.style;
+          const s = (onCanvas ? layer!.canvas : el).style;
           s.width = `${r.w}px`;
           s.height = `${r.h}px`;
           s.left = `${r.cx - r.w / 2 + ts.dx}px`;
@@ -69,6 +89,7 @@ function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, e
           s.filter = cssFilter(clip, k, ts);
           s.zIndex = String((p.tracks.length - ti) * 1000 + ci);
           s.mixBlendMode = clip.blend && clip.blend !== 'normal' ? clip.blend : 'normal';
+          if (onCanvas) layer!.render(el as HTMLVideoElement | HTMLImageElement);
         }
       }
       if (el instanceof HTMLMediaElement) {
@@ -105,6 +126,8 @@ function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, e
     }
     el.remove();
     els.delete(id);
+    luts.get(id)?.dispose();
+    luts.delete(id);
   }
 }
 
@@ -201,6 +224,7 @@ export function Stage() {
   /** Canvases for text that sits under a video layer (text behind a person), keyed by that layer's index. */
   const bandCanvases = useRef(new Map<number, HTMLCanvasElement>());
   const els = useRef(new Map<string, El>());
+  const luts = useRef(new Map<string, LutLayer>());
   const textBoxes = useRef(new Map<string, Box>());
   const [fit, setFit] = useState(0.3);
   const [fonts, setFonts] = useState(false);
@@ -251,10 +275,16 @@ export function Stage() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [W, H]);
-  useEffect(() => () => void els.current.forEach((el) => el.remove()), []);
+  useEffect(
+    () => () => {
+      els.current.forEach((el) => el.remove());
+      luts.current.forEach((l) => l.dispose());
+    },
+    [],
+  );
 
   useLayoutEffect(() => {
-    syncMedia(project, t, playing, hostRef.current!, els.current, resync);
+    syncMedia(project, t, playing, hostRef.current!, els.current, luts.current, resync);
     const canvas = canvasRef.current!;
     if (canvas.width !== W || canvas.height !== H) {
       canvas.width = W;
@@ -364,6 +394,28 @@ export function Stage() {
       <div className="stage-area" ref={areaRef}>
         <div className="stage-frame-wrap" style={{ width: W * fit, height: H * fit }} onPointerDown={onDown}>
           <div className="stage-frame" ref={frameRef} style={{ width: W, height: H, transform: `scale(${fit})` }}>
+            {/* The lift/gamma/gain of each graded clip as an SVG filter; cssFilter points at it with url(#lgg-id).
+                sRGB interpolation keeps it equal to the export's lutrgb (SVG filters default to linearRGB). */}
+            <svg width={0} height={0} style={{ position: 'absolute' }} aria-hidden>
+              <defs>
+                {project.tracks
+                  .filter((tr) => tr.kind === 'video')
+                  .flatMap((tr) => tr.clips)
+                  .filter((c) => c.fx && lggActive(c.fx))
+                  .map((c) => {
+                    const { lift, gamma, gain } = lggOf(c.fx);
+                    return (
+                      <filter id={`lgg-${c.id}`} key={c.id} colorInterpolationFilters="sRGB">
+                        <feComponentTransfer>
+                          <feFuncR type="gamma" amplitude={gain[0]} exponent={1 / gamma[0]} offset={lift[0]} />
+                          <feFuncG type="gamma" amplitude={gain[1]} exponent={1 / gamma[1]} offset={lift[1]} />
+                          <feFuncB type="gamma" amplitude={gain[2]} exponent={1 / gamma[2]} offset={lift[2]} />
+                        </feComponentTransfer>
+                      </filter>
+                    );
+                  })}
+              </defs>
+            </svg>
             {/* Text under a video layer lives inside the media host (an isolated stacking context), so it can sit between the clips. */}
             <div ref={hostRef} className="stage-host">
               {textBands(project)

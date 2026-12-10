@@ -8,7 +8,7 @@ import { applyLayout, applyTransform, captionTransform, detachAudio, setClipSpee
 import { api } from '../api';
 import { audioFades } from '../../shared/types';
 import { CAPTION_PRESETS, FPS_OPTIONS, FX_PRESETS, LAYOUTS, RESOLUTIONS, TITLE_PRESETS, TRANSITIONS, baseStyle } from '../../shared/presets';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Clip, TextStyle, Track, Transform, Transition } from '../../shared/types';
 import { FONT_WEIGHTS } from '../fonts';
 import { useT } from '../i18n';
@@ -16,6 +16,7 @@ import { playback, usePlayhead } from '../playback';
 import { useFonts } from '../customFonts';
 import { getSelected, useStore } from '../store';
 import { MotionFields } from './Motion';
+import { ColorWheels } from './ColorWheels';
 
 const cp = () => useStore.getState().checkpoint();
 
@@ -367,7 +368,12 @@ function ClipInspector({ clip, track }: { clip: Clip; track: Track }) {
         <Section title={t('look')}>
           <div className="chip-row wrap">
             {FX_PRESETS.map((f) => (
-              <button key={f.id} className={`chip-btn${JSON.stringify(f.fx) === JSON.stringify(clip.fx) ? ' active' : ''}`} onClick={() => (cp(), patch({ fx: f.fx }))}>
+              // a preset sets only the base look; the grade (wheels) and extra fx keys ride on top
+              <button
+                key={f.id}
+                className={`chip-btn${(['brightness', 'contrast', 'saturation', 'blur'] as const).every((x) => f.fx[x] === clip.fx[x]) ? ' active' : ''}`}
+                onClick={() => (cp(), patch({ fx: f.fx }))}
+              >
                 {isHe ? f.labelHe : f.label}
               </button>
             ))}
@@ -376,8 +382,10 @@ function ClipInspector({ clip, track }: { clip: Clip; track: Track }) {
           <Slider label={t('contrast')} value={clip.fx.contrast} min={0.3} max={1.8} onChange={(contrast) => patch({ fx: { contrast } })} />
           <Slider label={t('saturation')} value={clip.fx.saturation} min={0} max={2} onChange={(saturation) => patch({ fx: { saturation } })} />
           <Slider label={t('blur')} value={clip.fx.blur} min={0} max={60} step={1} onChange={(blur) => patch({ fx: { blur } })} show={(v) => String(v)} />
+          <ColorWheels fx={clip.fx} onChange={(fx) => patch({ fx })} />
         </Section>
       )}
+      {visual && <LutSection clip={clip} patch={patch} />}
       {clip.type !== 'text' && (
         <Section title={`${t('transitionIn')} / ${t('transitionOut')}`}>
           <TransitionFields label={t('transitionIn')} value={clip.tin} set={(x) => patch({ tin: x })} audio={clip.type === 'audio'} />
@@ -385,6 +393,50 @@ function ClipInspector({ clip, track }: { clip: Clip; track: Track }) {
         </Section>
       )}
     </>
+  );
+}
+
+/** A 3D LUT (.cube) per clip. The files are global, uploaded once and kept on the server (data/luts). */
+function LutSection({ clip, patch }: { clip: Clip; patch: (p: Record<string, any>) => void }) {
+  const { t } = useT();
+  const { notify } = useStore.getState();
+  const [luts, setLuts] = useState<{ id: string; name: string; points: number }[]>([]);
+  useEffect(() => void api.luts().then(setLuts).catch(() => {}), []);
+  const upload = async (file: File) => {
+    try {
+      const lut = await api.uploadLut(file);
+      setLuts(await api.luts());
+      cp();
+      patch({ lut: lut.id });
+    } catch (e: any) {
+      notify(String(e.message || e));
+    }
+  };
+  const remove = async (id: string) => {
+    try {
+      await api.removeLut(id);
+      setLuts(await api.luts());
+      cp();
+      patch({ lut: null });
+    } catch (e: any) {
+      notify(String(e.message || e));
+    }
+  };
+  return (
+    <Section title="LUT" note={t('lutHint')}>
+      <Select label="LUT" value={clip.lut || ''} options={[{ v: '', l: t('noLut') }, ...luts.map((l) => ({ v: l.id, l: l.name }))]} onChange={(v) => patch({ lut: v || null })} />
+      <div className="chip-row wrap">
+        <label className="chip-btn">
+          {t('uploadLut')}
+          <input type="file" accept=".cube" hidden onChange={(e) => (e.target.files?.[0] && upload(e.target.files[0]), (e.target.value = ''))} />
+        </label>
+        {clip.lut && luts.some((l) => l.id === clip.lut) && (
+          <button className="chip-btn" onClick={() => remove(clip.lut!)}>
+            {t('deleteLut')}
+          </button>
+        )}
+      </div>
+    </Section>
   );
 }
 

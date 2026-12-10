@@ -4,6 +4,7 @@ import { CAPTION_LANGS, checkLang, translateLines } from './translate';
 import { searchStock, stockStatus } from './stock';
 import type { StockKind, StockSource } from './stock';
 import { addUploadedFont, FONT_DIR, fontsCss, importGoogleFont, listFonts, removeFont } from './fonts';
+import { addLut, listLuts, lutPath, removeLut } from './luts';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import express from 'express';
 import multer from 'multer';
@@ -665,6 +666,21 @@ app.post(
 app.post('/api/fonts/google', wrap((req) => importGoogleFont(String(req.body?.family || ''))));
 app.delete('/api/fonts/:family', wrap((req) => removeFont(String(req.params.family))));
 app.use('/fonts', express.static(FONT_DIR, { fallthrough: false, dotfiles: 'deny' }));
+
+// ---------- LUTs (.cube colour grades) ----------
+const lutUpload = multer({ dest: DIRS.tmp, limits: { fileSize: 32 * 1024 * 1024 } });
+app.get('/api/luts', wrap(() => listLuts()));
+app.post(
+  '/api/luts',
+  lutUpload.single('file'),
+  wrap((req) => {
+    const f = (req as any).file as Express.Multer.File | undefined;
+    if (!f) throw Object.assign(new Error('Send a .cube file in the "file" field'), { status: 400 });
+    return addLut(f.path, Buffer.from(f.originalname, 'latin1').toString('utf8'));
+  }),
+);
+app.get('/api/luts/:lid/file', wrap((req, res) => void res.type('text/plain').send(fs.readFileSync(lutPath(String(req.params.lid)), 'utf8'))));
+app.delete('/api/luts/:lid', wrap((req) => removeLut(String(req.params.lid))));
 
 app.get('/api/settings', wrap(() => ({ ...publicSettings(), status: transcriptionStatus() })));
 app.put('/api/settings', wrap((req) => (saveSettings(req.body || {}), { ...publicSettings(), status: transcriptionStatus() })));

@@ -1,6 +1,6 @@
 // Where a media clip sits in the frame and how its transitions move it.
 // The preview uses the numbers; server/export.ts builds the same formulas as ffmpeg expressions.
-import type { Asset, Clip, Ease, Keyframe, Project, Slot, Transform, Watermark } from './types';
+import type { Asset, Clip, Ease, Fx, Keyframe, Project, Slot, Transform, Watermark } from './types';
 import { clamp } from './types';
 
 export const easeOut = (p: number) => 1 - Math.pow(1 - p, 3);
@@ -107,10 +107,22 @@ export function transitionState(clip: Clip, localT: number, W: number, H: number
 }
 
 export const fxActive = (c: Clip) => c.fx.brightness !== 1 || c.fx.contrast !== 1 || c.fx.saturation !== 1 || c.fx.blur > 0;
+/** Lift / gamma / gain triples (R, G, B) with neutral defaults. out = gain·x^(1/gamma) + lift on sRGB 0..1. */
+export const lggOf = (fx: Fx) => ({
+  lift: [fx.liftR ?? 0, fx.liftG ?? 0, fx.liftB ?? 0] as const,
+  gamma: [fx.gammaR ?? 1, fx.gammaG ?? 1, fx.gammaB ?? 1] as const,
+  gain: [fx.gainR ?? 1, fx.gainG ?? 1, fx.gainB ?? 1] as const,
+});
+export const lggActive = (fx: Fx) => {
+  const { lift, gamma, gain } = lggOf(fx);
+  return lift.some((v) => v !== 0) || gamma.some((v) => v !== 1) || gain.some((v) => v !== 1);
+};
 type TState = ReturnType<typeof transitionState>;
 /** CSS filter for the clip's look plus the transition's blur / flash / dip. `k` scales px to the frame. */
 export function cssFilter(c: Clip, k: number, ts?: TState) {
   const f: string[] = [];
+  // The grade runs first, as an SVG feComponentTransfer filter the stage renders per clip (Stage.tsx).
+  if (lggActive(c.fx)) f.push(`url(#lgg-${c.id})`);
   if (fxActive(c)) f.push(`brightness(${c.fx.brightness}) contrast(${c.fx.contrast}) saturate(${c.fx.saturation})`);
   const blur = c.fx.blur + (ts?.blur || 0);
   if (blur > 0) f.push(`blur(${blur * k}px)`);
