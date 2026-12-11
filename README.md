@@ -178,6 +178,7 @@ Projects, uploads, exports and settings live in `data/`, which is not committed.
 | [MCP server](docs/MCP.md) | Connect an AI client; the 63 tools; example prompts |
 | [REST API](docs/API.md) | Endpoints and edit operations |
 | [Use it from anywhere](docs/REMOTE.md) | A private address on your own domain through a Cloudflare Tunnel |
+| [Cerver compute pool](docs/CERVER.md) | Open the studio on your strong computer from your laptop or phone, or edit from ChatGPT or Claude, over a private network |
 | [Architecture](docs/ARCHITECTURE.md) | Diagrams of the logic and the infrastructure |
 | [AI install prompt](docs/AI_INSTALL_PROMPT.md) | One prompt that makes an agent install everything |
 
