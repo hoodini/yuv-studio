@@ -6,6 +6,8 @@ The studio needs ffmpeg, a GPU for Whisper and direct access to large video file
 phone / laptop  ->  https://studio.example.com  ->  Cloudflare  ->  tunnel  ->  your PC :5177
 ```
 
+No domain? On macOS or Linux, [CERVER.md](CERVER.md) reaches the studio over a private network between your own devices instead.
+
 What you get: the same projects, the same files, the same GPU, from any browser. On a phone the studio opens in its mobile mode (see the User guide) and can be installed to the home screen. What it costs: the PC has to be on, and uploads from outside travel over your home connection. Uploads go in 8 MB pieces, so Cloudflare's 100 MB request limit does not stop large files, and a dropped connection resumes.
 
 ## 1. Set a token and the public host name
