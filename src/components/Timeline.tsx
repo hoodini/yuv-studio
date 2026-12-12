@@ -1,5 +1,5 @@
 import { moveTrack } from '../../shared/ops';
-import { AudioLines, Captions, Copy, Diamond, Eye, EyeOff, Film, Gauge, Magnet, Plus, Redo2, Scissors, ScissorsLineDashed, Trash2, Type, Undo2, Unlink, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { AudioLines, Captions, ChevronsRight, Copy, Diamond, Eraser, Eye, EyeOff, Film, Gauge, Magnet, Plus, Redo2, Scissors, ScissorsLineDashed, Trash2, Type, Undo2, Unlink, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { addMediaClip, addTrack, insertClip, moveClipToNewTrack, moveKeyframe, placeClip, removeTrack, trimClip, updateClip } from '../../shared/ops';
 import type { Asset, Clip, Project, Track } from '../../shared/types';
@@ -170,6 +170,7 @@ export function Timeline() {
   }
   const zoom = useStore((s) => s.zoom);
   const ripple = useStore((s) => s.ripple);
+  const trimMode = useStore((s) => s.trimMode);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const { edit, checkpoint, select, set, undo, redo, notify } = useStore.getState();
@@ -334,7 +335,7 @@ export function Timeline() {
           setInsertAt(ins);
         } else {
           const time = snap(mode === 'start' ? clip.start + dt : clipEnd(clip) + dt, pts);
-          edit((p) => trimClip(p, clip.id, mode, time), true);
+          edit((p) => trimClip(p, clip.id, mode, time, mode === 'end' ? useStore.getState().trimMode : undefined), true);
         }
       },
       () => {
@@ -516,6 +517,13 @@ export function Timeline() {
           <Tool icon={Trash2} text={t('delete')} onClick={actions.remove} disabled={!selection.length} kbd="Del" />
           <Tool icon={Copy} text={t('duplicate')} onClick={actions.duplicate} disabled={selection.length !== 1} kbd="Ctrl+D" />
           <Tool icon={Magnet} text={t('ripple')} onClick={() => set({ ripple: !ripple })} active={ripple} />
+          {/* What extending a clip's right edge does to the clips after it. */}
+          <Tool
+            icon={trimMode === 'push' ? ChevronsRight : Eraser}
+            text={trimMode === 'push' ? t('trimPush') : t('trimOverwrite')}
+            onClick={() => set({ trimMode: trimMode === 'push' ? 'overwrite' : 'push' })}
+            active={trimMode === 'overwrite'}
+          />
         </div>
         <div className="tool-group">
           <Tool icon={() => <b className="mark-ico">[</b>} text={t('markIn')} onClick={() => actions.mark('in')} kbd="I / [" />
