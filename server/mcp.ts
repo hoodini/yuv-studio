@@ -241,7 +241,12 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
         ).id,
       ),
   );
-  tool('trim_clip',"Trim the start or the end of a clip to a timeline time (edge 'start' cuts the beginning, 'end' cuts the end).", { projectId: pid, clipId: z.string(), edge: z.enum(['start', 'end']), time: z.number() }, ({ projectId, ...rest }) => op(projectId, 'trim_clip', rest));
+  tool(
+    'trim_clip',
+    "Trim the start or the end of a clip to a timeline time (edge 'start' cuts the beginning, 'end' cuts the end). Extending the end past the next clip is blocked unless mode is given: 'push' moves the later clips along, 'overwrite' eats into them.",
+    { projectId: pid, clipId: z.string(), edge: z.enum(['start', 'end']), time: z.number(), mode: z.enum(['push', 'overwrite']).optional() },
+    ({ projectId, ...rest }) => op(projectId, 'trim_clip', rest),
+  );
   tool('split', 'Split clips at a timeline time. Without clipId every clip under that time is split.', { projectId: pid, time: z.number(), clipId: z.string().optional() }, ({ projectId, ...rest }) => op(projectId, 'split', rest));
   tool('delete_clips', 'Delete clips. With ripple (default) the clips after them move left to close the gap.', { projectId: pid, clipIds: z.array(z.string()), ripple: z.boolean().optional() }, ({ projectId, ...rest }) => op(projectId, 'delete_clips', rest));
   tool(
