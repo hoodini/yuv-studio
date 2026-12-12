@@ -578,6 +578,9 @@ export function updateClip(p: Project, clipId: string, patch: Partial<Clip>) {
   const { transform, fx, tin, tout, style, id, type, keyframes, ...rest } = patch as any;
   if (rest.blend !== undefined && rest.blend !== null && !BLEND_MODES.includes(rest.blend)) throw Object.assign(new Error(`Blend modes: ${BLEND_MODES.join(', ')}`), { status: 400 });
   if (rest.blend === 'normal' || rest.blend === null) rest.blend = undefined;
+  // null clears a hand-set audio fade, so the sound follows the clip's transition again (audioFades).
+  if (rest.fadeIn === null) rest.fadeIn = undefined;
+  if (rest.fadeOut === null) rest.fadeOut = undefined;
   if (rest.speed != null) {
     const speed = clamp(rest.speed, 0.1, 8);
     // the animation keeps its place in the picture: it stretches with the clip

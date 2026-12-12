@@ -1,7 +1,8 @@
 // Checks insert-drag and speed changes (shared/ops.ts): clips make room the way an editor user expects.
 // Run: npm run test:edit
-import { OPS, addCaption, addMediaClip, addTextClip, addTrack, copyCaptionTrack, insertClip, moveClipToNewTrack, newProject, placeClip, setCaptionPreset, setCaptionTexts, setClipSpeed } from '../shared/ops';
+import { OPS, addCaption, addMediaClip, addTextClip, addTrack, copyCaptionTrack, insertClip, moveClipToNewTrack, newProject, placeClip, setCaptionPreset, setCaptionTexts, setClipSpeed, updateClip } from '../shared/ops';
 import { applyStarter } from '../shared/starters';
+import { audioFades } from '../shared/types';
 import type { Project } from '../shared/types';
 
 let fail = 0;
@@ -131,6 +132,17 @@ const order = (p: Project, trackId: string, ids: string[]) => p.tracks.find((t) 
   const cap = p.tracks.find((t) => t.kind === 'caption')!;
   const titles = p.tracks.filter((t) => t.kind === 'text').flatMap((t) => t.clips);
   ok(p.width === 1080 && p.height === 1920 && p.layout === 'stack' && cap.captionPreset === 'night' && titles.length === 2 && titles.some((c) => c.text === 'מנחה'), `podcast starter: ${p.width}x${p.height}, ${p.layout}, ${titles.map((c) => c.text).join(' + ')}`);
+}
+{
+  // A hand-set audio fade decouples from the transition; null re-links it (the triangle follows the dip again).
+  const find = (p: Project, id: string) => p.tracks.flatMap((t) => t.clips).find((c) => c.id === id);
+  const { p, ids } = base();
+  updateClip(p, ids[0], { tout: { type: 'dip', duration: 1.8 } } as any);
+  updateClip(p, ids[0], { fadeOut: 1.3 });
+  ok(audioFades(find(p, ids[0])!)[1] === 1.3, `hand-set fade wins (${audioFades(find(p, ids[0])!)[1]})`);
+  updateClip(p, ids[0], { fadeOut: null } as any);
+  const c = find(p, ids[0])!;
+  ok(audioFades(c)[1] === 1.8 && !JSON.stringify(c).includes('fadeOut'), `null re-links the fade to the transition (${audioFades(c)[1]})`);
 }
 console.log(fail ? `${fail} FAILED` : 'all passed');
 process.exit(fail ? 1 : 0);
