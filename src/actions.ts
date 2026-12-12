@@ -142,13 +142,13 @@ export const actions = {
     const t = dir < 0 ? [...ks].reverse().find((k) => k < local - 1e-3) : ks.find((k) => k > local + 1e-3);
     if (t != null) (playback.pause(), playback.seek(hit.clip.start + t));
   },
-  /** Speed of the selected video / audio clips: slower pushes what follows right, faster pulls it in (with Close gaps). */
+  /** Speed of the selected video / audio clips. The clip's end moves by the timeline's extend mode: push or overwrite. */
   setSpeed(speed: number) {
-    const { project, selection, edit, ripple, notify } = S();
+    const { project, selection, edit, trimMode, notify } = S();
     if (!project) return;
     const ids = project.tracks.flatMap((t) => t.clips).filter((c) => selection.includes(c.id) && (c.type === 'video' || c.type === 'audio')).map((c) => c.id);
     if (!ids.length) return void notify(S().lang === 'he' ? 'בחרו קליפ וידאו או אודיו כדי לשנות מהירות' : 'Select a video or audio clip to change its speed');
-    edit((p) => ids.forEach((id) => setClipSpeed(p, id, speed, ripple)));
+    edit((p) => ids.forEach((id) => setClipSpeed(p, id, speed, trimMode)));
   },
   /** Split the selected video's sound onto an audio layer. */
   detachAudio() {
