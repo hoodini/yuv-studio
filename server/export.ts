@@ -299,7 +299,9 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
         zMain += `*(${keyExpr(kfs!, (q) => q.scale / sMax, main)})`;
       }
       if (zoomIn || zoomOut || moveS) f.push(`scale=w='max(2,${n(cw)}*${zLocal})':h='max(2,${n(ch)}*${zLocal})':eval=frame`);
-      f.push(`setpts=PTS+${n(clip.start)}/TB`);
+      // The shift is written as an exact fraction of the frame grid: a decimal rounded up (n()) would put the
+      // clip's first frame a hair after the base frame at its start, and that one frame showed black.
+      f.push(`setpts=PTS+${Math.round(clip.start * fps)}/${fps}/TB`);
       const v = `[v${label++}]`;
       filters.push(`[${idx}:v]${f.join(',')}${v}`);
 
@@ -318,7 +320,9 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       if (hasIn) slide(tin, true);
       if (hasOut) slide(tout, false);
       const out = `[o${label++}]`;
-      const on = `between(t,${n(clip.start)},${n(clipEnd(clip) - 0.5 / fps)})`;
+      // Both ends sit half a frame early, so on one track the windows meet with no hole even when a speed
+      // change left the cut off the frame grid; on the shared frame the later overlay (the next clip) wins.
+      const on = `between(t,${n(clip.start - 0.5 / fps)},${n(clipEnd(clip) - 0.5 / fps)})`;
       const blend = BLEND_MODES.includes(clip.blend as BlendMode) && clip.blend !== 'normal' ? clip.blend : null;
       if (blend) {
         // A blend mode mixes the clip with everything under it. ffmpeg's blend needs two whole frames of the same
@@ -328,11 +332,13 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
         const id = label++;
         const bg = addInput('-f', 'lavfi', '-i', `color=c=${pad}:s=${W}x${H}:r=${fps}:d=${n(D)}`);
         filters.push(`[${bg}:v]format=rgba[bk${id}]`);
-        filters.push(`[bk${id}]${v}overlay=x='${x}':y='${y}':eval=frame:eof_action=pass:format=auto,format=gbrp[bl${id}]`);
+        filters.push(`[bk${id}]${v}overlay=x='${x}':y='${y}':eval=frame:eof_action=repeat:format=auto,format=gbrp[bl${id}]`);
         filters.push(`${last}format=gbrp[bb${id}]`);
         filters.push(`[bb${id}][bl${id}]blend=all_mode=${blend}:shortest=1:enable='${on}',format=yuv420p${out}`);
       } else {
-        filters.push(`${last}${v}overlay=x='${x}':y='${y}':eval=frame:eof_action=pass:format=auto:enable='${on}'${out}`);
+        // eof_action=repeat: when input rounding (-ss/-t, speed, fps) leaves the clip one frame short of its
+        // slot, the last frame holds instead of a one-frame hole to the black base; `on` still ends the slot.
+        filters.push(`${last}${v}overlay=x='${x}':y='${y}':eval=frame:eof_action=repeat:format=auto:enable='${on}'${out}`);
       }
       last = out;
     }
