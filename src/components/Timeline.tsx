@@ -81,6 +81,11 @@ type DragMode = 'move' | 'start' | 'end' | 'fadeIn' | 'fadeOut' | 'volume';
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 
 const ClipView = memo(function ClipView({ clip, track, asset, projectId, zoom, selected, mark, view, onDown, onMenu, kfSel, onKfDown }: ClipProps) {
+  const resetFade = (clipId: string, field: 'fadeIn' | 'fadeOut') => {
+    const { edit, checkpoint } = useStore.getState();
+    checkpoint();
+    edit((p) => updateClip(p, clipId, { [field]: null } as any), true);
+  };
   const touched = useTouched(clip.id);
   const left = clip.start * zoom;
   const width = Math.max(4, clip.duration * zoom);
@@ -127,8 +132,9 @@ const ClipView = memo(function ClipView({ clip, track, asset, projectId, zoom, s
           <span className="vol-line" style={{ top: volY }} onPointerDown={(e) => onDown(e, clip, 'volume')} title="Volume">
             <b>{Math.round(clip.volume * 100)}%</b>
           </span>
-          <span className="fade-h" style={{ left: fin * zoom }} onPointerDown={(e) => onDown(e, clip, 'fadeIn')} title="Fade in" />
-          <span className="fade-h" style={{ left: width - fout * zoom }} onPointerDown={(e) => onDown(e, clip, 'fadeOut')} title="Fade out" />
+          {/* Double-click puts a hand-set audio fade back in the transition's hands (audioFades falls back to it). */}
+          <span className="fade-h" style={{ left: fin * zoom }} onPointerDown={(e) => onDown(e, clip, 'fadeIn')} onDoubleClick={() => resetFade(clip.id, 'fadeIn')} title="Fade in" />
+          <span className="fade-h" style={{ left: width - fout * zoom }} onPointerDown={(e) => onDown(e, clip, 'fadeOut')} onDoubleClick={() => resetFade(clip.id, 'fadeOut')} title="Fade out" />
         </>
       )}
       {clip.keyframes?.map((k, i) => (
@@ -301,7 +307,12 @@ export function Timeline() {
         const dt = dx / zoom;
         if (mode === 'fadeIn' || mode === 'fadeOut') {
           const v = clamp(mode === 'fadeIn' ? fin0 + dt : fout0 - dt, 0, Math.min(10, clip.duration / 2));
-          edit((p) => updateClip(p, clip.id, { [mode]: Math.round(v * 20) / 20 } as any), true);
+          const r = Math.round(v * 20) / 20;
+          // Without a hand-set audio fade the sound follows the transition, so the handle shapes the
+          // transition itself and the inspector's duration moves with it. A hand-set fade stays its own.
+          const tr = mode === 'fadeIn' ? clip.tin : clip.tout;
+          if (tr.type !== 'none' && clip[mode] == null) edit((p) => updateClip(p, clip.id, { [mode === 'fadeIn' ? 'tin' : 'tout']: { duration: Math.max(0.1, r) } } as any), true);
+          else edit((p) => updateClip(p, clip.id, { [mode]: r } as any), true);
           return;
         }
         if (mode === 'volume') {
