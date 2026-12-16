@@ -89,45 +89,95 @@ export const api = {
   peaks: (id: string, assetId: string) => req<{ rate: number; peaks: number[] }>('GET', `/api/projects/${id}/assets/${assetId}/peaks`),
 };
 
+/** How many pieces travel at once. One at a time, each piece waited a full round trip through the tunnel. */
+const PARALLEL = 4;
+
 /**
- * Upload one file in 8 MB pieces (server/uploads.ts). Survives a dropped connection: on an error it waits,
- * asks the server how much arrived, and continues from there. Works through Cloudflare's 100 MB request limit.
+ * Upload one file in 8 MB pieces (server/uploads.ts), PARALLEL at a time, in any order. Survives a dropped
+ * connection: a piece that fails waits a little longer each time and is sent again; the server ignores a piece
+ * it already has. Works through Cloudflare's 100 MB request limit.
  */
 export async function uploadChunked(projectId: string, file: File, onProgress: (sent: number, total: number) => void, signal?: AbortSignal): Promise<Asset> {
-  const init = await req<{ uploadId: string; chunkSize: number; received: number }>('POST', `/api/projects/${projectId}/uploads`, { name: file.name || 'video.mp4', size: file.size });
+  const init = await req<{ uploadId: string; chunkSize: number; done: number[] }>('POST', `/api/projects/${projectId}/uploads`, { name: file.name || 'video.mp4', size: file.size });
   const { uploadId, chunkSize } = init;
-  let offset = init.received;
-  let failures = 0;
-  onProgress(offset, file.size);
-  while (offset < file.size) {
+  const count = Math.ceil(file.size / chunkSize);
+  const done = new Set(init.done || []);
+  const len = (i: number) => Math.min(chunkSize, file.size - i * chunkSize);
+  const inFlight = new Map<number, number>(); // piece -> bytes sent so far, for a smooth progress bar
+  const report = () => {
+    let sent = 0;
+    for (const i of done) sent += len(i);
+    for (const b of inFlight.values()) sent += b;
+    onProgress(Math.min(sent, file.size), file.size);
+  };
+  report();
+  const queue = Array.from({ length: count }, (_, i) => i).filter((i) => !done.has(i));
+  let fatal: any = null;
+
+  const send = async (i: number) => {
+    for (let failures = 0; ; ) {
+      if (signal?.aborted) throw new Error('Cancelled');
+      try {
+        inFlight.set(i, 0);
+        const data = await putPiece(`/api/uploads/${uploadId}?offset=${i * chunkSize}`, file.slice(i * chunkSize, i * chunkSize + len(i)), (b) => (inFlight.set(i, b), report()), signal);
+        inFlight.delete(i);
+        done.add(i);
+        for (const d of data.done || []) done.add(d);
+        report();
+        return;
+      } catch (e: any) {
+        inFlight.delete(i);
+        report();
+        if (e.fatal || signal?.aborted || ++failures > 8) throw e;
+        // Phone networks drop: wait a little longer each time, then send the piece again.
+        await new Promise((r) => setTimeout(r, Math.min(15000, 1000 * 2 ** failures)));
+      }
+    }
+  };
+  const worker = async () => {
+    while (queue.length && !fatal) {
+      const i = queue.shift()!;
+      try {
+        await send(i);
+      } catch (e) {
+        fatal ??= e;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, queue.length) }, worker));
+  if (fatal || signal?.aborted) {
     if (signal?.aborted) {
       await fetch(`/api/uploads/${uploadId}`, { method: 'DELETE' }).catch(() => {});
       throw new Error('Cancelled');
     }
-    try {
-      const res = await fetch(`/api/uploads/${uploadId}?offset=${offset}`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/octet-stream', 'x-client-id': clientId },
-        body: file.slice(offset, Math.min(file.size, offset + chunkSize)),
-        signal,
-      });
-      if (res.status === 409) {
-        offset = (await req<{ received: number }>('GET', `/api/uploads/${uploadId}`)).received;
-        continue;
-      }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw Object.assign(new Error(data.error || `${res.status}`), { fatal: res.status === 404 || res.status === 400 });
-      offset = data.received;
-      failures = 0;
-      onProgress(offset, file.size);
-    } catch (e: any) {
-      if (e.fatal || signal?.aborted || ++failures > 8) throw e;
-      // Phone networks drop: wait a little longer each time, then ask where to continue.
-      await new Promise((r) => setTimeout(r, Math.min(15000, 1000 * 2 ** failures)));
-      offset = await req<{ received: number }>('GET', `/api/uploads/${uploadId}`).then((x) => x.received).catch(() => offset);
-    }
+    throw fatal;
   }
   return req<Asset>('POST', `/api/uploads/${uploadId}/complete`);
+}
+
+/** One piece over XHR, which (unlike fetch) reports how many bytes went up, so the bar moves during a slow piece. */
+function putPiece(url: string, body: Blob, onSent: (bytes: number) => void, signal?: AbortSignal): Promise<{ done?: number[] }> {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', url);
+    x.setRequestHeader('content-type', 'application/octet-stream');
+    x.setRequestHeader('x-client-id', clientId);
+    x.upload.onprogress = (e) => onSent(e.loaded);
+    x.onload = () => {
+      let data: any = {};
+      try {
+        data = JSON.parse(x.responseText);
+      } catch {}
+      if (x.status >= 200 && x.status < 300) resolve(data);
+      else reject(Object.assign(new Error(data.error || `${x.status}`), { fatal: x.status === 404 || x.status === 400 || x.status === 401 }));
+    };
+    x.onerror = () => reject(new Error('Network error'));
+    x.ontimeout = () => reject(new Error('Timed out'));
+    x.timeout = 120000;
+    const stop = () => x.abort();
+    signal?.addEventListener('abort', () => (stop(), reject(new Error('Cancelled'))), { once: true });
+    x.send(body);
+  });
 }
 
 export const assetUrl =(projectId: string, a: Asset) => `/api/projects/${projectId}/assets/${a.id}/file${a.proxy ? '?p=1' : ''}`;

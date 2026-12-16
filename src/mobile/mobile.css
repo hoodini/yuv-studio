@@ -19,18 +19,35 @@
 .m-app *::after {
   box-sizing: border-box;
 }
-.m-app button,
-.m-app select,
-.m-app textarea,
-.m-app a {
+/* Not inside the stage: its white play buttons carry a dark icon, which this rule painted white (an empty circle). */
+.m-app :is(button, select, textarea, a):not(.m-stage *) {
   font: inherit;
   color: inherit;
+}
+/* iOS zooms the page into any field under 16px when it gets focus, and the page stays zoomed and off to the side. */
+.m-app input,
+.m-app select,
+.m-app textarea {
+  font-size: max(16px, 1em) !important;
 }
 .m-app :focus-visible {
   outline: 2px solid #17bccf;
   outline-offset: 2px;
 }
+/* The page only scrolls up and down. Nothing may push it sideways: a frame that is briefly too wide while a project
+   opens was enough, and iOS lets a scroller with overflow-x: hidden be dragged sideways anyway. */
+html.m-mode,
+html.m-mode body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.m-app {
+  overscroll-behavior: none;
+  touch-action: pan-y pinch-zoom;
+}
 .m-screen {
+  overflow-x: clip;
+  max-width: 100vw;
   min-height: 100%;
   display: flex;
   flex-direction: column;
@@ -293,6 +310,7 @@
   flex-direction: column;
   background: #000;
   position: relative;
+  overflow: hidden;
 }
 /* The editor's stage, trimmed for a phone: the picture and the play controls only. */
 .m-stage > * {

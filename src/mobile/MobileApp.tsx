@@ -52,6 +52,12 @@ const S = {
   exporting: { he: 'מייצא', en: 'Exporting' },
   ready: { he: 'הסרטון מוכן', en: 'Your video is ready' },
   download: { he: 'הורדה', en: 'Download' },
+  fetching: { he: 'מוריד לטלפון', en: 'Downloading to the phone' },
+  saveGallery: { he: 'שמירה בגלריה', en: 'Save to gallery' },
+  saveIosHint: { he: 'בחלון שנפתח בוחרים "שמירת סרטון".', en: 'In the sheet that opens, choose "Save Video".' },
+  savedIos: { he: 'אם בחרתם "שמירת סרטון", הסרטון נמצא בתמונות.', en: 'If you chose "Save Video", it is in Photos.' },
+  downloading: { he: 'ההורדה התחילה. הסרטון נשמר בתיקיית ההורדות ומופיע בגלריה.', en: 'The download started. The video goes to Downloads and shows in your gallery.' },
+  downloadAgain: { he: 'הורדה שוב', en: 'Download again' },
   share: { he: 'שיתוף', en: 'Share' },
   fullEditor: { he: 'לעורך המלא', en: 'Full editor' },
   failed: { he: 'משהו נכשל', en: 'Something failed' },
@@ -106,6 +112,37 @@ function Progress({ label, value, onCancel }: { label: string; value: number; on
       )}
     </div>
   );
+}
+
+/** iPhone and iPad (an iPad asks for the desktop site, so it reports a Mac with a touch screen). */
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/** Start saving a finished export as a file. */
+function saveLink(url: string, name: string) {
+  const a = document.createElement('a');
+  a.href = `${url}?dl=1`;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/** Download a file into memory, reporting progress (0-1) and megabytes. */
+async function fetchFile(url: string, name: string, onProgress: (value: number, mb: string) => void): Promise<File> {
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error(`${res.status}`);
+  const total = Number(res.headers.get('content-length')) || 0;
+  const reader = res.body.getReader();
+  const parts: BlobPart[] = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    got += value.length;
+    onProgress(total ? got / total : 0, `${(got / 1048576).toFixed(0)}${total ? ` / ${(total / 1048576).toFixed(0)}` : ''} MB`);
+  }
+  return new File(parts, name, { type: 'video/mp4' });
 }
 
 function useDesktop() {
@@ -225,7 +262,8 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = '';
-            if (f) setPending({ file: f, from: 'pick' });
+            // Picking the file is the choice: it goes up right away (only a file shared from outside asks first).
+            if (f) (setPending(null), void start(f));
           }}
         />
         {up ? (
@@ -233,7 +271,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
         ) : pending ? (
           <PickedFile
             file={pending.file}
-            ask={pending.from === 'share' ? t('sharedAsk') : t('pickedAsk')}
+            ask={t('sharedAsk')}
             onUpload={() => (setPending(null), void start(pending.file))}
             onOther={() => input.current?.click()}
             onCancel={() => setPending(null)}
@@ -461,8 +499,10 @@ function ExportPanel({ project }: { project: Project }) {
   const [preset, setPreset] = useState(() => PRESETS.find((id) => { const p = EXPORT_PRESETS.find((x) => x.id === id)!; return Math.abs(p.width / p.height - ratio) < 0.02; }) || 'reels');
   const [reshaped, setReshaped] = useState(false);
   const [busy, setBusy] = useState<{ label: string; value: number } | null>(null);
-  const [done, setDone] = useState<{ url: string; name: string } | null>(null);
+  /** The finished export. On iOS `file` holds the video, already downloaded, so a tap saves it at once. */
+  const [done, setDone] = useState<{ url: string; name: string; file?: File } | null>(null);
   const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
   /** A destination of another shape reshapes the project now (server op "reshape"), so the preview shows the result. */
   const choose = async (id: string) => {
     setPreset(id);
@@ -478,26 +518,52 @@ function ExportPanel({ project }: { project: Project }) {
       setError(String(e.message || e));
     }
   };
+  /**
+   * Export, then get the video onto the phone without a second "download" step.
+   * - Android and computers: the download starts by itself (?dl=1 makes it a file, not a page with a player).
+   * - iOS: Safari saves to Photos only through the share sheet, and opens that sheet only on a tap. So the video is
+   *   downloaded right away, and the one button left, "save to gallery", opens the sheet with it at once.
+   */
   const go = async () => {
     setError('');
     setDone(null);
+    setSaved(false);
     try {
       await flushSave();
       const j = await waitJob(await api.exportVideo(project.id, { preset, quality: 'high', reframe: 'fit' }), (x) => setBusy({ label: x.message || t('exporting'), value: x.progress || 0 }));
-      setDone({ url: j.result.url, name: decodeURIComponent(j.result.url.split('/').pop() || 'video.mp4') });
+      const url: string = j.result.url;
+      const name = decodeURIComponent(url.split('/').pop() || 'video.mp4');
+      if (IOS && 'share' in navigator) {
+        const file = await fetchFile(url, name, (v, mb) => setBusy({ label: `${t('fetching')} · ${mb}`, value: v }));
+        setDone({ url, name, file: navigator.canShare?.({ files: [file] }) ? file : undefined });
+      } else {
+        setDone({ url, name });
+        saveLink(url, name);
+      }
     } catch (e: any) {
       setError(String(e.message || e));
     } finally {
       setBusy(null);
     }
   };
+  const save = async () => {
+    if (!done) return;
+    setError('');
+    try {
+      if (done.file) {
+        await navigator.share({ files: [done.file] });
+        setSaved(true);
+      } else saveLink(done.url, done.name);
+    } catch (e: any) {
+      if (e?.name !== 'AbortError') setError(String(e.message || e));
+    }
+  };
   const share = async () => {
     if (!done) return;
     try {
-      const blob = await (await fetch(done.url)).blob();
-      const file = new File([blob], done.name, { type: 'video/mp4' });
+      const file = done.file || (await fetchFile(done.url, done.name, () => {}));
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: project.name });
-      else location.href = done.url;
+      else saveLink(done.url, done.name);
     } catch (e: any) {
       if (e?.name !== 'AbortError') setError(String(e.message || e));
     }
@@ -509,10 +575,22 @@ function ExportPanel({ project }: { project: Project }) {
         <div className="m-done">
           <Check size={28} />
           <h3>{t('ready')}</h3>
-          <a className="m-cta" href={done.url} download={done.name}>
-            <Download size={20} /> {t('download')}
-          </a>
-          {'share' in navigator && (
+          {done.file ? (
+            <>
+              <button className="m-cta" onClick={save}>
+                <Download size={20} /> {t('saveGallery')}
+              </button>
+              <p className="m-hint">{saved ? t('savedIos') : t('saveIosHint')}</p>
+            </>
+          ) : (
+            <>
+              <p className="m-hint">{t('downloading')}</p>
+              <a className="m-btn" href={`${done.url}?dl=1`} download={done.name}>
+                <Download size={18} /> {t('downloadAgain')}
+              </a>
+            </>
+          )}
+          {'share' in navigator && !done.file && (
             <button className="m-btn" onClick={share}>
               <Share2 size={18} /> {t('share')}
             </button>
@@ -601,7 +679,17 @@ export function MobileApp() {
     const wanted = new URLSearchParams(location.search).get('project');
     if (wanted) void useStore.getState().open(wanted).catch(() => setScreen('home'));
     if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {});
-    return off;
+    // Lock the page to vertical scrolling (mobile.css), and stop iOS from zooming into a field on focus:
+    // maximum-scale only blocks that automatic zoom there; a pinch still zooms.
+    document.documentElement.classList.add('m-mode');
+    const vp = document.querySelector('meta[name="viewport"]');
+    const before = vp?.getAttribute('content') || '';
+    vp?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
+    return () => {
+      off();
+      document.documentElement.classList.remove('m-mode');
+      vp?.setAttribute('content', before);
+    };
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;

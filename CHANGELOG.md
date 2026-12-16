@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Phone fixes**
+
+- **Uploads are faster:** a video goes up 4 pieces at a time instead of one after another, in any order, and still resumes after a dropped connection.
+- **No extra "upload?" step:** picking a video starts the upload. A video shared to the studio from another app still asks first.
+- **Export saves the video by itself:** on Android the download starts when the export ends. On iPhone the video downloads to the phone in advance, and one tap on "Save to gallery" opens the share sheet with "Save Video". Export links with `?dl=1` always save a file instead of opening a tiny player.
+- **The page no longer slides sideways:** it scrolls only up and down, and iOS no longer zooms into small fields.
+- The play buttons under the picture show their icons again.
+
 **Show the agent, tell it, or set a rule**
 
 - **Draw on the frame for the AI agent:** the pen under the picture. Circle what you mean or draw a line to where it goes, then say what to do. The agent gets the moment, each stroke, the clips under it and a picture of the frame with the drawing (for models that see images), and changes exactly that spot.

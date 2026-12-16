@@ -822,7 +822,16 @@ app.post(
 
 // ---------- export and jobs ----------
 
-app.use('/exports', express.static(DIRS.exports));
+// ?dl=1 asks the browser to save the file instead of playing it in a page (on a phone that page was a tiny player
+// with no way to keep the video).
+app.use(
+  '/exports',
+  express.static(DIRS.exports, {
+    setHeaders: (res, file) => {
+      if (/[?&]dl=1(&|$)/.test(res.req.originalUrl)) res.setHeader('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(file))}`);
+    },
+  }),
+);
 let exportQueue: Promise<unknown> = Promise.resolve();
 app.post(
   '/api/projects/:id/export',
