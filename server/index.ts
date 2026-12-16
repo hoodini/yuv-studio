@@ -36,6 +36,24 @@ const HOST = process.env.HOST || '127.0.0.1';
 const BASE = `http://127.0.0.1:${PORT}`;
 const DEV = process.argv.includes('--dev');
 
+/**
+ * A frame width/height from a request body. The exporter splices these into the lavfi filter description
+ * (`color=c=black:s=${W}x${H}`), where a `;` starts a new filter: `;movie=<path>` would read any file the server can
+ * read, or fetch any URL, from inside ffmpeg and route around the SSRF allowlist in fetchUrl.ts. So they are coerced to
+ * a number and bounded here, and the caller's fallback is used when the value is not usable.
+ */
+const frameDim = (v: unknown, fallback: number): number => {
+  const x = typeof v === 'number' ? v : Number(v);
+  if (!Number.isFinite(x) || x < 16 || x > 7680) return fallback;
+  return Math.round(x / 2) * 2;
+};
+/** Frame rate, same reasoning as frameDim; matches the 1-120 range setProjectSettings already enforces. */
+const frameRate = (v: unknown, fallback: number): number => {
+  const x = typeof v === 'number' ? v : Number(v);
+  if (!Number.isFinite(x) || x < 1 || x > 120) return fallback;
+  return Math.round(x);
+};
+
 const app = express();
 
 // The API can read any local file it is pointed at, so it only answers this machine's own pages.
@@ -253,7 +271,9 @@ app.post(
     let p: Project;
     if (b.templateId) p = await projectFromTemplate(String(b.templateId), String(b.name || ''), origin(req));
     else {
-      p = newProject(b.name || 'Untitled', b.width || 1920, b.height || 1080, b.fps || 60);
+      // These three are spliced into the export's ffmpeg filter description, so they have to be real numbers before they
+      // are stored: a string with a `;` in it would let a client inject a filter (`;movie=<path>` reads any file).
+      p = newProject(b.name || 'Untitled', frameDim(b.width, 1920), frameDim(b.height, 1080), frameRate(b.fps, 60));
       // A size chosen in the new-project dialog stays, whatever video is dropped in first.
       if (b.width && b.height) p.sizeLocked = true;
       if (b.layout) applyLayout(p, String(b.layout));
@@ -295,6 +315,12 @@ app.put(
     const current = loadProject(pid(req));
     // Assets are owned by the server (imports, proxies); the editor only sends the timeline.
     const next: Project = { ...req.body, id: current.id, assets: current.assets, rev: current.rev, createdAt: current.createdAt };
+    // The timeline arrives as one object, so the frame size and rate are normalised here rather than trusting the body:
+    // the exporter splices them into a filter string, and a bad value there is a filter injection, not a typo.
+    next.width = frameDim(next.width, current.width);
+    next.height = frameDim(next.height, current.height);
+    next.fps = frameRate(next.fps, current.fps);
+    if (current.sizeLocked) next.sizeLocked = current.sizeLocked;
     saveProject(next, origin(req));
     return { rev: next.rev };
   }),

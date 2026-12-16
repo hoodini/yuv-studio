@@ -64,9 +64,15 @@ export function coverScale(p: Project, asset: Pick<Asset, 'width' | 'height'> | 
 /** Where the watermark sits in a frame of W x H, in pixels (left, top, width, height). */
 export function watermarkRect(W: number, H: number, asset: Pick<Asset, 'width' | 'height'> | undefined, wm: Watermark) {
   const short = Math.min(W, H);
-  const w = Math.max(2, Math.round((wm.size * short) / 2) * 2);
+  // The size and margin come from project JSON, which a client can write over REST. A non-finite value would print
+  // "NaN" into the overlay/scale filter, so clamp to a usable range instead of trusting the file.
+  const ratio = (v: unknown, fallback: number) => {
+    const x = typeof v === 'number' ? v : Number(v);
+    return Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : fallback;
+  };
+  const w = Math.max(2, Math.round((ratio(wm.size, 0.12) * short) / 2) * 2);
   const h = Math.max(2, Math.round((w * (asset?.height || 1)) / (asset?.width || 1) / 2) * 2);
-  const m = Math.round(wm.margin * short);
+  const m = Math.round(ratio(wm.margin, 0.03) * short);
   const x = wm.corner === 'tl' || wm.corner === 'bl' ? m : W - w - m;
   const y = wm.corner === 'tl' || wm.corner === 'tr' ? m : H - h - m;
   return { x, y, w, h };

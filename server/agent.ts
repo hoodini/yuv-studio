@@ -75,6 +75,31 @@ export function saveAgentSettings(patch: Partial<AgentSettings> & { key?: string
   return publicAgentSettings();
 }
 const keyFor = (s: AgentSettings, p: ProviderId) => s.keys[p] || (ENV[p] ? process.env[ENV[p]!] || '' : '');
+/**
+ * The API key is a bearer token for the *configured* provider, so it only goes to that provider's own host, or to a
+ * loopback/private address for the local providers that are meant to have a custom one. A custom `baseUrl` on a remote
+ * provider would otherwise send a real key to whatever host the setting points at, which is how a stored credential leaks.
+ */
+const keyAllowedFor = (s: AgentSettings, base: string): boolean => {
+  const provider = PROVIDERS[s.provider];
+  let url: URL;
+  try {
+    url = new URL(base);
+  } catch {
+    return false;
+  }
+  const local = (h: string) => h === 'localhost' || h === '[::1]' || h.startsWith('127.') || h.startsWith('10.') || h.startsWith('192.168.') || /^172\.(1[6-9]|2\d|3[01])\./.test(h);
+  if (local(url.hostname)) return true;
+  if (!provider.baseUrl) return false;
+  try {
+    const home = new URL(provider.baseUrl);
+    if (url.host === home.host) return true;
+    // The same provider's other first-party host, e.g. api.openai.com vs platform.openai.com, is not a key destination.
+    return false;
+  } catch {
+    return false;
+  }
+};
 const baseFor = (s: AgentSettings) => (s.provider === 'custom' || (PROVIDERS[s.provider].local && s.baseUrl) ? s.baseUrl : PROVIDERS[s.provider].baseUrl);
 export function publicAgentSettings() {
   const s = loadAgentSettings();
@@ -104,7 +129,7 @@ export async function listModels(): Promise<string[]> {
   }
   const base = baseFor(s);
   if (!base) throw Object.assign(new Error('Set the server address first'), { status: 400 });
-  const res = await fetch(`${base}/models`, { headers: key ? { authorization: `Bearer ${key}` } : {} });
+  const res = await fetch(`${base}/models`, { headers: key && keyAllowedFor(s, base) ? { authorization: `Bearer ${key}` } : {} });
   if (!res.ok) throw Object.assign(new Error(`${PROVIDERS[s.provider].label} answered ${res.status} for the model list`), { status: 502 });
   const data: any = await res.json();
   return (data.data || data.models || []).map((m: any) => String(m.id || m.name)).filter(Boolean).sort();
@@ -153,7 +178,7 @@ export async function completeText(system: string, user: string, signal?: AbortS
     }
   }
   const headers: Record<string, string> = { 'content-type': 'application/json' };
-  if (key) headers.authorization = `Bearer ${key}`;
+  if (key && keyAllowedFor(s, baseFor(s))) headers.authorization = `Bearer ${key}`;
   const res = await fetch(`${baseFor(s)}/chat/completions`, {
     method: 'POST',
     headers,
@@ -525,7 +550,7 @@ export async function chat(projectId: string, text: string, ctx: ChatContext, em
     history.push({ role: 'user', content: image ? [{ type: 'text', text: userText }, { type: 'image_url', image_url: { url: image } }] : userText });
     const toolList = toolDefs.map((t) => ({ type: 'function', function: { name: t.name, description: t.description.slice(0, 1000), parameters: t.schema } }));
     const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (key) headers.authorization = `Bearer ${key}`;
+    if (key && keyAllowedFor(s, baseFor(s))) headers.authorization = `Bearer ${key}`;
     if (provider === 'openrouter') Object.assign(headers, { 'x-title': 'YUV.AI Studio' });
     for (let step = 0; step < MAX_STEPS; step++) {
       if (signal.aborted) return;
