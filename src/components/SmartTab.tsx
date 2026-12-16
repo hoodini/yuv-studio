@@ -26,31 +26,69 @@ interface Short {
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-/** Start a server job and follow it through the live job events. */
+const ended = (j?: Job) => j?.status === 'done' || j?.status === 'error';
+
+/**
+ * Start a server job and follow it. Two ways at once: the live job events, and asking the server directly
+ * (a long poll). The live connection alone was not enough: when it drops, or the browser runs out of connections
+ * to the studio (several open tabs), the job finished and the button never heard, so "nothing happened".
+ */
 function useJob(onDone?: (result: any) => void) {
   const [id, setId] = useState('');
-  const job: Job | undefined = useStore((s) => (id ? s.jobs[id] : undefined));
+  const [polled, setPolled] = useState<Job>();
+  const [starting, setStarting] = useState(false);
+  const live: Job | undefined = useStore((s) => (id ? s.jobs[id] : undefined));
   const notify = useStore((s) => s.notify);
+  // Whichever source knows more: an ended job wins, then the one further along.
+  const job = ended(live) ? live : ended(polled) ? polled : (live?.progress || 0) >= (polled?.progress || 0) ? live || polled : polled;
+  useEffect(() => {
+    if (!id) return;
+    let stop = false;
+    void (async () => {
+      for (let fails = 0; !stop && fails < 30; ) {
+        try {
+          const res = await fetch(`/api/jobs/${id}?wait=1`);
+          if (res.status === 404) return;
+          const j: Job = await res.json();
+          fails = 0;
+          if (stop) return;
+          setPolled(j);
+          if (ended(j)) return;
+        } catch {
+          fails++;
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      }
+    })();
+    return () => void (stop = true);
+  }, [id]);
   useEffect(() => {
     if (job?.status === 'error') notify(job.error || 'Error');
     if (job?.status === 'done') onDone?.(job.result);
-  }, [job?.status]);
-  const running = job?.status === 'running' || job?.status === 'queued';
+  }, [job?.id, job?.status]);
+  const running = starting || job?.status === 'running' || job?.status === 'queued';
   const start = async (fn: (projectId: string) => Promise<Job>) => {
-    const j = await actions.server(fn);
-    if (j) setId(j.id);
+    setStarting(true);
+    try {
+      const j = await actions.server(fn);
+      if (j) (setPolled(j), setId(j.id));
+    } finally {
+      setStarting(false);
+    }
   };
-  return { job, running, start };
+  return { job, running, starting, start };
 }
 
-function Progress({ job }: { job?: Job }) {
+function Progress({ job, starting }: { job?: Job; starting?: boolean }) {
+  const { isHe } = useT();
+  if (starting) return <p className="hint">{isHe ? 'מתחיל…' : 'Starting…'}</p>;
   if (!job || (job.status !== 'running' && job.status !== 'queued')) return null;
   return (
     <>
       <div className="progress">
-        <i style={{ width: `${(job.progress || 0) * 100}%` }} />
+        <i style={{ width: `${Math.max(3, (job.progress || 0) * 100)}%` }} />
       </div>
-      {job.message && <p className="hint">{job.message}</p>}
+      <p className="hint">{job.message || (isHe ? 'עובד…' : 'Working…')}</p>
     </>
   );
 }
@@ -116,8 +154,8 @@ function TranscriptEditor({ language, L }: { language: string; L: (h: string, e:
           </button>
         )}
       </div>
-      <Progress job={load.job} />
-      <Progress job={cut.job} />
+      <Progress job={load.job} starting={load.starting} />
+      <Progress job={cut.job} starting={cut.starting} />
       {words.length > 0 && (
         <div className="words" dir="auto">
           {words.map((w) => (
@@ -138,7 +176,7 @@ function TranscriptEditor({ language, L }: { language: string; L: (h: string, e:
       <button className="pill wide strong" onClick={() => void fillers.start((id) => api.removeFillers(id, { language, aggressive }))} disabled={busy}>
         <Eraser size={17} /> {fillers.running ? `${Math.round((fillers.job?.progress || 0) * 100)}%` : words.length && fillerCount ? L(`להסיר ${fillerCount} מילות מילוי`, `Remove ${fillerCount} filler words`) : L('להסיר מילות מילוי', 'Remove filler words')}
       </button>
-      <Progress job={fillers.job} />
+      <Progress job={fillers.job} starting={fillers.starting} />
     </>
   );
 }
@@ -178,7 +216,7 @@ function CleanVoice({ L }: { L: (h: string, e: string) => string }) {
       <button className="pill wide strong" onClick={() => chosen && void job.start((id) => api.enhanceVoice(id, chosen.id, strength))} disabled={job.running}>
         <Mic2 size={17} /> {job.running ? `${Math.round((job.job?.progress || 0) * 100)}%` : L('לנקות את הקול', 'Clean the voice')}
       </button>
-      <Progress job={job.job} />
+      <Progress job={job.job} starting={job.starting} />
     </>
   );
 }
@@ -210,14 +248,14 @@ function Reframe({ L }: { L: (h: string, e: string) => string }) {
       >
         <Smartphone size={17} /> {job.running ? `${Math.round((job.job?.progress || 0) * 100)}%` : L('למסגר לפי הפנים', 'Reframe to the face')}
       </button>
-      <Progress job={job.job} />
+      <Progress job={job.job} starting={job.starting} />
     </>
   );
 }
 
 function Shorts({ language, L }: { language: string; L: (h: string, e: string) => string }) {
   const [clips, setClips] = useState<Short[]>([]);
-  const [count, setCount] = useState(5);
+  const [count, setCount] = useState(3);
   const [maxSec, setMaxSec] = useState(60);
   const find = useJob((r) => setClips(r.clips || []));
   const make = useJob((r) => {
@@ -231,7 +269,7 @@ function Shorts({ language, L }: { language: string; L: (h: string, e: string) =
         <label>
           <span>{L('כמה קליפים', 'How many')}</span>
           <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
-            {[3, 5, 8, 10].map((n) => (
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
@@ -252,7 +290,7 @@ function Shorts({ language, L }: { language: string; L: (h: string, e: string) =
       <button className="pill wide strong" onClick={() => void find.start((id) => api.findShorts(id, { count, maxSec, minSec: Math.min(20, maxSec / 2), language }))} disabled={find.running}>
         <Sparkles size={17} /> {find.running ? `${Math.round((find.job?.progress || 0) * 100)}%` : L('למצוא קליפים קצרים', 'Find short clips')}
       </button>
-      <Progress job={find.job} />
+      <Progress job={find.job} starting={find.starting} />
       {clips.map((c, k) => (
         <div key={k} className="short-item">
           <button className="short-head" onClick={() => (playback.seek(c.start), playback.play())} title={L('לנגן מכאן', 'Play from here')}>
@@ -272,7 +310,7 @@ function Shorts({ language, L }: { language: string; L: (h: string, e: string) =
           </button>
         </div>
       ))}
-      <Progress job={make.job} />
+      <Progress job={make.job} starting={make.starting} />
     </>
   );
 }
@@ -327,7 +365,7 @@ function RemoveBackground({ L }: { L: (h: string, e: string) => string }) {
           <button className="pill wide strong" onClick={() => void job.start((id) => api.removeBackground(id, clip.id, { background, text: background === 'original' ? text.trim() || undefined : undefined, quality }))} disabled={job.running}>
             <UserRound size={17} /> {job.running ? `${Math.round((job.job?.progress || 0) * 100)}%` : L('להסיר רקע', 'Remove background')}
           </button>
-          <Progress job={job.job} />
+          <Progress job={job.job} starting={job.starting} />
           {!job.running && <p className="hint">{L(`עם כרטיס מסך זה לוקח בערך כמו אורך הקליפ (${seconds} שניות). בפעם הראשונה המודל יורד (15-107MB).`, `With a GPU it takes about as long as the clip (${seconds} seconds). The first time, the model downloads (15-107 MB).`)}</p>}
         </>
       )}

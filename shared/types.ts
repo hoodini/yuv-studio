@@ -135,6 +135,9 @@ export interface Clip {
   style?: TextStyle;
   /** Video and image clips: how they mix with the layers below. Unset = normal. */
   blend?: BlendMode;
+  /** Video and image clips: 'blur' fills the frame behind the picture with a blurred, slightly darkened copy of the
+   *  same clip, so a 16:9 video in a 9:16 frame has no black bars. Drawn only where the picture leaves frame showing. */
+  backdrop?: 'blur';
   /** Text clips: the title preset the clip was made from, so a brand kit can restyle it in kind. */
   preset?: string;
 }

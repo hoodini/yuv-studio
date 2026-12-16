@@ -170,8 +170,27 @@ async function accessUser(req: express.Request): Promise<string | null> {
   }
 }
 
+/**
+ * The link preview (WhatsApp, Slack, X, Facebook) and the tab icon. Preview images need a full address, so they
+ * use the first public host the studio answers on (STUDIO_ALLOWED_HOSTS); a studio with none is never shared.
+ * Only files that exist are named (the open-source edition ships its own brand folder).
+ */
+const BRAND_DIR = path.join(ROOT, DEV ? 'public' : 'dist', 'brand');
+const PUBLIC_ORIGIN = REMOTE_HOSTS.size ? `https://${[...REMOTE_HOSTS][0]}` : '';
+const HEAD_TAGS = [
+  '<meta name="description" content="A video editor that edits for you: captions, translation, auto reels and an AI agent.">',
+  '<meta property="og:type" content="website"><meta property="og:site_name" content="YUV.AI Studio"><meta property="og:title" content="YUV.AI Studio">',
+  '<meta property="og:description" content="עורך וידאו שעורך בשבילך: כתוביות, תרגום, רילס אוטומטי וסוכן AI.">',
+  fs.existsSync(path.join(BRAND_DIR, 'og-studio.jpg')) && PUBLIC_ORIGIN
+    ? `<meta property="og:image" content="${PUBLIC_ORIGIN}/brand/og-studio.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="${PUBLIC_ORIGIN}/"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${PUBLIC_ORIGIN}/brand/og-studio.jpg">`
+    : '',
+  fs.existsSync(path.join(BRAND_DIR, 'favicon-64.png')) ? '<link rel="icon" type="image/png" sizes="64x64" href="/brand/favicon-64.png">' : '',
+].join('');
+/** The app's page with the preview tags in its head. */
+const appPage = (file: string) => fs.readFileSync(file, 'utf8').replace('</head>', `${HEAD_TAGS}</head>`);
+
 const loginPage = (msg = '') =>
-  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08080C"><title>YUV.AI Studio</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:Inter,system-ui,sans-serif;color:#fff;background:radial-gradient(900px 520px at 85% 0%,rgba(23,188,207,.22),transparent 65%),radial-gradient(900px 600px at 10% 100%,rgba(70,69,170,.4),transparent 65%),#08080C"><form method="post" action="/login" style="background:#14141B;padding:36px 40px;border-radius:16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);display:grid;gap:18px;width:min(400px,88vw)"><a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit"><img src="/brand/mark-128.png" alt="" width="34" height="34"><strong style="font-size:15px;letter-spacing:.22em">YUV.AI</strong><span style="font-size:12px;font-weight:700;letter-spacing:.26em;color:#5DE1EE">STUDIO</span></a><label style="display:grid;gap:8px;font-size:14px;color:#B9B9C9">Access token<input name="token" type="password" autocomplete="current-password" autofocus required style="font:inherit;font-size:16px;color:#fff;padding:13px 18px;border-radius:999px;border:0;background:#1D1D26;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);outline-color:#17BCCF"></label>${msg ? `<span style="color:#E08BE4;font-weight:600">${msg}</span>` : ''}<button style="font:inherit;font-weight:600;font-size:17px;min-height:54px;border:0;border-radius:999px;background:#fff;color:#08080C;cursor:pointer">Open the studio</button></form></body></html>`;
+  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08080C"><title>YUV.AI Studio</title>${HEAD_TAGS}<body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:Inter,system-ui,sans-serif;color:#fff;background:radial-gradient(900px 520px at 85% 0%,rgba(23,188,207,.22),transparent 65%),radial-gradient(900px 600px at 10% 100%,rgba(70,69,170,.4),transparent 65%),#08080C"><form method="post" action="/login" style="background:#14141B;padding:36px 40px;border-radius:16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);display:grid;gap:18px;width:min(400px,88vw)"><a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit"><img src="/brand/mark-128.png" alt="" width="34" height="34"><strong style="font-size:15px;letter-spacing:.22em">YUV.AI</strong><span style="font-size:12px;font-weight:700;letter-spacing:.26em;color:#5DE1EE">STUDIO</span></a><label style="display:grid;gap:8px;font-size:14px;color:#B9B9C9">Access token<input name="token" type="password" autocomplete="current-password" autofocus required style="font:inherit;font-size:16px;color:#fff;padding:13px 18px;border-radius:999px;border:0;background:#1D1D26;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);outline-color:#17BCCF"></label>${msg ? `<span style="color:#E08BE4;font-weight:600">${msg}</span>` : ''}<button style="font:inherit;font-weight:600;font-size:17px;min-height:54px;border:0;border-radius:999px;background:#fff;color:#08080C;cursor:pointer">Open the studio</button></form></body></html>`;
 /** The home page, the brand images, and the app manifest and service worker (no data in either) are the only things a visitor without the token may read. */
 /** The marketing home page is optional (it is not part of the open-source edition). */
 const HAS_HOME = fs.existsSync(path.join(ROOT, DEV ? 'public' : 'dist', 'home', 'index.html'));
@@ -241,7 +260,15 @@ const lang = (v: any): Lang => (v === 'he' || v === 'en' ? v : 'auto');
 
 // ---------- projects ----------
 
-app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'yuv-studio' }));
+/** Which build of the app this server sends: an open tab compares it, and offers to reload when it changed. */
+const BUILD = (() => {
+  try {
+    return DEV ? 'dev' : crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, 'dist', 'index.html'))).digest('hex').slice(0, 12);
+  } catch {
+    return 'none';
+  }
+})();
+app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'yuv-studio', build: BUILD }));
 app.get('/api/presets', (_req, res) => void res.json({ captions: CAPTION_PRESETS, titles: TITLE_PRESETS, transitions: TRANSITIONS, fx: FX_PRESETS, sfx: SFX }));
 app.get('/api/projects', wrap(() => listProjects()));
 app.post(
@@ -946,8 +973,13 @@ if (DEV) {
   app.use(vite.middlewares);
 } else {
   const dist = path.join(ROOT, 'dist');
-  app.use(express.static(dist));
-  app.get('/', (_req, res) => (fs.existsSync(path.join(dist, 'index.html')) ? res.sendFile(path.join(dist, 'index.html')) : res.status(503).send('Run "npm run build" first.')));
+  // The page itself is sent by the route below (with the preview tags), never straight from the folder.
+  app.get(['/', '/index.html'], (_req, res) => {
+    const file = path.join(dist, 'index.html');
+    if (!fs.existsSync(file)) return void res.status(503).send('Run "npm run build" first.');
+    res.set('cache-control', 'no-cache').type('html').send(appPage(file));
+  });
+  app.use(express.static(dist, { index: false }));
 }
 
 app.listen(PORT, HOST, () => {

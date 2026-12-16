@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { coverScale, transformAt } from '../../shared/geometry';
 import { SPEEDS } from './Timeline';
 import { actions } from '../actions';
-import { applyLayout, applyTransform, captionTransform, detachAudio, setClipSpeed, setCaptionPreset, setProjectSettings, setWatermark, updateClip, updateTrack } from '../../shared/ops';
+import { applyLayout, applyTransform, captionTransform, detachAudio, otherShape, reshapeProject, setClipSpeed, setCaptionPreset, setProjectSettings, setWatermark, updateClip, updateTrack } from '../../shared/ops';
 import { api } from '../api';
 import { audioFades } from '../../shared/types';
 import { CAPTION_PRESETS, FPS_OPTIONS, FX_PRESETS, LAYOUTS, RESOLUTIONS, TITLE_PRESETS, TRANSITIONS, baseStyle } from '../../shared/presets';
@@ -376,6 +376,12 @@ function ClipInspector({ clip, track }: { clip: Clip; track: Track }) {
           <Slider label={t('contrast')} value={clip.fx.contrast} min={0.3} max={1.8} onChange={(contrast) => patch({ fx: { contrast } })} />
           <Slider label={t('saturation')} value={clip.fx.saturation} min={0} max={2} onChange={(saturation) => patch({ fx: { saturation } })} />
           <Slider label={t('blur')} value={clip.fx.blur} min={0} max={60} step={1} onChange={(blur) => patch({ fx: { blur } })} show={(v) => String(v)} />
+          {(clip.type === 'video' || clip.type === 'image') && (
+            <label className="check-row">
+              <input type="checkbox" checked={clip.backdrop === 'blur'} onChange={(e) => (cp(), patch({ backdrop: e.target.checked ? 'blur' : undefined } as any))} />
+              <span>{isHe ? 'רקע מטושטש מאחורי התמונה (במקום פסים שחורים)' : 'Blurred background behind the picture (instead of black bars)'}</span>
+            </label>
+          )}
         </Section>
       )}
       {clip.type !== 'text' && (
@@ -420,6 +426,10 @@ function ProjectInspector() {
   const { edit } = useStore.getState();
   const { t, isHe } = useT();
   const res = RESOLUTIONS.find((r) => r.w === project.width && r.h === project.height);
+  // What the frame does with pictures of another shape. A new shape fits the whole picture on a blurred copy of itself
+  // unless the user picked "fill"; the buttons show what the clips do now (any blurred background = fit).
+  const [fillMode, setFillMode] = useState<'fit' | 'fill'>('fit');
+  const shown: 'fit' | 'fill' = project.tracks.some((t) => t.clips.some((c) => c.backdrop === 'blur')) ? 'fit' : project.assets.some((a) => a.kind !== 'audio' && otherShape(project, a)) ? 'fill' : fillMode;
   const keys: [string, string][] = [
     ['Space', 'scPlay'],
     ['S', 'scSplit'],
@@ -440,9 +450,21 @@ function ProjectInspector() {
           options={[...RESOLUTIONS.map((r) => ({ v: r.id, l: r.label })), ...(res ? [] : [{ v: 'custom', l: `${project.width}×${project.height}` }])]}
           onChange={(id) => {
             const r = RESOLUTIONS.find((x) => x.id === id);
-            if (r) edit((d) => setProjectSettings(d, { width: r.w, height: r.h }), true);
+            // A new shape lays the picture out again: the whole picture on a blurred copy of itself (no black bars),
+            // or filling the frame; the choice below switches between the two.
+            if (r) edit((d) => void reshapeProject(d, r.w, r.h, fillMode), true);
           }}
         />
+        {project.assets.some((a) => a.kind !== 'audio' && otherShape(project, a)) && (
+          <div className="seg big" role="radiogroup" aria-label={t('frameSize')}>
+            <button role="radio" aria-checked={shown === 'fit'} className={shown === 'fit' ? 'active' : ''} onClick={() => (setFillMode('fit'), edit((d) => void reshapeProject(d, d.width, d.height, 'fit'), true))}>
+              {isHe ? 'להכניס הכול, רקע מטושטש' : 'Fit all, blurred background'}
+            </button>
+            <button role="radio" aria-checked={shown === 'fill'} className={shown === 'fill' ? 'active' : ''} onClick={() => (setFillMode('fill'), edit((d) => void reshapeProject(d, d.width, d.height, 'fill'), true))}>
+              {isHe ? 'למלא, לחתוך שוליים' : 'Fill, crop the edges'}
+            </button>
+          </div>
+        )}
         <Select
           label={t('frameRate')}
           value={project.fps}

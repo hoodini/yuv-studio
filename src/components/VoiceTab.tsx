@@ -4,6 +4,7 @@ import { actions } from '../actions';
 import { api } from '../api';
 import { useT } from '../i18n';
 import { playback } from '../playback';
+import { pro } from '../proSlot';
 import { getSelected, useStore } from '../store';
 
 interface Voice {
@@ -162,6 +163,7 @@ export function VoiceTab() {
 
   return (
     <div className="tab-body">
+      {pro?.VoiceOverButton && <pro.VoiceOverButton />}
       <div className="engine-row">
         <span className={`engine-chip${settings && !hasKey ? ' warn' : ''}`}>
           <Mic size={14} />

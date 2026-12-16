@@ -122,6 +122,9 @@ export interface AddMediaOpts {
   in?: number;
 }
 
+/** The asset's picture has another shape than the frame (more than 3% apart). */
+export const otherShape = (p: Project, a: { width?: number; height?: number }) => !!(a.width && a.height) && Math.abs(a.width / a.height - p.width / p.height) > 0.03 * (p.width / p.height);
+
 export function addMediaClip(p: Project, assetId: string, o: AddMediaOpts = {}): Clip {
   const asset = p.assets.find((a) => a.id === assetId);
   if (!asset) throw new Error(`Asset not found: ${assetId}`);
@@ -158,6 +161,9 @@ export function addMediaClip(p: Project, assetId: string, o: AddMediaOpts = {}):
   clip.in = inPoint;
   if (o.broll) clip.muted = true;
   if (track.slot && asset.kind !== 'audio') clip.transform = { ...clip.transform, ...slotTransform(p, asset, track.slot) };
+  // A picture of another shape than the frame (a 16:9 video in a 9:16 reel) gets a blurred copy of itself behind it
+  // instead of black bars. Not for B-roll or a layout slot, which are placed on purpose.
+  else if (!o.broll && asset.kind !== 'audio' && otherShape(p, asset)) clip.backdrop = 'blur';
   track.clips.push(clip);
   sortTrack(track);
   return clip;
@@ -578,6 +584,8 @@ export function updateClip(p: Project, clipId: string, patch: Partial<Clip>) {
   const { transform, fx, tin, tout, style, id, type, keyframes, ...rest } = patch as any;
   if (rest.blend !== undefined && rest.blend !== null && !BLEND_MODES.includes(rest.blend)) throw Object.assign(new Error(`Blend modes: ${BLEND_MODES.join(', ')}`), { status: 400 });
   if (rest.blend === 'normal' || rest.blend === null) rest.blend = undefined;
+  // backdrop: 'blur' or nothing (false, null, 'none' turn it off)
+  if ('backdrop' in rest) rest.backdrop = rest.backdrop === 'blur' || rest.backdrop === true ? 'blur' : undefined;
   if (rest.speed != null) {
     const speed = clamp(rest.speed, 0.1, 8);
     // the animation keeps its place in the picture: it stretches with the clip
@@ -702,7 +710,7 @@ export function setProjectSettings(p: Project, s: Partial<Pick<Project, 'name' |
 /**
  * Change the frame's shape, e.g. a horizontal recording into a 9:16 reel, and lay the picture out again: each video or
  * image clip that sits full-frame (centred, no keyframes) is re-fitted to the new frame. `fill` (default) covers the
- * frame and crops the sides; `fit` shows the whole picture. Captions and titles keep their relative place, so they stay
+ * frame and crops the sides; `fit` shows the whole picture on a blurred copy of itself. Captions and titles keep their relative place, so they stay
  * inside the new frame. Better than cropping at export, which cuts captions that were laid out for the old shape.
  */
 export function reshapeProject(p: Project, width: number, height: number, mode: 'fill' | 'fit' = 'fill') {
@@ -718,6 +726,9 @@ export function reshapeProject(p: Project, width: number, height: number, mode: 
       // Only clips that fill the frame the usual way; a picture-in-picture or a placed logo keeps its spot.
       if (Math.abs((tr.x ?? 0.5) - 0.5) > 0.02 || Math.abs((tr.y ?? 0.5) - 0.5) > 0.02) continue;
       c.transform = { ...tr, x: 0.5, y: 0.5, scale: mode === 'fill' ? coverScale(p, a) : 1 };
+      // Fit: the whole picture, with a blurred copy of it filling the rest of the frame (never black bars).
+      if (mode === 'fit' && otherShape(p, a)) c.backdrop = 'blur';
+      else delete c.backdrop;
       refitted++;
     }
   }

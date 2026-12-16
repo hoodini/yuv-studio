@@ -74,7 +74,19 @@ export async function listVoices(o: { q?: string; language?: string; mine?: bool
   return { voices: (data.data || []).map(toVoice), more: !!data.has_more };
 }
 
-const SAMPLE_TEXT: Record<string, string> = { he: 'שלום, כך נשמע הקול הזה.', en: 'Hello, this is how this voice sounds.' };
+/** Ask for one short word of speech and throw what Cartesia says if it can't (no credits, bad key, bad voice). */
+export async function probeSpeech(voiceId: string, language: string) {
+  const c = config();
+  const lang = language === 'he' ? 'he' : 'en';
+  const res = await cartesia('/tts/bytes', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model_id: c.model, transcript: lang === 'he' ? 'היי' : 'Hi', voice: { id: voiceId }, language: lang, output_format: { container: 'wav', encoding: 'pcm_s16le', sample_rate: 16000 } }),
+  });
+  await res.arrayBuffer();
+}
+
+const SAMPLE_TEXT: Record<string, string> ={ he: 'שלום, כך נשמע הקול הזה.', en: 'Hello, this is how this voice sounds.' };
 const SAMPLES = path.join(DIRS.cache, 'voice-samples');
 
 /**

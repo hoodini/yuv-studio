@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**A wide video in a vertical frame: blurred background, not black bars**
+
+- A 16:9 video in a 9:16 project (or any picture of another shape) now fills the rest of the frame with a blurred, slightly darker copy of itself, in the editor and in the export alike. It is on by default for such clips; a checkbox in the clip's look turns it off.
+- Changing the frame size lays the picture out again: "Fit all, blurred background" (the default) or "Fill, crop the edges". On the phone, choosing a destination of another shape fits with the blurred background too.
+- The AI agent can turn it on or off for any clip (`backdrop`).
+
+**The smart tools respond**
+
+- Load transcript, remove filler words, find short clips and the rest no longer look dead when the live connection to the studio drops: each one shows "Starting…" at once, and follows its job directly as well.
+- Short clips: from 1 to 10, not from 3.
+
+**The studio looks like itself when shared**
+
+- A link to the studio shows a proper preview card (title, description and the studio's picture), and the browser tab shows the studio's icon.
+- A tab left open while the studio was updated offers to reload, instead of running the old version.
+
 **The AI chat answers as it writes**
 
 - **Streaming:** the agent's reply appears word by word as the model writes it (Claude, OpenAI-style servers and local models), instead of one block at the end.

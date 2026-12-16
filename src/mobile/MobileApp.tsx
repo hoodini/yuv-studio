@@ -2,7 +2,7 @@
 // it is transcribed and captioned (optionally translated), you fix the text, pick a look, and export for Reels,
 // TikTok, Shorts or YouTube, then download or share. The AI agent chat is one tab away. The heavy work runs on the
 // computer that hosts the studio; the phone is the remote.
-import { ArrowLeft, Bot, Captions, Check, Download, FolderOpen, Loader2, Monitor, Palette, Plus, Scissors, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, Bot, Captions, Check, Download, FolderOpen, Images, Loader2, Monitor, Palette, Plus, Scissors, Share2, Sparkles, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS } from '../../shared/presets';
 import type { Job, Project } from '../../shared/types';
@@ -210,6 +210,30 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const toDesktop = useDesktop();
   const [reel, setReel] = useState(false);
+  /** A new project being filled from Google Photos (its id), while the picker and downloads run. */
+  const [gp, setGp] = useState('');
+  const fromGoogle = async () => {
+    setError('');
+    try {
+      setGp((await api.create(he ? 'מגוגל פוטוס' : 'From Google Photos')).id);
+    } catch (e: any) {
+      setError(String(e.message || e));
+    }
+  };
+  /** The picks are in: they go on the timeline in order, and the project opens. */
+  const gpDone = async (ids: string[]) => {
+    const id = gp;
+    for (const assetId of ids.filter(Boolean)) await api.op(id, 'add_clip', { assetId }).catch(() => {});
+    setGp('');
+    onOpen(id);
+  };
+  /** Cancelled before anything came in: the empty project goes away. */
+  const gpCancel = async () => {
+    const id = gp;
+    setGp('');
+    const p = await api.load(id).catch(() => null);
+    if (p && !p.assets.length) await api.remove(id).catch(() => {});
+  };
 
   const start = async (file: File) => {
     setError('');
@@ -282,6 +306,19 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
               <Plus size={22} /> {t('newVideo')}
             </button>
             <p className="m-hint">{t('newHint')}</p>
+            {pro?.GooglePhotosImport && !gp && (
+              <button className="m-cta m-reel" onClick={() => void fromGoogle()}>
+                <Images size={20} /> {he ? 'סרטון חדש מגוגל פוטוס' : 'New video from Google Photos'}
+              </button>
+            )}
+            {pro?.GooglePhotosImport && gp && (
+              <div className="m-gp">
+                <pro.GooglePhotosImport projectId={gp} onImported={(ids) => void gpDone(ids)} />
+                <button className="m-link" onClick={() => void gpCancel()}>
+                  {he ? 'ביטול' : 'Cancel'}
+                </button>
+              </div>
+            )}
             {pro && (
               <button className="m-cta m-reel" onClick={() => setReel(true)}>
                 <Sparkles size={20} /> {he ? 'סרטון אוטומטי מכמה קליפים' : 'Auto reel from many clips'}
@@ -511,7 +548,8 @@ function ExportPanel({ project }: { project: Project }) {
     if (Math.abs(p.width / p.height - project.width / project.height) < 0.02) return;
     try {
       await flushSave();
-      await api.op(project.id, 'reshape', { width: p.width, height: p.height, mode: 'fill' });
+      // The whole picture on a blurred copy of itself, never black bars and never a crop that cuts the speaker off.
+      await api.op(project.id, 'reshape', { width: p.width, height: p.height, mode: 'fit' });
       await reload();
       setReshaped(true);
     } catch (e: any) {
@@ -642,6 +680,7 @@ function ProjectScreen({ onBack }: { onBack: () => void }) {
           <ArrowLeft size={22} className="flip-rtl" />
         </button>
         <h1 dir="auto">{project.name}</h1>
+        {pro?.VoiceOverButton && <pro.VoiceOverButton variant="icon" />}
       </header>
       <div className="m-stage">
         <Stage />

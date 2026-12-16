@@ -5,6 +5,12 @@ import type { ComponentType } from 'react';
 export interface ProModule {
   /** Clips and photos in, one fast social edit out. */
   ReelWizard: ComponentType<{ onClose: () => void; onDone?: (projectId: string) => void }>;
+  /** Opens the voice-over recorder: a wide button (the narration tab) or a round icon (the phone header). */
+  VoiceOverButton?: ComponentType<{ variant?: 'panel' | 'icon' }>;
+  /** The recorder and teleprompter, mounted once inside the stage. */
+  VoiceOverRecorder?: ComponentType;
+  /** Pick from Google Photos into a project (the open one by default): the media tab, the phone. */
+  GooglePhotosImport?: ComponentType<{ projectId?: string; onImported?: (assetIds: string[]) => void }>;
 }
 
 const found = import.meta.glob<ProModule>('./pro/index.tsx', { eager: true });

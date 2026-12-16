@@ -9,6 +9,7 @@ import { api, thumbUrl } from '../api';
 import { loadFonts } from '../fonts';
 import { useT } from '../i18n';
 import { playback } from '../playback';
+import { pro } from '../proSlot';
 import { useStore } from '../store';
 import { AgentTab } from './AgentTab';
 import { BrandTab } from './BrandTab';
@@ -70,6 +71,7 @@ function MediaTab() {
         <span>{t('dropHere')}</span>
       </button>
       <input ref={input} type="file" multiple hidden accept="video/*,audio/*,image/*,.mkv,.mov" onChange={(e) => (upload([...(e.target.files || [])]), (e.target.value = ''))} />
+      {pro?.GooglePhotosImport && <pro.GooglePhotosImport />}
       <form
         className="path-row"
         onSubmit={(e) => {

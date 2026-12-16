@@ -17,6 +17,7 @@ import { getSelected, useStore } from '../store';
 import { EXPORT_PRESETS } from '../../shared/presets';
 import { SafeZones } from './SafeZones';
 import { brandCardRanges } from '../../shared/brand';
+import { pro } from '../proSlot';
 
 type El = HTMLVideoElement | HTMLAudioElement | HTMLImageElement;
 
@@ -71,28 +72,74 @@ function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, e
           s.mixBlendMode = clip.blend && clip.blend !== 'normal' ? clip.blend : 'normal';
         }
       }
-      if (el instanceof HTMLMediaElement) {
+      /** Keep a media element at the clip's time: playing with the clock, or parked on the right frame. */
+      const drive = (m: HTMLMediaElement, audible: boolean) => {
         const want = clip.in + clamp(t - clip.start, 0, clip.duration) * clip.speed;
-        const audible = !track.muted && !clip.muted && (clip.type === 'audio' || asset.hasAudio);
-        el.muted = !audible;
-        let vol = clamp(clip.volume, 0, 1);
-        const [fin, fout] = audioFades(clip);
-        if (fin > 0) vol *= clamp((t - clip.start) / fin, 0, 1);
-        if (fout > 0) vol *= clamp((clipEnd(clip) - t) / fout, 0, 1);
-        el.volume = clamp(vol * monitor.gain, 0, 1);
+        m.muted = !audible;
+        if (audible) {
+          let vol = clamp(clip.volume, 0, 1);
+          const [fin, fout] = audioFades(clip);
+          if (fin > 0) vol *= clamp((t - clip.start) / fin, 0, 1);
+          if (fout > 0) vol *= clamp((clipEnd(clip) - t) / fout, 0, 1);
+          m.volume = clamp(vol * monitor.gain, 0, 1);
+        }
         if (active && playing) {
-          el.playbackRate = clamp(clip.speed, 0.1, 8);
-          if (el.paused) {
-            if (Math.abs(el.currentTime - want) > 0.05) el.currentTime = want;
-            el.play().catch(() => {});
-          } else if (Math.abs(el.currentTime - want) > 0.3) el.currentTime = want;
+          m.playbackRate = clamp(clip.speed, 0.1, 8);
+          if (m.paused) {
+            if (Math.abs(m.currentTime - want) > 0.05) m.currentTime = want;
+            m.play().catch(() => {});
+          } else if (Math.abs(m.currentTime - want) > 0.3) m.currentTime = want;
         } else {
-          if (!el.paused) el.pause();
+          if (!m.paused) m.pause();
           if (t < clipEnd(clip)) {
             const target = active ? want : clip.in;
-            if (!el.seeking && Math.abs(el.currentTime - target) > (active ? 0.4 / p.fps : 0.05)) el.currentTime = target;
+            if (!m.seeking && Math.abs(m.currentTime - target) > (active ? 0.4 / p.fps : 0.05)) m.currentTime = target;
           }
         }
+      };
+      if (el instanceof HTMLMediaElement) drive(el, !track.muted && !clip.muted && (clip.type === 'audio' || asset.hasAudio));
+
+      // Blurred background: a second, silent copy of the clip filling the frame behind it, wherever the picture
+      // leaves frame showing (a 16:9 video in a 9:16 reel). The export draws the same (server/export.ts).
+      if (clip.backdrop === 'blur' && clip.type !== 'audio' && !track.hidden) {
+        const key = `${clip.id}::bd`;
+        alive.add(key);
+        let bd = els.get(key);
+        if (!bd) {
+          bd = document.createElement(clip.type === 'image' ? 'img' : 'video');
+          if (bd instanceof HTMLVideoElement) {
+            bd.playsInline = true;
+            bd.preload = 'auto';
+          }
+          bd.draggable = false;
+          bd.className = 'stage-media stage-backdrop';
+          host.appendChild(bd);
+          els.set(key, bd);
+        }
+        if (bd.dataset.src !== src) {
+          bd.dataset.src = src;
+          bd.src = src;
+        }
+        const tf = transformAt(clip, t - clip.start);
+        const r = mediaRect(p, asset, clip, tf);
+        const covers = r.w >= p.width - 2 && r.h >= p.height - 2 && Math.abs(r.cx - p.width / 2) < 2 && Math.abs(r.cy - p.height / 2) < 2 && tf.rotation % 360 === 0;
+        const show = active && !covers;
+        bd.style.visibility = show ? 'visible' : 'hidden';
+        if (show) {
+          const ts = transitionState(clip, t - clip.start, p.width, p.height);
+          const s = bd.style;
+          s.left = '0px';
+          s.top = '0px';
+          s.width = `${p.width}px`;
+          s.height = `${p.height}px`;
+          s.objectFit = 'cover';
+          // Scaled up a little so the soft edges of the blur stay outside the frame.
+          s.transform = 'scale(1.08)';
+          s.filter = `blur(${Math.round(Math.max(p.width, p.height) / 24)}px) brightness(0.88) saturate(1.1)`;
+          s.opacity = String(tf.opacity * ts.alpha);
+          s.zIndex = String((p.tracks.length - ti) * 1000 + ci - 500);
+        }
+        if (bd instanceof HTMLMediaElement) drive(bd, false);
       }
     });
   });
@@ -439,6 +486,7 @@ export function Stage() {
             <VolumeControl />
           </div>
         )}
+        {pro?.VoiceOverRecorder && <pro.VoiceOverRecorder />}
       </div>
       <div className="transport" dir="ltr">
         <span className="timecode">{timecode(t, project.fps)}</span>

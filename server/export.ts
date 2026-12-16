@@ -301,7 +301,19 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       if (zoomIn || zoomOut || moveS) f.push(`scale=w='max(2,${n(cw)}*${zLocal})':h='max(2,${n(ch)}*${zLocal})':eval=frame`);
       f.push(`setpts=PTS+${n(clip.start)}/TB`);
       const v = `[v${label++}]`;
-      filters.push(`[${idx}:v]${f.join(',')}${v}`);
+      // Blurred background (Clip.backdrop): the same input, scaled to cover the frame, blurred and a little darker,
+      // laid under the clip for its whole time. Only when the picture leaves frame showing.
+      const covers = r.w >= W - 2 && r.h >= H - 2 && Math.abs(r.cx - W / 2) < 2 && Math.abs(r.cy - H / 2) < 2 && rot === 0 && !kfs;
+      let backdrop = '';
+      if (clip.backdrop === 'blur' && (clip.type === 'video' || clip.type === 'image') && !covers) {
+        const id = label++;
+        filters.push(`[${idx}:v]split[bm${id}][bs${id}]`);
+        filters.push(
+          `[bs${id}]setpts=(PTS-STARTPTS)/${n(clip.speed)},fps=${fps},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=bilinear,crop=${W}:${H},setsar=1,gblur=sigma=${n(Math.max(W, H) / 24)},eq=brightness=-0.12:saturation=1.1,format=yuv420p,setpts=PTS+${n(clip.start)}/TB[bd${id}]`,
+        );
+        filters.push(`[bm${id}]${f.join(',')}${v}`);
+        backdrop = `[bd${id}]`;
+      } else filters.push(`[${idx}:v]${f.join(',')}${v}`);
 
       const cx = kfs ? `(${keyExpr(kfs, (q) => q.x * W, main)})` : n(r.cx);
       const cy = kfs ? `(${keyExpr(kfs, (q) => q.y * H, main)})` : n(r.cy);
@@ -319,6 +331,11 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       if (hasOut) slide(tout, false);
       const out = `[o${label++}]`;
       const on = `between(t,${n(clip.start)},${n(clipEnd(clip) - 0.5 / fps)})`;
+      if (backdrop) {
+        const under = `[bo${label++}]`;
+        filters.push(`${last}${backdrop}overlay=0:0:eof_action=pass:format=auto:enable='${on}'${under}`);
+        last = under;
+      }
       const blend = BLEND_MODES.includes(clip.blend as BlendMode) && clip.blend !== 'normal' ? clip.blend : null;
       if (blend) {
         // A blend mode mixes the clip with everything under it. ffmpeg's blend needs two whole frames of the same

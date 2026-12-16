@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { MobileApp } from './mobile/MobileApp';
+import { UpdateBanner } from './UpdateBanner';
 import './fonts';
 import './styles.css';
 import './fx.css';
@@ -23,4 +24,9 @@ if (mobile) {
     if (new URLSearchParams(location.search).get('m') === '1') localStorage.removeItem('studio.ui');
   } catch {}
 }
-createRoot(document.getElementById('root')!).render(mobile ? <MobileApp /> : <App />);
+createRoot(document.getElementById('root')!).render(
+  <>
+    {mobile ? <MobileApp /> : <App />}
+    <UpdateBanner />
+  </>,
+);

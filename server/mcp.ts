@@ -135,7 +135,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   );
   tool(
     'update_clip',
-    `Change a clip. patch fields: start, duration, in, speed (set_speed also moves the clips after it), volume (1 = as recorded, 0..2), muted, fadeIn / fadeOut (audio fade, seconds), text, transform {x,y,scale,rotation,opacity}, fx {brightness,contrast,saturation,blur}, tin / tout {type,duration} (transition in / out: ${TRANSITIONS.map((t) => t.id).join(', ')}), style {...} for text.`,
+    `Change a clip. patch fields: start, duration, in, speed (set_speed also moves the clips after it), volume (1 = as recorded, 0..2), muted, fadeIn / fadeOut (audio fade, seconds), text, transform {x,y,scale,rotation,opacity}, fx {brightness,contrast,saturation,blur}, backdrop ('blur' = a blurred copy of the clip fills the frame behind a picture of another shape, e.g. 16:9 in 9:16; null = off), tin / tout {type,duration} (transition in / out: ${TRANSITIONS.map((t) => t.id).join(', ')}), style {...} for text.`,
     { projectId: pid, clipId: z.string(), patch: z.record(z.string(), z.any()) },
     ({ projectId, ...rest }) => op(projectId, 'update_clip', rest),
   );
@@ -197,7 +197,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   );
   tool(
     'reshape_project',
-    'Change the frame shape and lay the picture out again, e.g. a horizontal recording into a 9:16 reel (1080x1920) or back to 16:9 (1920x1080). Full-frame video and image clips are re-fitted: fill (default) covers the frame and crops the sides, fit shows the whole picture. Captions stay inside the new frame. Prefer this over exporting with a preset of another shape, which crops the finished frame and can cut captions.',
+    'Change the frame shape and lay the picture out again, e.g. a horizontal recording into a 9:16 reel (1080x1920) or back to 16:9 (1920x1080). Full-frame video and image clips are re-fitted: fill (default) covers the frame and crops the sides, fit shows the whole picture on a blurred copy of itself (no black bars; the usual choice for a talking head). Captions stay inside the new frame. Prefer this over exporting with a preset of another shape, which crops the finished frame and can cut captions.',
     { projectId: pid, width: z.number(), height: z.number(), mode: z.enum(['fill', 'fit']).optional() },
     ({ projectId, ...rest }) => op(projectId, 'reshape', rest),
   );
