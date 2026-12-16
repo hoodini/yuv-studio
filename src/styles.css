@@ -2251,10 +2251,10 @@ html[lang='en'] .about-who strong {
 }
 .msg {
   max-width: 92%;
-  padding: 10px 14px;
-  border-radius: 16px;
-  font-size: 14px;
-  line-height: 1.5;
+  padding: 11px 15px;
+  border-radius: 18px;
+  font-size: 16px;
+  line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -2280,7 +2280,7 @@ html[lang='en'] .about-who strong {
   border-radius: 12px;
   background: rgba(23, 188, 207, 0.08);
   box-shadow: inset 0 0 0 1px rgba(23, 188, 207, 0.25);
-  font-size: 12px;
+  font-size: 13px;
 }
 .tool-call.bad {
   background: rgba(224, 139, 228, 0.1);
@@ -2299,7 +2299,7 @@ html[lang='en'] .about-who strong {
   display: none;
 }
 .tool-call code {
-  font: 600 12px 'JetBrains Mono', monospace;
+  font: 600 13px 'JetBrains Mono', monospace;
 }
 .tool-call pre {
   margin: 0;
@@ -2320,7 +2320,80 @@ html[lang='en'] .about-who strong {
   flex: 1;
   min-height: 56px;
   max-height: 160px;
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+/* The live row while the agent works (AgentTab Working): a pulsing 3x3 grid, what it is doing, time and tokens. */
+.agent-working {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 8px 14px 8px 12px;
+  border-radius: 999px;
+  background: rgba(23, 188, 207, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(23, 188, 207, 0.22);
+  font-size: 15px;
+}
+.work-grid {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 5px);
+  gap: 2.5px;
+}
+.work-grid i {
+  width: 5px;
+  height: 5px;
+  border-radius: 1.5px;
+  background: linear-gradient(135deg, var(--cyan-2), var(--violet-2));
+  animation: work-pulse 1.2s ease-in-out infinite;
+}
+@keyframes work-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.work-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: #fff;
+}
+.work-meta {
+  flex: none;
+  font: 500 12.5px/1 'JetBrains Mono', monospace;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.type-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-inline-start: 2px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--cyan-2);
+  animation: caret-blink 0.9s steps(1) infinite;
+}
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-grid i,
+  .type-caret {
+    animation: none;
+  }
 }
 .send-btn {
   flex: none;
@@ -2580,23 +2653,25 @@ html[lang='en'] .about-who strong {
 .plan-card header strong {
   flex: 1;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 16px;
 }
 .plan-state {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--muted);
 }
 .plan-summary {
   margin: 8px 0 4px;
-  font-size: 13px;
+  font-size: 15.5px;
+  line-height: 1.6;
   color: var(--ink-2);
 }
 .plan-card ol {
   margin: 6px 0 0;
-  padding-inline-start: 20px;
+  padding-inline-start: 22px;
   display: grid;
-  gap: 4px;
-  font-size: 12.5px;
+  gap: 7px;
+  font-size: 15px;
+  line-height: 1.55;
 }
 .plan-actions {
   display: flex;
@@ -3206,7 +3281,7 @@ html[dir='rtl'] .stock-search { padding: 4px 14px 4px 4px; }
 .agent-connect { display: grid; justify-items: center; gap: 10px; margin: auto 0; padding: 18px 14px; border-radius: 20px; text-align: center; background: linear-gradient(160deg, rgba(23, 188, 207, 0.12), rgba(122, 107, 255, 0.12)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); color: #fff; }
 .agent-connect svg { color: var(--cyan-2); }
 .agent-connect strong { font-size: 16px; }
-.agent-connect p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--on-dark-2); }
+.agent-connect p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--on-dark-2); }
 
 /* seven library tabs in one row: they share the width, the label shrinks and never wraps the bar */
 .tabs { grid-template-columns: repeat(7, minmax(0, 1fr)); border-radius: 22px; }

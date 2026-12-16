@@ -31,14 +31,102 @@ interface Settings {
 type PlanState = 'open' | 'approved' | 'declined' | 'replaced';
 type Item =
   | { kind: 'user'; text: string; image?: string; at?: number }
-  | { kind: 'text'; text: string }
+  /** live: still arriving from the model, word by word */
+  | { kind: 'text'; text: string; live?: boolean }
   | { kind: 'tool'; name: string; input: any; ok?: boolean; blocked?: boolean; preview?: string }
   | { kind: 'plan'; summary: string; steps: string[]; state: PlanState }
   /** A standing rule the agent proposed: saved only when the user says so. */
   | { kind: 'rule'; rule: string; state: 'open' | 'saved' | 'declined' }
   | { kind: 'error'; text: string };
 
-const SUGGEST_HE = ['תסיר את השתיקות', 'תוסיף כתוביות בעברית', 'זום עדין על הפתיחה', 'כותרת "פרק 1" בסמן', 'תייצא לרילס'];
+/** What the agent is doing right now, for the live row under the chat. */
+type Activity = { state: 'waiting' | 'thinking' | 'writing' | 'tool' | 'running'; name?: string; out: number; t0: number };
+
+/** Tool names in words, for the live row. Anything else shows its own name. */
+const TOOL_WORDS: Record<string, [string, string]> = {
+  get_project: ['קורא את הפרויקט', 'Reading the project'],
+  get_captions: ['קורא את הכתוביות', 'Reading the captions'],
+  get_transcript: ['קורא את התמלול', 'Reading the transcript'],
+  list_presets: ['בודק סגנונות', 'Checking the styles'],
+  list_voices: ['בודק קולות', 'Checking the voices'],
+  propose_plan: ['מכין תוכנית', 'Writing a plan'],
+  remember_rule: ['מנסח כלל', 'Writing a rule'],
+};
+
+/** The model's words, revealed smoothly as they arrive (faster when a lot is waiting), with a caret while live. */
+function StreamText({ text, live }: { text: string; live?: boolean }) {
+  const [n, setN] = useState(live ? 0 : text.length);
+  const len = useRef(text.length);
+  len.current = text.length;
+  const isLive = useRef(live);
+  isLive.current = live;
+  const behind = n < text.length;
+  useEffect(() => {
+    if (!live && !behind) return;
+    let raf = 0;
+    const step = () => {
+      let more = true;
+      setN((cur) => {
+        const left = len.current - cur;
+        if (left <= 0) {
+          if (!isLive.current) more = false;
+          return cur;
+        }
+        return cur + Math.max(1, Math.ceil(left / 10));
+      });
+      if (more) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [live, behind]);
+  // A hidden tab gets no animation frames: show everything that arrived, so nothing is held back on return.
+  const shown = typeof document !== 'undefined' && document.hidden ? text.length : n;
+  return (
+    <>
+      {text.slice(0, shown)}
+      {(live || shown < text.length) && <span className="type-caret" aria-hidden />}
+    </>
+  );
+}
+
+/** The live row while the agent works: a pulsing grid, what it is doing, the seconds and the tokens so far. */
+function Working({ act, he }: { act: Activity; he: boolean }) {
+  const L = (h: string, e: string) => (he ? h : e);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick((x) => x + 1), 100);
+    return () => clearInterval(id);
+  }, []);
+  const sec = (performance.now() - act.t0) / 1000;
+  const tool = act.name ? (TOOL_WORDS[act.name] ? L(...TOOL_WORDS[act.name]) : act.name) : '';
+  const label =
+    act.state === 'waiting'
+      ? L('שולח למודל…', 'Sending to the model…')
+      : act.state === 'thinking'
+        ? L('חושב…', 'Thinking…')
+        : act.state === 'writing'
+          ? L('כותב…', 'Writing…')
+          : act.state === 'tool'
+            ? L(`מכין: ${tool}`, `Preparing: ${tool}`)
+            : L(`מבצע: ${tool}`, `Running: ${tool}`);
+  return (
+    <div className="agent-working" role="status">
+      <span className="work-grid" aria-hidden>
+        {Array.from({ length: 9 }, (_, i) => (
+          <i key={i} style={{ animationDelay: `${((i % 3) + Math.floor(i / 3)) * 0.12}s` }} />
+        ))}
+      </span>
+      <span className="work-label" dir="auto">
+        {label}
+      </span>
+      <span className="work-meta" dir="ltr">
+        {sec.toFixed(1)}s{act.out > 0 ? ` · ${act.out >= 1000 ? `${(act.out / 1000).toFixed(1)}k` : act.out} ${L('טוקנים', 'tokens')}` : ''}
+      </span>
+    </div>
+  );
+}
+
+const SUGGEST_HE =['תסיר את השתיקות', 'תוסיף כתוביות בעברית', 'זום עדין על הפתיחה', 'כותרת "פרק 1" בסמן', 'תייצא לרילס'];
 const SUGGEST_EN = ['Remove the silences', 'Add English captions', 'A gentle zoom on the opening', 'A "Chapter 1" title at the playhead', 'Export for Reels'];
 
 /**
@@ -56,6 +144,7 @@ export function AgentTab() {
   const [items, setItems] = useState<Item[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [act, setAct] = useState<Activity | null>(null);
   const stop = useRef<AbortController | null>(null);
   /** The user cancelled the open plan: the next message tells the agent so. */
   const declined = useRef(false);
@@ -118,9 +207,21 @@ export function AgentTab() {
       });
   useEffect(() => void load(), []);
   useEffect(() => void setItems([]), [project.id]);
+  // Follow the conversation as it grows (also while a reply types itself out), unless the user scrolled up to read.
+  const pinned = useRef(true);
   useEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    const onScroll = () => (pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60);
+    const mo = new MutationObserver(() => pinned.current && el.scrollTo({ top: el.scrollHeight }));
+    el.addEventListener('scroll', onScroll, { passive: true });
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => (el.removeEventListener('scroll', onScroll), mo.disconnect());
+  }, [!!settings]);
+  useEffect(() => {
+    pinned.current = true;
     log.current?.scrollTo({ top: log.current.scrollHeight });
-  }, [items]);
+  }, [items.length]);
 
   const provider = settings?.providers.find((p) => p.id === settings.provider);
   const ready = !!(settings && provider && (provider.keyless || provider.hasKey) && (settings.model || provider.defaultModel));
@@ -155,6 +256,7 @@ export function AgentTab() {
     const wasDeclined = declined.current;
     declined.current = false;
     setBusy(true);
+    setAct({ state: 'waiting', out: 0, t0: performance.now() });
     await flushSave();
     const ctrl = new AbortController();
     stop.current = ctrl;
@@ -182,8 +284,16 @@ export function AgentTab() {
           buf = buf.slice(nl + 1);
           if (!line) continue;
           const e = JSON.parse(line);
-          if (e.type === 'text') setItems((x) => [...x, { kind: 'text', text: e.text }]);
-          else if (e.type === 'tool') setItems((x) => [...x, { kind: 'tool', name: e.name, input: e.input }]);
+          if (e.type === 'delta')
+            setItems((x) => {
+              const last = x[x.length - 1];
+              return last?.kind === 'text' && last.live ? [...x.slice(0, -1), { ...last, text: last.text + e.text }] : [...x, { kind: 'text', text: String(e.text).replace(/^\s+/, ''), live: true }];
+            });
+          else if (e.type === 'text_end') setItems((x) => x.map((it) => (it.kind === 'text' && it.live ? { ...it, text: it.text.trimEnd(), live: false } : it)));
+          else if (e.type === 'status') setAct((a) => a && { ...a, state: e.state, name: e.name });
+          else if (e.type === 'usage') setAct((a) => a && { ...a, out: Number(e.out) || a.out });
+          else if (e.type === 'text') setItems((x) => [...x, { kind: 'text', text: e.text }]);
+          else if (e.type === 'tool') (setItems((x) => [...x, { kind: 'tool', name: e.name, input: e.input }]), setAct((a) => a && { ...a, state: 'running', name: e.name }));
           else if (e.type === 'result')
             setItems((x) => {
               const out = [...x];
@@ -208,6 +318,8 @@ export function AgentTab() {
       // The agent's last edits may still be on their way through the live updates: load them before the turn
       // counts as over, or the review would look empty and close.
       await useStore.getState().reload().catch(() => {});
+      setItems((x) => x.map((it) => (it.kind === 'text' && it.live ? { ...it, live: false } : it)));
+      setAct(null);
       setBusy(false);
       stop.current = null;
     }
@@ -382,7 +494,7 @@ export function AgentTab() {
             </div>
           ) : it.kind === 'text' ? (
             <div key={i} className="msg msg-ai" dir="auto">
-              {it.text}
+              <StreamText text={it.text} live={it.live} />
             </div>
           ) : it.kind === 'plan' ? (
             <section key={i} className={`plan-card plan-${it.state}`} aria-label={L('התוכנית של הסוכן', "The agent's plan")}>
@@ -460,6 +572,7 @@ export function AgentTab() {
             </details>
           ),
         )}
+        {busy && act && <Working act={act} he={isHe} />}
       </div>
 
       <ReviewCard changes={changes} busy={busy} />

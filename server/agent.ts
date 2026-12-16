@@ -378,6 +378,86 @@ export const resetChat = (projectId: string) => {
 };
 
 const MAX_STEPS = 24;
+
+/**
+ * Read an OpenAI-style chat completion, streamed (server-sent events) or not (a server that ignores stream: true).
+ * Text goes out as it arrives; tool calls are put together from their pieces. Returns the assistant message.
+ */
+async function readCompletion(res: Response, emit: Emit, onTokens: (n: number) => void): Promise<any> {
+  if (!/event-stream/i.test(res.headers.get('content-type') || '')) {
+    const data: any = await res.json().catch(() => ({}));
+    const msg = data.choices?.[0]?.message;
+    if (msg && typeof msg.content === 'string' && msg.content.trim()) emit({ type: 'text', text: msg.content });
+    return msg && { ...msg, outTokens: data.usage?.completion_tokens || 0 };
+  }
+  let content = '';
+  let outTokens = 0;
+  let chars = 0;
+  let last = 0;
+  let writing = false;
+  const calls: { id: string; type: 'function'; function: { name: string; arguments: string } }[] = [];
+  const reader = res.body!.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  const line = (l: string) => {
+    if (!l.startsWith('data:')) return;
+    const body = l.slice(5).trim();
+    if (!body || body === '[DONE]') return;
+    let ev: any;
+    try {
+      ev = JSON.parse(body);
+    } catch {
+      return;
+    }
+    if (ev.error) throw new Error(String(ev.error.message || ev.error).slice(0, 300));
+    if (ev.usage?.completion_tokens) outTokens = ev.usage.completion_tokens;
+    const d = ev.choices?.[0]?.delta || {};
+    const think = d.reasoning_content || d.reasoning;
+    if (typeof think === 'string' && think) {
+      chars += think.length;
+      if (!writing && !content) emit({ type: 'status', state: 'thinking' });
+    }
+    if (typeof d.content === 'string' && d.content) {
+      if (!writing) (writing = true), emit({ type: 'status', state: 'writing' });
+      content += d.content;
+      chars += d.content.length;
+      emit({ type: 'delta', text: d.content });
+    }
+    for (const t of d.tool_calls || []) {
+      const i = Number(t.index ?? calls.length);
+      if (!calls[i]) {
+        calls[i] = { id: '', type: 'function', function: { name: '', arguments: '' } };
+        if (writing) (writing = false), emit({ type: 'text_end' });
+      }
+      if (t.id) calls[i].id = t.id;
+      if (t.function?.name) {
+        calls[i].function.name += t.function.name;
+        emit({ type: 'status', state: 'tool', name: calls[i].function.name });
+      }
+      if (t.function?.arguments) {
+        calls[i].function.arguments += t.function.arguments;
+        chars += t.function.arguments.length;
+      }
+    }
+    if (Date.now() - last > 250) (last = Date.now()), onTokens(outTokens || Math.round(chars / 3.6));
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      line(buf.slice(0, nl).replace(/\r$/, ''));
+      buf = buf.slice(nl + 1);
+    }
+  }
+  if (buf) line(buf);
+  if (writing) emit({ type: 'text_end' });
+  const tool_calls = calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}_${Date.now().toString(36)}` }));
+  outTokens ||= Math.round(chars / 3.6);
+  onTokens(outTokens);
+  return { role: 'assistant', content, ...(tool_calls.length ? { tool_calls } : {}), outTokens };
+}
 const preview = (s: string) => (s.length > 600 ? `${s.slice(0, 600)}…` : s);
 
 /** Run one user turn: the model may call tools many times; every step is reported through `emit`. */
@@ -415,6 +495,8 @@ export async function chat(projectId: string, text: string, ctx: ChatContext, em
   const startProject = loadProject(projectId);
   const toolDefs = [...tools.defs, REMEMBER_TOOL, ...(mode === 'off' ? [] : [PLAN_TOOL])];
   let planShown = false;
+  /** Output tokens of this turn so far, over every model call. */
+  let outTokens = 0;
   const userText = `${context}\n${note}\n${text}`;
   try {
     if (provider === 'anthropic') await runAnthropic();
@@ -488,7 +570,40 @@ export async function chat(projectId: string, text: string, ctx: ChatContext, em
       if (/^claude-(opus-5|fable-5|sonnet-5-5)/.test(model)) Object.assign(params, { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
       let res: any;
       try {
-        res = params.betas ? await client.beta.messages.create(params, { signal }) : await client.messages.create(params, { signal });
+        // Streamed, so the chat shows the words as they are written and what the model is doing meanwhile
+        // (thinking, writing, preparing a tool call) with a running count of output tokens.
+        emit({ type: 'status', state: 'waiting' });
+        const stream: any = params.betas ? client.beta.messages.stream(params, { signal }) : client.messages.stream(params, { signal });
+        const kinds = new Map<number, string>();
+        let chars = 0;
+        let lastUsage = 0;
+        const usage = (exact?: number) => {
+          if (exact == null && Date.now() - lastUsage < 250) return;
+          lastUsage = Date.now();
+          emit({ type: 'usage', out: outTokens + (exact ?? Math.round(chars / 3.6)) });
+        };
+        stream.on('streamEvent', (ev: any) => {
+          if (ev.type === 'content_block_start') {
+            const b = ev.content_block || {};
+            kinds.set(ev.index, b.type);
+            if (b.type === 'thinking' || b.type === 'redacted_thinking') emit({ type: 'status', state: 'thinking' });
+            else if (b.type === 'text') emit({ type: 'status', state: 'writing' });
+            else if (b.type === 'tool_use') emit({ type: 'status', state: 'tool', name: b.name });
+          } else if (ev.type === 'content_block_delta') {
+            const d = ev.delta || {};
+            if (d.type === 'text_delta' && d.text) {
+              emit({ type: 'delta', text: d.text });
+              chars += d.text.length;
+            } else if (d.type === 'thinking_delta') chars += String(d.thinking || '').length;
+            else if (d.type === 'input_json_delta') chars += String(d.partial_json || '').length;
+            usage();
+          } else if (ev.type === 'content_block_stop') {
+            if (kinds.get(ev.index) === 'text') emit({ type: 'text_end' });
+          } else if (ev.type === 'message_delta' && ev.usage?.output_tokens != null) usage(ev.usage.output_tokens);
+        });
+        res = await stream.finalMessage();
+        outTokens += res.usage?.output_tokens || 0;
+        emit({ type: 'usage', out: outTokens });
       } catch (e) {
         if (signal.aborted) return;
         if (e instanceof Anthropic.AuthenticationError) throw Object.assign(new Error('Anthropic rejected the API key'), { status: 401 });
@@ -498,7 +613,7 @@ export async function chat(projectId: string, text: string, ctx: ChatContext, em
       }
       // The whole content goes back next turn, thinking blocks included, unchanged.
       history.push({ role: 'assistant', content: res.content });
-      for (const b of res.content) if (b.type === 'text' && b.text.trim()) emit({ type: 'text', text: b.text });
+      // (the text already went out word by word above)
       if (res.stop_reason === 'refusal') return void emit({ type: 'text', text: 'The model declined this request.' });
       if (res.stop_reason === 'max_tokens') return void emit({ type: 'text', text: '(The reply was cut off.)' });
       const calls = res.content.filter((b: any) => b.type === 'tool_use');
@@ -530,23 +645,31 @@ export async function chat(projectId: string, text: string, ctx: ChatContext, em
     for (let step = 0; step < MAX_STEPS; step++) {
       if (signal.aborted) return;
       let res: Response;
+      emit({ type: 'status', state: 'waiting' });
       try {
-        res = await fetch(`${base}/chat/completions`, { method: 'POST', headers, signal, body: JSON.stringify({ model, messages: history, tools: toolList, tool_choice: 'auto' }) });
+        res = await fetch(`${base}/chat/completions`, { method: 'POST', headers, signal, body: JSON.stringify({ model, messages: history, tools: toolList, tool_choice: 'auto', stream: true, stream_options: { include_usage: true } }) });
       } catch (e: any) {
         if (signal.aborted) return;
         throw Object.assign(new Error(info.local ? `Could not reach ${info.label} at ${base}. Is it running?` : `Could not reach ${info.label}: ${e?.message || e}`), { status: 502 });
       }
-      const data: any = await res.json().catch(() => ({}));
       if (!res.ok) {
+        const data: any = await res.json().catch(() => ({}));
         const detail = String(data.error?.message || data.error || '').slice(0, 300);
         // Many local models cannot call tools, or ship a chat template that breaks when tools are sent.
         const hint = /tool|template|function/i.test(detail) ? ' This model probably cannot use tools: pick one that can (for example a recent Qwen, Llama or Mistral instruct model).' : '';
         throw Object.assign(new Error(`${info.label} answered ${res.status}: ${detail}${hint}`), { status: res.status === 401 ? 401 : 502 });
       }
-      const msg = data.choices?.[0]?.message;
+      let msg: any;
+      try {
+        msg = await readCompletion(res, emit, (n) => emit({ type: 'usage', out: outTokens + n }));
+      } catch (e: any) {
+        if (signal.aborted) return;
+        throw Object.assign(new Error(`${info.label}: ${e?.message || e}`), { status: 502 });
+      }
       if (!msg) throw Object.assign(new Error(`${info.label} returned no message`), { status: 502 });
+      outTokens += msg.outTokens || 0;
+      delete msg.outTokens;
       history.push({ role: 'assistant', content: msg.content ?? '', ...(msg.tool_calls?.length ? { tool_calls: msg.tool_calls } : {}) });
-      if (typeof msg.content === 'string' && msg.content.trim()) emit({ type: 'text', text: msg.content });
       if (!msg.tool_calls?.length) return;
       for (const c of msg.tool_calls) {
         let input: any = {};

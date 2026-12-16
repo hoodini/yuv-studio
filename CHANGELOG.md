@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**The AI chat answers as it writes**
+
+- **Streaming:** the agent's reply appears word by word as the model writes it (Claude, OpenAI-style servers and local models), instead of one block at the end.
+- **You always see that it is working:** a live row under the chat shows what the agent is doing right now (sending, thinking, writing, preparing or running an action, in words), the seconds so far and the output tokens.
+- **Readable text:** messages and plans are larger (16 px) with more line spacing.
+
 **Phone fixes**
 
 - **Uploads are faster:** a video goes up 4 pieces at a time instead of one after another, in any order, and still resumes after a dropped connection.

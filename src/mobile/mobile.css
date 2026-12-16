@@ -19,8 +19,9 @@
 .m-app *::after {
   box-sizing: border-box;
 }
-/* Not inside the stage: its white play buttons carry a dark icon, which this rule painted white (an empty circle). */
-.m-app :is(button, select, textarea, a):not(.m-stage *) {
+/* Not inside the stage or the editor's own dialogs: their white buttons carry dark text and icons,
+   which this rule painted white (an empty circle, a blank pill). */
+.m-app :is(button, select, textarea, a):not(.m-stage *, .dialog *) {
   font: inherit;
   color: inherit;
 }
