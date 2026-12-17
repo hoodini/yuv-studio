@@ -4363,8 +4363,9 @@ input[type='search'] {
 }
 .side {
   position: relative;
-  /* the same level as the editor after it, so a dialog's veil (inside the editor) covers the bar too */
-  z-index: 1;
+  /* Above the editor: the editor's animated sky is a fixed, full-window layer inside it, and at the same level it
+     painted over the bar (the bar was invisible in the editor). A dialog's veil therefore does not dim the bar. */
+  z-index: 2;
   width: calc(212px * var(--ts, 1));
   max-width: 300px;
   display: flex;
