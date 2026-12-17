@@ -21,7 +21,8 @@
     "typecheck": "tsc --noEmit",
     "test:diff": "tsx scripts/test-diff.ts",
     "test:edit": "tsx scripts/test-edit.ts",
-    "test:subs": "tsx scripts/test-subtitles.ts"
+    "test:subs": "tsx scripts/test-subtitles.ts",
+    "test:export-safety": "tsx scripts/test-export-safety.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

@@ -35,7 +35,18 @@ export function loadProject(id: string): Project {
   return p;
 }
 
+/** A frame size or rate as a number in a sane range (a project arrives over REST and MCP as it was sent). */
+const sized = (v: unknown, fallback: number, min: number, max: number) => {
+  const x = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(x) ? Math.min(max, Math.max(min, x)) : fallback;
+};
+
 export function saveProject(p: Project, origin = 'server') {
+  // The frame size and rate are never stored as anything but numbers: the exporter puts them in ffmpeg filter
+  // strings, where text would be a way to make ffmpeg read files (the exporter checks again, for hand-edited files).
+  p.width = Math.round(sized(p.width, 1920, 16, 7680));
+  p.height = Math.round(sized(p.height, 1080, 16, 7680));
+  p.fps = sized(p.fps, 30, 1, 120);
   p.rev = (p.rev || 0) + 1;
   p.updatedAt = new Date().toISOString();
   cache.set(p.id, p);

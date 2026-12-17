@@ -31,7 +31,59 @@ export interface ExportOpts {
   reframe?: 'fit' | 'fill';
 }
 
-const n = (v: number) => (Math.round(v * 10000) / 10000).toString();
+/** A number for an ffmpeg filter string. Whatever arrives, only digits (and a sign, a dot) come out: never text. */
+export const n = (v: number) => {
+  const x = Number(v);
+  return Number.isFinite(x) ? (Math.round(x * 10000) / 10000).toString() : '0';
+};
+
+const num = (v: unknown, fallback: number, min = -Infinity, max = Infinity) => {
+  const x = typeof v === 'string' && v.trim() !== '' ? Number(v) : typeof v === 'number' ? v : NaN;
+  return Number.isFinite(x) ? Math.min(max, Math.max(min, x)) : fallback;
+};
+/** Enum-like values (a transition type, a blend mode, an ease) keep only letters, digits, - _ . and #. */
+const word = (v: unknown) => String(v ?? '').replace(/[^A-Za-z0-9_.#-]/g, '');
+/** Keys whose text is drawn by the browser (titles, captions, names): it never reaches ffmpeg and is left alone. */
+const TEXT_KEYS = new Set(['text', 'name', 'words', 'style', 'title', 'lang']);
+
+/**
+ * The project as the exporter may use it. Project files are written by the editor, but also arrive over REST and MCP
+ * and can be edited by hand, and the exporter builds ffmpeg filter strings from them: a width such as
+ * "1920x1080;movie=/etc/passwd" would start a new filter chain and make ffmpeg read any file or fetch any URL
+ * (reported in issue #11 of the public repository). So before anything is built:
+ * - the frame size and rate are whole numbers in a sane range;
+ * - inside tracks, clips and the watermark, every value under a non-text key is a finite number, a boolean, or a
+ *   word made of letters, digits, - _ . and # (no ; , : = [ ] ' or spaces can survive);
+ * - a clip with no length is dropped: as an input option ffmpeg reads `-t 0` as "no limit", so such a clip mixed a
+ *   whole extra copy of its file into the sound (issue #8).
+ */
+export function safeProject(p: Project): Project {
+  const clean = (v: any, key = ''): any => {
+    if (TEXT_KEYS.has(key)) return v;
+    if (Array.isArray(v)) return v.map((x) => clean(x, key));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x, k)]));
+    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    if (typeof v === 'string') return word(v);
+    return v;
+  };
+  p.width = Math.round(num(p.width, 1920, 16, 7680) / 2) * 2;
+  p.height = Math.round(num(p.height, 1080, 16, 7680) / 2) * 2;
+  p.fps = num(p.fps, 30, 1, 120);
+  const NUMERIC = ['start', 'duration', 'in', 'speed', 'volume'] as const;
+  p.tracks = (Array.isArray(p.tracks) ? p.tracks : []).map((t) => {
+    const track = clean(t) as typeof t;
+    track.clips = (Array.isArray(track.clips) ? track.clips : [])
+      .map((c: any) => {
+        for (const k of NUMERIC) c[k] = num(c[k], k === 'speed' || k === 'volume' ? 1 : 0, 0);
+        c.speed = Math.min(16, Math.max(0.05, c.speed || 1));
+        return c;
+      })
+      .filter((c: any) => c.duration > 0);
+    return track;
+  });
+  for (const key of ['watermark', 'marks'] as const) if ((p as any)[key]) (p as any)[key] = clean((p as any)[key]);
+  return p;
+}
 const ff = (p: string) => p.replace(/\\/g, '/');
 
 function findBrowser() {
@@ -45,7 +97,10 @@ function findBrowser() {
 async function renderTextLayer(p: Project, dir: string, baseUrl: string, totalFrames: number, update: (f: number) => void): Promise<string | null> {
   const segs = overlaySegments(p, totalFrames);
   if (!segs.some((s) => !s.empty)) return null;
-  const browser = await puppeteer.launch({ executablePath: findBrowser(), headless: true, args: ['--no-sandbox', '--disable-gpu', '--force-color-profile=srgb'] });
+  // A profile folder the studio owns: without one, puppeteer makes a temporary profile and deletes it on close, and
+  // on some Windows machines one of its folders cannot be deleted (EPERM), so close() never returned and the export
+  // stayed at "Rendering text" with every later export queued behind it (issue #1 of the public repository).
+  const browser = await puppeteer.launch({ executablePath: findBrowser(), headless: true, userDataDir: path.join(DIRS.cache, 'text-renderer-profile'), args: ['--no-sandbox', '--disable-gpu', '--force-color-profile=srgb'] });
   try {
     const page = await browser.newPage();
     await page.goto(`${baseUrl}/render.html`, { waitUntil: 'load' });
@@ -72,7 +127,18 @@ async function renderTextLayer(p: Project, dir: string, baseUrl: string, totalFr
     fs.writeFileSync(list, lines.join('\n'));
     return list;
   } finally {
-    await browser.close();
+    // Closing the browser never holds up the export: after 15 seconds its process is killed instead.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const closed = await Promise.race([browser.close().then(() => true, () => true), new Promise<boolean>((r) => (timer = setTimeout(() => r(false), 15000)))]);
+    clearTimeout(timer);
+    if (!closed) {
+      console.warn('[export] the text renderer did not close within 15 s, killing it');
+      try {
+        browser.process()?.kill();
+      } catch {
+        // already gone
+      }
+    }
   }
 }
 
@@ -104,10 +170,12 @@ function keyExpr(kfs: Keyframe[], get: (k: Keyframe) => number, v: string): stri
 const varies = (kfs: Keyframe[] | null, get: (k: Keyframe) => number) => !!kfs && kfs.some((k) => Math.abs(get(k) - get(kfs[0])) > 1e-6);
 
 export async function exportProject(src: Project, opts: ExportOpts, baseUrl: string, update: (p: number, m?: string) => void) {
-  const p: Project = JSON.parse(JSON.stringify(src));
+  const p: Project = safeProject(JSON.parse(JSON.stringify(src)));
   const preset = opts.preset ? EXPORT_PRESETS.find((x) => x.id === opts.preset) : undefined;
   if (opts.preset && !preset) throw Object.assign(new Error(`Unknown preset "${opts.preset}". Presets: ${EXPORT_PRESETS.map((x) => x.id).join(', ')}`), { status: 400 });
   if (preset) opts = { ...opts, width: preset.width, height: preset.height, fps: opts.fps || preset.fps };
+  // The output size and rate arrive from the request: numbers in range, or not used.
+  opts = { ...opts, width: opts.width ? Math.round(num(opts.width, 0, 16, 7680)) || undefined : undefined, height: opts.height ? Math.round(num(opts.height, 0, 16, 7680)) || undefined : undefined, fps: opts.fps ? num(opts.fps, 0, 1, 120) || undefined : undefined };
   if (opts.fps) p.fps = opts.fps;
   const { width: W, height: H, fps } = p;
   const total = projectDuration(p);

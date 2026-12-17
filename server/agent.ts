@@ -64,6 +64,13 @@ export function saveAgentSettings(patch: Partial<AgentSettings> & { key?: string
   if (typeof patch.baseUrl === 'string') {
     const u = patch.baseUrl.trim().replace(/\/$/, '');
     if (u && !/^https?:\/\//i.test(u)) throw Object.assign(new Error('The server address must start with http:// or https://'), { status: 400 });
+    // A key saved for a custom or local server belongs to that address: when the address changes, the key is not
+    // carried to the new one (it would be sent there as a bearer token). It can be entered again with the address.
+    if (u !== s.baseUrl) {
+      const keys = { ...s.keys };
+      for (const id of Object.keys(PROVIDERS) as ProviderId[]) if (id === 'custom' || PROVIDERS[id].local) delete keys[id];
+      s.keys = keys;
+    }
     s.baseUrl = u;
   }
   if (patch.planMode && ['big', 'always', 'off'].includes(patch.planMode)) s.planMode = patch.planMode;
