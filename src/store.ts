@@ -7,9 +7,35 @@ import { api, clientId } from './api';
 import { type Activity, agentFx } from './agentFx';
 import { playback } from './playback';
 
+/** One stroke drawn on the frame at a moment of the video, with the user's note on it (what to do there). */
+export interface Note {
+  id: string;
+  t: number;
+  stroke: { x: number; y: number }[];
+  text: string;
+}
+/** Everything drawn for the agent, at any number of moments; sent together with the next message. */
 export interface Marks {
+  notes: Note[];
+}
+/** The notes of one moment, in the shape a frame capture and the server take. */
+export interface Moment {
   t: number;
   strokes: { x: number; y: number }[][];
+  notes: string[];
+}
+/** The drawings grouped by moment (in time order), numbered as the user sees them. */
+export function momentsOf(m: Marks | null): Moment[] {
+  const by = new Map<string, Moment>();
+  const notes = (m?.notes || []).map((n, i) => ({ n, i })).sort((a, b) => a.n.t - b.n.t || a.i - b.i).map((x) => x.n);
+  for (const n of notes) {
+    const k = n.t.toFixed(3);
+    const g = by.get(k) || { t: n.t, strokes: [], notes: [] };
+    g.strokes.push(n.stroke);
+    g.notes.push(n.text);
+    by.set(k, g);
+  }
+  return [...by.values()].sort((a, b) => a.t - b.t);
 }
 
 interface State {
@@ -35,8 +61,10 @@ interface State {
   leftTab: string;
   /** Drawing on the frame for the AI agent: the pen is on. */
   drawing: boolean;
-  /** What was drawn, at which moment: strokes as points in fractions of the frame (0..1). Sent with the next message. */
+  /** What was drawn, at which moments, with a note on each stroke (points in fractions of the frame). Sent with the next message. */
   marks: Marks | null;
+  /** The note whose text box is open on the stage. */
+  noteEdit: string | null;
   startReview: (snapshot: string) => Promise<void>;
   /** Keep these changes: the baseline moves forward so they stop showing. */
   acceptChanges: (changes: Change[]) => void;
@@ -97,6 +125,7 @@ export const useStore = create<State>((set, get) => ({
   leftTab: localStorage.getItem('studio.leftTab') || 'media',
   drawing: false,
   marks: null,
+  noteEdit: null,
   startReview: async (snapshot) => {
     const p = get().project;
     if (!p || get().review) return;
@@ -116,7 +145,7 @@ export const useStore = create<State>((set, get) => ({
     const project = await api.load(id);
     localStorage.setItem('studio.project', id);
     history.replaceState(null, '', `?project=${id}`);
-    set({ project, selection: [], past: [], future: [], review: null, hoverChange: null, drawing: false, marks: null });
+    set({ project, selection: [], past: [], future: [], review: null, hoverChange: null, drawing: false, marks: null, noteEdit: null });
     playback.pause();
     afterChange(project);
     playback.seek(0);

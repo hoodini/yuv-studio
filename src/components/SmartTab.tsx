@@ -1,6 +1,7 @@
 // The smart tools: edit by deleting text, remove filler words, clean the voice, reframe to vertical following the
 // face, and find the moments of a long video that work as shorts. Each runs as a job on the server.
-import { Eraser, Mic2, Scissors, Smartphone, Sparkles, TextCursorInput, UserRound } from 'lucide-react';
+import { Clapperboard, Eraser, Mic2, Scissors, Smartphone, Sparkles, TextCursorInput, UserRound } from 'lucide-react';
+import { pro } from '../proSlot';
 import { useEffect, useMemo, useState } from 'react';
 import type { Job } from '../../shared/types';
 import { actions } from '../actions';
@@ -262,8 +263,18 @@ function Shorts({ language, L }: { language: string; L: (h: string, e: string) =
     useStore.getState().notify(L(`נוצר פרויקט חדש: ${r.name}`, `New project created: ${r.name}`));
     window.open(r.editorUrl, '_blank');
   });
+  const [ready, setReady] = useState(false);
   return (
     <>
+      {pro?.ShortsWizard && (
+        <>
+          <button className="pill wide strong" onClick={() => setReady(true)}>
+            <Clapperboard size={17} /> {L('קליפים מוכנים לפרסום', 'Clips ready to post')}
+          </button>
+          <p className="hint">{L('הכל אוטומטי: כתוביות, זומים, כותרת, מקורות על המסך, קאבר וטקסט לפוסט. או רק למצוא רגעים, כאן למטה:', 'All automatic: captions, zooms, a title, sources on screen, a cover and a post text. Or only find the moments, below:')}</p>
+          {ready && <pro.ShortsWizard onClose={() => setReady(false)} />}
+        </>
+      )}
       <p className="hint">{L('קורא את התמלול ומוצא את הרגעים שעומדים בפני עצמם כסרטון קצר, עם הוק חזק בהתחלה וסוף עם פואנטה. משתמש במודל שבלשונית סוכן ה-AI.', 'Reads the transcript and finds the moments that stand alone as a short: a strong hook at the start and a payoff at the end. Uses the model from the AI agent tab.')}</p>
       <div className="field-row">
         <label>
@@ -396,6 +407,7 @@ export function SmartTab() {
       <Section icon={UserRound} title={L('הסרת רקע', 'Remove background')}>
         <RemoveBackground L={L} />
       </Section>
+      {pro?.DepthTitles && <pro.DepthTitles language={language} />}
       <Section icon={Smartphone} title={L('אנכי עם מעקב פנים', 'Vertical, following the face')}>
         <Reframe L={L} />
       </Section>

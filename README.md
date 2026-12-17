@@ -90,21 +90,26 @@ No agent? The editor has its own AI chat: bring a key for Claude, OpenAI, Grok, 
 | 🧹 **Filler words** | Cut "um", "uh", "אה", "אממ" and stutters in one click, in Hebrew and English (a word-for-word transcription keeps the fillers Whisper usually hides). |
 | 🎞️ **Shorts finder** | The AI reads a long video and picks the moments that stand alone as Reels, TikToks or Shorts, each with a title, hook and reason; one click makes a vertical project from it. |
 | 📱 **Vertical, following the face** | Reframe 16:9 to 9:16, 4:5 or 1:1 with keyframes that follow the speaker like a camera operator, editable on the timeline. |
+| 🌫️ **No black bars** | A wide video in a vertical frame (or any picture of another shape) fills the rest of the frame with a blurred copy of itself, in the preview and the export. Change the frame size and pick "fit all, blurred background" or "fill, crop the edges". |
 | 🧍 **Remove background** | No green screen: people separated from the background on your GPU, steady frame to frame. Blur it (portrait mode), put any video behind, or put **text behind the person**. |
 | 🎙️ **Clean voice** | Noise and hum reduction, levelling and loudness in one step. |
-| ✏️ **Draw it, say it** | Circle a spot on the frame or leave a voice note, and the AI agent changes exactly that moment. Standing rules ("never the same sound effect twice") hold in every edit. |
+| ✏️ **Draw it, say it** | Circle a spot on the frame and write a note on it, like a comment on a document; add as many as you like, at as many moments, and send them together. Or leave a voice note. The AI agent changes exactly those places. Standing rules ("never the same sound effect twice") hold in every edit. |
 | 🎨 **Brand kits** | Your logo, colours and fonts once; every title, caption, intro and outro follows them, in every project. One kit per client. |
 | 🧩 **Ready-made templates** | YouTube video, Reel · Short · TikTok, Podcast clip, Tutorial, Feed post: the canvas, layout, captions and titles in place, in your brand. |
-| 🤖 **AI agent** | A chat inside the editor that edits while you watch. A glow around the frame and a guided cursor show each step. Plans to approve, changes to review. |
+| 🤖 **AI agent** | A chat inside the editor that edits while you watch. Its replies stream word by word, and a live line shows what it is doing (thinking, writing, running a tool), the seconds and the tokens. A glow around the frame and a guided cursor show each step. Plans to approve, changes to review. |
 | 🔌 **MCP + REST** | 63 MCP tools and a REST API over the same operations. Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI. |
 | 💬 **Captions** | Hebrew and English, transcribed locally (faster-whisper) or in the cloud. Word-by-word highlight, 9 styles, an editor to fix mistakes. Captions follow your cuts. |
-| 🌍 **Translated captions** | Into Hebrew, English, Spanish, French, German, Italian, Portuguese or Russian, or two languages at once, timing kept. |
+| 🌍 **Translated captions** | Into Hebrew, English, Spanish, French, German, Italian, Portuguese or Russian, timing kept. Two languages at once: the translation sits just under the main captions, smaller and lighter (in capitals for Latin-script languages). Every caption layer can be picked and removed. |
 | 🎙️ **Voice** | Narration from text in Hebrew or English. A voice library, or clone your own from a clip you choose. |
 | 📱 **On your phone** | Upload from the gallery (resumable, no 100 MB limit), caption, translate, ask the agent, export for Reels, TikTok, Shorts or YouTube. Installs to the home screen. |
-| 🧱 **Layers + motion** | Video, B-roll, images, audio, titles. Drag, resize and rotate on the preview. Keyframes with easing, zooms and punch-ins, 0.1× to 8× speed. |
+| 🧱 **Layers + motion** | Video, B-roll, images, audio, titles. Drag, resize and rotate on the preview; double-click a title or a caption to edit its words right there; click the watermark to change it. A layers panel lists everything on the frame to pick from. Keyframes with easing, zooms and punch-ins, 0.1× to 8× speed. |
 | 🎨 **Style** | 9 title styles, text animations, colour looks, 15 transitions, 26 sound effects, blend modes, any Google Font or your own. |
 | 🖼️ **Free stock** | B-roll, photos, music and sound effects from Pexels, Pixabay and Openverse, with licences and credits kept. |
-| 📤 **Export** | MP4 (H.264 + AAC) up to 60 fps. Presets for YouTube, Shorts, Reels, TikTok, Instagram, X and LinkedIn, with fit-or-fill reframing and safe zones. Preview and export draw text with the same code, so they match. |
+| 📤 **Export** | MP4 (H.264 + AAC) up to 60 fps. Presets for YouTube, Shorts, Reels, TikTok, Instagram, X and LinkedIn, with fit-or-fill reframing and safe zones. Preview and export draw text with the same code, so they match. While it renders, a film strip of your video lights up frame by frame, with the stage and the time left. |
+
+### ✦ Coming in YUV.AI Studio Pro
+
+A paid edition built on this one adds: an **auto reel** from many clips and photos (with Google Photos), **clips ready to post** from a long talk, a **publishing center** with a Telegram bot, **saved editing concepts** that repeat your edit on the next video, **titles behind or in front of the speaker**, **voice-over recording with a teleprompter**, and a **credit watermark** with the networks' logos. Everything listed above stays free and open source.
 
 <details>
 <summary><b>📸 Screenshots</b></summary>

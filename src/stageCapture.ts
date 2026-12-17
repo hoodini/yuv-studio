@@ -1,15 +1,16 @@
 // A picture of what the stage shows right now, with the user's drawing on it, for the AI agent to look at. Drawn from
 // the stage's own media elements and text canvases in their stacking order, so it matches the preview (rotation of a
 // clip is approximated by its bounding box).
-import type { Marks } from './store';
+import type { Moment } from './store';
 
 /** Set by the Stage while it is mounted: the frame element and which clips sit under a set of strokes. */
 export const stage: {
   frame?: HTMLElement | null;
-  hits?: (marks: Marks) => string[];
+  hits?: (marks: Moment) => string[];
 } = {};
 
-export async function captureFrame(marks: Marks, maxSide = 1024): Promise<{ image: string | null; items: string[] }> {
+/** `first`: the number of this moment's first stroke among all the notes, so the badges match what the user saw. */
+export async function captureFrame(marks: Moment, maxSide = 1024, first = 1): Promise<{ image: string | null; items: string[] }> {
   const frame = stage.frame;
   const items = stage.hits?.(marks) || [];
   if (!frame) return { image: null, items };
@@ -61,6 +62,21 @@ export async function captureFrame(marks: Marks, maxSide = 1024): Promise<{ imag
         g.stroke();
       }
     }
+    // The note numbers, at the start of each stroke, as on the stage.
+    const r = Math.max(10, W / 70);
+    g.font = `800 ${Math.round(r * 1.1)}px Inter, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    marks.strokes.forEach((s, i) => {
+      const x = s[0].x * W;
+      const y = s[0].y * H;
+      g.fillStyle = '#5DE1EE';
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#08080C';
+      g.fillText(String(first + i), x, y + 1);
+    });
     return { image: c.toDataURL('image/jpeg', 0.82), items };
   } catch {
     // a tainted canvas or a browser without canvas export: the agent still gets the drawing in words

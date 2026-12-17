@@ -7,7 +7,8 @@ import { agentFx } from '../agentFx';
 import { useT } from '../i18n';
 import { playback } from '../playback';
 import { useReviewChanges } from '../review';
-import { flushSave, useStore } from '../store';
+import { pro } from '../proSlot';
+import { flushSave, type Moment, momentsOf, useStore } from '../store';
 import { ReviewCard } from './ReviewCard';
 
 interface Provider {
@@ -30,7 +31,7 @@ interface Settings {
 }
 type PlanState = 'open' | 'approved' | 'declined' | 'replaced';
 type Item =
-  | { kind: 'user'; text: string; image?: string; at?: number }
+  | { kind: 'user'; text: string; image?: string; at?: number; notes?: string[] }
   /** live: still arriving from the model, word by word */
   | { kind: 'text'; text: string; live?: boolean }
   | { kind: 'tool'; name: string; input: any; ok?: boolean; blocked?: boolean; preview?: string }
@@ -144,6 +145,8 @@ export function AgentTab() {
   const [items, setItems] = useState<Item[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  /** The user's last message (add-ons such as saved concepts react to corrections). */
+  const [lastSent, setLastSent] = useState('');
   const [act, setAct] = useState<Activity | null>(null);
   const stop = useRef<AbortController | null>(null);
   /** The user cancelled the open plan: the next message tells the agent so. */
@@ -238,8 +241,11 @@ export function AgentTab() {
     setModels(data);
   };
 
-  const send = async (msg = text, approve = false) => {
-    const m = msg.trim();
+  /** runToken: a one-time code the server issued for this exact message (the user pressed Apply on a saved concept). */
+  const send = async (msg = text, approve = false, runToken = '') => {
+    // Notes on the frame are a request by themselves: an empty message sends them.
+    const hasNotes = !!useStore.getState().marks?.notes.length;
+    const m = msg.trim() || (hasNotes ? L('תטפל בהערות שסימנתי על הפריים.', 'Please handle the notes I drew on the frame.') : '');
     if (!m || busy) return;
     if (!ready) {
       setShowSettings(true);
@@ -247,12 +253,29 @@ export function AgentTab() {
       return;
     }
     setText('');
-    // A drawing on the frame goes with this message: the strokes, the clips under them and a picture of the frame.
-    const marks = useStore.getState().marks;
-    const shot = marks ? await captureFrame(marks) : null;
-    if (marks) useStore.getState().set({ marks: null, drawing: false });
+    setLastSent(m);
+    // The drawings go with this message: per moment, the strokes with their notes, the clips under them and a
+    // picture of that frame (the stage visits each moment for a moment, then goes back to where it was).
+    const moments = momentsOf(useStore.getState().marks);
+    const shots: { t: number; strokes: Moment['strokes']; notes: string[]; items: string[]; image?: string }[] = [];
+    if (moments.length) {
+      const back = playback.time;
+      useStore.getState().set({ noteEdit: null });
+      let first = 1;
+      for (const mo of moments.slice(0, 6)) {
+        if (Math.abs(playback.time - mo.t) > 1e-3) {
+          playback.seek(mo.t);
+          await new Promise((r) => setTimeout(r, 450));
+        }
+        const shot = await captureFrame(mo, 1024, first);
+        shots.push({ ...mo, items: shot.items, image: shot.image || undefined });
+        first += mo.strokes.length;
+      }
+      if (Math.abs(playback.time - back) > 1e-3) playback.seek(back);
+      useStore.getState().set({ marks: null, drawing: false });
+    }
     // A new request instead of an answer replaces a plan still waiting.
-    setItems((x) => [...x.map((it) => (it.kind === 'plan' && it.state === 'open' ? { ...it, state: approve ? ('approved' as const) : ('replaced' as const) } : it)), { kind: 'user', text: m, image: shot?.image || undefined, at: marks?.t }]);
+    setItems((x) => [...x.map((it) => (it.kind === 'plan' && it.state === 'open' ? { ...it, state: approve ? ('approved' as const) : ('replaced' as const) } : it)), { kind: 'user', text: m, image: shots[0]?.image, at: shots[0]?.t, notes: shots.flatMap((s) => s.notes) }]);
     const wasDeclined = declined.current;
     declined.current = false;
     setBusy(true);
@@ -264,7 +287,7 @@ export function AgentTab() {
       const res = await fetch(`/api/projects/${project.id}/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text: m, playhead: playback.time, selection: useStore.getState().selection, approve, declined: wasDeclined, marks: marks ? { t: marks.t, strokes: marks.strokes, items: shot?.items || [], image: shot?.image || undefined } : undefined }),
+        body: JSON.stringify({ text: m, playhead: playback.time, selection: useStore.getState().selection, approve, ...(runToken ? { runToken } : {}), declined: wasDeclined, marks: shots.length ? shots : undefined }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
@@ -458,6 +481,7 @@ export function AgentTab() {
         </div>
       )}
 
+      {pro?.ConceptsBar && ready && <pro.ConceptsBar busy={busy} lastUserText={lastSent} send={(m, o) => send(m, false, o.runToken)} />}
       <div className="agent-log" ref={log} aria-live="polite">
         {!items.length && !ready && (
           <div className="agent-connect">
@@ -491,6 +515,15 @@ export function AgentTab() {
                 </span>
               )}
               {it.text}
+              {!!it.notes?.some(Boolean) && (
+                <ol className="msg-notes">
+                  {it.notes.map((n, k) => (
+                    <li key={k} dir="auto">
+                      {n || L('(בלי הערה)', '(no note)')}
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
           ) : it.kind === 'text' ? (
             <div key={i} className="msg msg-ai" dir="auto">
@@ -582,20 +615,48 @@ export function AgentTab() {
           <PenLine size={14} />
           <span>
             {marks
-              ? L(`סימון על הפריים ב-${fmtTime(marks.t)} (${marks.strokes.length}) יישלח עם ההודעה`, `A drawing at ${fmtTime(marks.t)} (${marks.strokes.length}) goes with your message`)
-              : L('מציירים על הפריים: להקיף מה לשנות, או למתוח קו לאן להזיז', 'Drawing on the frame: circle what to change, or draw a line to where it goes')}
+              ? L(`${marks.notes.length} הערות על הפריים יישלחו עם ההודעה הבאה`, `${marks.notes.length} notes on the frame go with your next message`)
+              : L('מציירים על הפריים: מקיפים מה לשנות, ותיבה נפתחת לכתוב מה לעשות שם', 'Drawing on the frame: circle what to change, and a box opens to write what to do there')}
           </span>
           {drawing && (
-            <button className="link-btn" onClick={() => useStore.getState().set({ drawing: false })}>
+            <button className="link-btn" onClick={() => useStore.getState().set({ drawing: false, noteEdit: null })}>
               {L('סיום', 'Done')}
             </button>
           )}
           {marks && (
-            <button className="mini" onClick={() => useStore.getState().set({ marks: null })} aria-label={L('מחיקת הסימון', 'Clear the drawing')} title={L('מחיקת הסימון', 'Clear the drawing')}>
+            <button className="mini" onClick={() => useStore.getState().set({ marks: null, noteEdit: null })} aria-label={L('מחיקת כל ההערות', 'Clear all the notes')} title={L('מחיקת כל ההערות', 'Clear all the notes')}>
               <X size={13} />
             </button>
           )}
         </div>
+      )}
+      {/* The notes, numbered like on the frame, like comments on a document: a click jumps to its moment. */}
+      {!!marks?.notes.length && (
+        <ol className="note-list">
+          {marks.notes
+            .map((n, i) => ({ n, i }))
+            .sort((a, b) => a.n.t - b.n.t || a.i - b.i)
+            .map(({ n }, k) => (
+              <li key={n.id}>
+                <button className="note-go" onClick={() => (playback.pause(), playback.seek(n.t), useStore.getState().set({ noteEdit: n.id }))} title={L('לפתוח את ההערה', 'Open the note')}>
+                  <b>{k + 1}</b>
+                  <span dir="auto">{n.text || L('(בלי הערה, לחצו לכתוב)', '(no note, click to write)')}</span>
+                  <small dir="ltr">{fmtTime(n.t)}</small>
+                </button>
+                <button
+                  className="mini"
+                  onClick={() => {
+                    const rest = marks.notes.filter((x) => x.id !== n.id);
+                    useStore.getState().set({ marks: rest.length ? { notes: rest } : null, noteEdit: null });
+                  }}
+                  aria-label={L('מחיקת ההערה', 'Delete the note')}
+                  title={L('מחיקת ההערה', 'Delete the note')}
+                >
+                  <X size={13} />
+                </button>
+              </li>
+            ))}
+        </ol>
       )}
 
       <div className="agent-input">
@@ -621,7 +682,7 @@ export function AgentTab() {
             <Square size={16} />
           </button>
         ) : (
-          <button className="send-btn" onClick={() => void send()} disabled={!text.trim()} title={L('שליחה', 'Send')} aria-label={L('שליחה', 'Send')}>
+          <button className="send-btn" onClick={() => void send()} disabled={!text.trim() && !marks?.notes.length} title={L('שליחה', 'Send')} aria-label={L('שליחה', 'Send')}>
             <Send size={16} />
           </button>
         )}

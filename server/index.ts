@@ -552,8 +552,8 @@ app.post(
         update,
       );
       const track = mutate(p.id, (draft) => {
-        // keepOriginal: the translation goes on its own caption layer above the original, for two-language captions.
-        const target = b.keepOriginal ? copyCaptionTrack(draft, src.id, `${src.name} (${CAPTION_LANGS[to].name})`) : needCaptionTrack(draft, src.id);
+        // keepOriginal: the translation goes on its own caption layer just under the original, smaller and lighter.
+        const target = b.keepOriginal ? copyCaptionTrack(draft, src.id, `${src.name} (${CAPTION_LANGS[to].name})`, { secondary: true, lang: to }) : needCaptionTrack(draft, src.id);
         if (target.clips.length !== texts.length) throw new Error('The captions changed while they were being translated. Translate again.');
         return setCaptionTexts(draft, target.id, texts, to);
       });
@@ -650,7 +650,7 @@ app.post('/api/projects/:id/chat', async (req, res) => {
   // First, so the editor can review the turn's changes even when the user stops it halfway.
   emit({ type: 'start', snapshot });
   try {
-    const ctx = { playhead: Number(req.body?.playhead) || 0, selection: Array.isArray(req.body?.selection) ? req.body.selection.slice(0, 20).map(String) : [], approve: req.body?.approve === true, declined: req.body?.declined === true, marks: req.body?.marks };
+    const ctx = { playhead: Number(req.body?.playhead) || 0, selection: Array.isArray(req.body?.selection) ? req.body.selection.slice(0, 20).map(String) : [], approve: req.body?.approve === true, declined: req.body?.declined === true, marks: req.body?.marks, runToken: typeof req.body?.runToken === 'string' ? req.body.runToken : undefined };
     await chat(id, text, ctx, emit, stop.signal, BASE, TOKEN);
   } catch (e: any) {
     emit({ type: 'error', error: String(e?.message || e) });
@@ -860,6 +860,8 @@ app.use(
   }),
 );
 let exportQueue: Promise<unknown> = Promise.resolve();
+/** Exports started and not finished (the one rendering and the ones waiting for it). */
+let exportsOpen = 0;
 app.post(
   '/api/projects/:id/export',
   wrap((req) => {
@@ -867,8 +869,12 @@ app.post(
     const opts = req.body || {};
     return startJob('export', p.id, (update) => {
       // One render at a time: exporting to several platforms queues them instead of running them all at once.
-      update(0, 'Waiting for the export before it');
-      const mine = exportQueue.then(() => exportProject(loadProject(p.id), opts, BASE, update));
+      // "Waiting" is said only when another export really is ahead (it used to show on every export).
+      const ahead = exportsOpen++;
+      update(0, ahead ? `Waiting:${ahead}` : 'Preparing');
+      const mine = exportQueue
+        .then(() => (update(0, 'Preparing'), exportProject(loadProject(p.id), opts, BASE, update)))
+        .finally(() => void exportsOpen--);
       exportQueue = mine.catch(() => {});
       return mine;
     });
@@ -962,7 +968,7 @@ app.all('/mcp', (_req, res) => void res.status(405).json({ jsonrpc: '2.0', error
 if (fs.existsSync(path.join(ROOT, 'server', 'pro', 'index.ts'))) {
   const spec = './pro/index.ts';
   const pro = await import(spec);
-  pro.mount(app, { wrap, pid });
+  pro.mount(app, { wrap, pid, base: BASE, token: TOKEN });
 }
 
 // ---------- the editor UI ----------

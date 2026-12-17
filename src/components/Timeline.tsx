@@ -188,9 +188,18 @@ export function Timeline() {
     return () => window.removeEventListener('pointerdown', close);
   }, [speedOpen]);
 
+  // One scroll area for both directions, as tall as the panel: the left-right scrollbar stays at the bottom of what
+  // is visible (it used to sit under the last layer, so you had to scroll down to reach it). The layer names follow
+  // the up-down scroll, and the ruler stays on top.
+  const headsRef = useRef<HTMLDivElement>(null);
   const updateView = () => {
     const el = scrollRef.current;
-    if (el) setView([el.scrollLeft - 600, el.scrollLeft + el.clientWidth + 600]);
+    if (!el) return;
+    if (headsRef.current && headsRef.current.scrollTop !== el.scrollTop) headsRef.current.scrollTop = el.scrollTop;
+    setView((v) => {
+      const next: [number, number] = [el.scrollLeft - 600, el.scrollLeft + el.clientWidth + 600];
+      return v[0] === next[0] && v[1] === next[1] ? v : next;
+    });
   };
   useEffect(updateView, [zoom]);
   const contentW = Math.max(total + 8, (scrollRef.current?.clientWidth || 1200) / zoom) * zoom;
@@ -571,7 +580,7 @@ export function Timeline() {
         </div>
       </div>
       <div className="tl-body" dir="ltr">
-        <div className="tl-heads" style={{ width: HEAD_W }}>
+        <div className="tl-heads" ref={headsRef} style={{ width: HEAD_W }} onWheel={(e) => !(e.ctrlKey || e.metaKey) && scrollRef.current && (scrollRef.current.scrollTop += e.deltaY)}>
           <div className="tl-ruler-spacer" />
           {project.tracks.map((track) => {
             const Icon = KIND_ICON[track.kind];

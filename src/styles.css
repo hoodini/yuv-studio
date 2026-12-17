@@ -894,6 +894,253 @@ textarea {
   visibility: hidden;
   max-width: none;
 }
+/* The export while it runs (ExportProgress.tsx): a film strip of the video lighting up as it renders. */
+.xp {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+.xp-label {
+  font-weight: 700;
+  font-size: 15px;
+}
+.xp-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px;
+  border-radius: 18px;
+  background: #08080c;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+/* sprocket holes, top and bottom: it reads as film */
+.xp-strip::before,
+.xp-strip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(255, 255, 255, 0.14) 9px 15px);
+}
+.xp-strip::before {
+  top: 1px;
+}
+.xp-strip::after {
+  bottom: 1px;
+}
+.xp-frame {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #1a1a24;
+}
+.xp-frame img,
+.xp-frame i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    filter 0.6s ease,
+    opacity 0.6s ease;
+}
+.xp-frame i {
+  background: linear-gradient(135deg, #22223a, #14141b);
+}
+.xp-frame.todo img,
+.xp-frame.todo i {
+  filter: grayscale(1) brightness(0.45);
+  opacity: 0.6;
+}
+.xp-frame.now img {
+  filter: grayscale(0.5) brightness(0.8);
+}
+.xp-frame.done {
+  box-shadow: 0 0 0 1px rgba(93, 225, 238, 0.45);
+}
+.xp-scan {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(93, 225, 238, 0.55), transparent);
+  animation: xp-scan 1.1s linear infinite;
+}
+@keyframes xp-scan {
+  from {
+    left: -40%;
+  }
+  to {
+    left: 100%;
+  }
+}
+/* the neon line at the point the render has reached */
+.xp-edge {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: calc(8px + (100% - 16px) * var(--p));
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--cyan-2), var(--violet-2));
+  box-shadow:
+    0 0 12px 2px rgba(93, 225, 238, 0.6),
+    0 0 26px 6px rgba(122, 107, 255, 0.35);
+  transition: left 0.6s ease;
+}
+.xp.waiting .xp-edge {
+  animation: xp-breathe 1.6s ease-in-out infinite;
+}
+@keyframes xp-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+.xp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.xp-head strong {
+  font-size: 18px;
+}
+.xp-pct {
+  font: 400 34px/1 Anton, Inter, sans-serif;
+  background: linear-gradient(90deg, var(--cyan-2), var(--violet-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-variant-numeric: tabular-nums;
+}
+.xp-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.xp-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cyan), var(--violet-2));
+  transform-origin: left center;
+  transition: transform 0.6s ease;
+}
+[dir='rtl'] .xp-bar i {
+  transform-origin: right center;
+}
+.xp-meta {
+  color: var(--on-dark-2);
+  font-size: 14.5px;
+}
+.xp-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.xp-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.xp-steps .dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.xp-steps li.now {
+  color: #fff;
+  background: rgba(23, 188, 207, 0.12);
+}
+.xp-steps li.now .dot {
+  box-shadow: inset 0 0 0 1.5px var(--cyan-2);
+  animation: re-pulse 1.1s ease-in-out infinite;
+}
+.xp-steps li.done {
+  color: var(--cyan-2);
+}
+.xp-steps li.done .dot {
+  color: #08080c;
+  background: var(--cyan-2);
+  box-shadow: none;
+}
+.xp-lost {
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(255, 199, 78, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 199, 78, 0.35);
+  justify-items: start;
+}
+.export-list .xp {
+  margin-top: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-scan,
+  .xp.waiting .xp-edge {
+    animation: none;
+  }
+}
+@keyframes re-pulse {
+  50% {
+    box-shadow:
+      inset 0 0 0 1.5px var(--cyan-2),
+      0 0 0 5px rgba(93, 225, 238, 0.18);
+  }
+}
+
+/* Caption layers (CaptionsTab): one chip per layer, the one being edited lit, each with a remove button. */
+.cap-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cap-layer {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 2px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.cap-layer.active {
+  box-shadow: inset 0 0 0 1.5px var(--cyan-2);
+}
+.cap-layer-name {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cap-layer-name small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.cap-layer-name:focus-visible {
+  outline: 2px solid var(--cyan-2);
+}
 /* A clip's blurred background (Clip.backdrop): fills the frame behind the picture, never catches the pointer. */
 .stage-media.stage-backdrop {
   object-fit: cover;
@@ -1213,20 +1460,29 @@ input[type='range'] {
 .zoom-group input {
   width: 110px;
 }
+/* The layers scroll up and down inside .tl-scroll, which also scrolls left and right: its scrollbar is always at the
+   bottom of the visible panel. The names (.tl-heads) follow its up-down scroll; the ruler sticks to the top. */
 .tl-body {
   flex: 1;
   min-height: 0;
   display: flex;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #d6d3e8 transparent;
+  overflow: hidden;
 }
 .tl-heads {
   flex: none;
   border-right: 1px solid var(--line);
   background: rgba(247, 246, 251, 0.7);
-  height: max-content;
-  min-height: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* room for the scrollbar under the last layer, so the names line up with their rows at the end */
+  padding-bottom: 16px;
+  box-sizing: border-box;
+}
+.tl-heads .tl-ruler-spacer {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: inherit;
 }
 .tl-ruler-spacer,
 .tl-ruler {
@@ -1253,10 +1509,9 @@ input[type='range'] {
 .tl-scroll {
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  height: max-content;
-  min-height: 100%;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #c9c5e2 transparent;
 }
@@ -1265,7 +1520,9 @@ input[type='range'] {
   min-height: 100%;
 }
 .tl-ruler {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 6;
   cursor: ew-resize;
   background: rgba(247, 246, 251, 0.7);
 }
@@ -1989,10 +2246,14 @@ input[type='number']:focus-visible {
 /* the timeline */
 .tl-heads,
 .tl-ruler {
-  background: rgba(255, 255, 255, 0.025);
+  /* solid: it stays on top while the layers scroll under it */
+  background: linear-gradient(rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.025)), var(--panel);
 }
 .tl-heads {
   border-right-color: rgba(255, 255, 255, 0.07);
+}
+.tl-heads .tl-ruler-spacer {
+  background: var(--panel);
 }
 .tick {
   border-left-color: rgba(255, 255, 255, 0.12);
@@ -3541,12 +3802,281 @@ html[dir='rtl'] .stock-search { padding: 4px 14px 4px 4px; }
 }
 
 /* ---------- drawing on the frame for the AI agent ---------- */
-.draw-layer {
+.draw-wrap {
   position: absolute;
   inset: 0;
   z-index: 5;
   pointer-events: none;
+}
+.draw-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   overflow: visible;
+}
+/* Editing a title or caption right on the frame (Stage, double-click). */
+.text-edit {
+  position: absolute;
+  z-index: 8;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(8, 8, 12, 0.92);
+  color: #fff;
+  font: 700 18px/1.35 Assistant, Inter, sans-serif;
+  text-align: center;
+  resize: none;
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--cyan-2),
+    0 12px 30px rgba(0, 0, 0, 0.5);
+}
+/* The layer under the pointer in the layers panel, outlined on the frame. */
+.hover-box {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1.5px var(--cyan-2),
+    0 0 0 4px rgba(93, 225, 238, 0.18);
+}
+/* The layers panel: everything on the frame at the playhead, top first. */
+.layers-panel {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  z-index: 20;
+  width: 250px;
+  max-height: calc(100% - 20px);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgba(20, 20, 29, 0.96);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 16px 40px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+}
+.layers-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14.5px;
+}
+.layers-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 10px;
+}
+.layer-row.active {
+  background: rgba(23, 188, 207, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(93, 225, 238, 0.45);
+}
+.layer-pick {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.layer-pick:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.layer-pick:focus-visible {
+  outline: 2px solid var(--cyan-2);
+}
+.layer-pick svg {
+  color: var(--cyan-2);
+  grid-row: span 2;
+}
+.layer-pick span,
+.layer-pick small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer-pick small {
+  color: var(--muted);
+  font-size: 12px;
+}
+/* A section brought into view from the frame (the watermark), lit for a moment. */
+.focus-target.flash {
+  animation: focus-flash 1.4s ease-out;
+  border-radius: 18px;
+}
+@keyframes focus-flash {
+  0%,
+  30% {
+    box-shadow: 0 0 0 2px var(--cyan-2);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+/* The notes waiting to be sent, above the agent's input (AgentTab), and the ones sent, in the user's message. */
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+  flex: none;
+}
+.note-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.note-go {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  cursor: pointer;
+  font-size: 14px;
+}
+.note-go:hover,
+.note-go:focus-visible {
+  box-shadow: inset 0 0 0 1.5px rgba(93, 225, 238, 0.5);
+}
+.note-go b {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font: 800 11.5px/1 Inter, sans-serif;
+  color: #08080c;
+  background: var(--cyan-2);
+}
+.note-go span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-go small {
+  flex: none;
+  color: var(--muted);
+  font: 500 12px/1 'JetBrains Mono', monospace;
+}
+.msg-notes {
+  margin: 8px 0 0;
+  padding-inline-start: 22px;
+  font-size: 14.5px;
+}
+/* A note on a stroke (DrawLayer): the numbered badge on the stroke, and the box to write in. */
+.note-badge {
+  all: unset;
+  position: absolute;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font: 800 12px/1 Inter, sans-serif;
+  color: #08080c;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px var(--cyan-2),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.note-badge.has {
+  background: var(--cyan-2);
+}
+.note-box {
+  position: absolute;
+  z-index: 3;
+  width: 240px;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 16px;
+  background: #14141d;
+  box-shadow:
+    0 0 0 1.5px var(--cyan-2),
+    0 14px 34px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+.note-num {
+  position: absolute;
+  top: -10px;
+  inset-inline-start: -10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font: 800 12px/1 Inter, sans-serif;
+  color: #08080c;
+  background: var(--cyan-2);
+}
+.note-box textarea {
+  resize: none;
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #0b0b12;
+  color: #fff;
+  font: 500 15px/1.45 Assistant, Inter, sans-serif;
+  outline: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.note-box textarea:focus {
+  box-shadow: inset 0 0 0 1.5px rgba(93, 225, 238, 0.6);
+}
+.note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.note-ok {
+  all: unset;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--cyan-2);
+  color: #08080c;
+  cursor: pointer;
+}
+.note-ok:focus-visible {
+  outline: 2px solid #fff;
 }
 .draw-layer.on {
   pointer-events: auto;

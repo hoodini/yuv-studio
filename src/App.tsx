@@ -1,4 +1,4 @@
-import { Bot, Check, ChevronDown, Download, FolderPlus, Loader2, Plug, Sparkles, Trash2, X } from 'lucide-react';
+import { Bot, Check, ChevronDown, Clapperboard, Download, FolderPlus, Loader2, Plug, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { pro } from './proSlot';
 import { useEffect, useRef, useState } from 'react';
 import { setProjectSettings } from '../shared/ops';
@@ -8,6 +8,7 @@ import { actions, installShortcuts } from './actions';
 import { api } from './api';
 import { AboutDialog } from './components/About';
 import { AgentFx } from './components/AgentFx';
+import { ExportProgress, useFollowJob } from './components/ExportProgress';
 import { UploadStatus } from './components/UploadStatus';
 import { Inspector } from './components/Inspector';
 import { McpGuide } from './components/McpGuide';
@@ -30,6 +31,8 @@ function ProjectMenu() {
   const [list, setList] = useState<{ id: string; name: string; clips: number }[]>([]);
   const [newOpen, setNewOpen] = useState(false);
   const [reelOpen, setReelOpen] = useState(false);
+  const [shortsOpen, setShortsOpen] = useState(false);
+  const [centerOpen, setCenterOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!show) return;
@@ -66,6 +69,16 @@ function ProjectMenu() {
               <Sparkles size={16} /> {isHe ? 'סרטון אוטומטי' : 'Auto reel'}
             </button>
           )}
+          {pro?.ShortsWizard && (
+            <button className="menu-item strong" onClick={() => (setShow(false), setShortsOpen(true))}>
+              <Clapperboard size={16} /> {isHe ? 'קליפים מוכנים לפרסום' : 'Clips ready to post'}
+            </button>
+          )}
+          {pro?.PublishCenter && (
+            <button className="menu-item strong" onClick={() => (setShow(false), setCenterOpen(true))}>
+              <Send size={16} /> {isHe ? 'מרכז הפרסום' : 'Publishing center'}
+            </button>
+          )}
           <div className="menu-list">
             {list.map((p) => (
               <button key={p.id} className={`menu-item${p.id === project.id ? ' active' : ''}`} onClick={async () => (await flushSave(), await open(p.id), setShow(false))}>
@@ -81,13 +94,42 @@ function ProjectMenu() {
       )}
       {newOpen && <NewProjectDialog onClose={() => setNewOpen(false)} />}
       {reelOpen && pro && <pro.ReelWizard onClose={() => setReelOpen(false)} />}
+      {shortsOpen && pro?.ShortsWizard && <pro.ShortsWizard onClose={() => setShortsOpen(false)} />}
+      {centerOpen && pro?.PublishCenter && <pro.PublishCenter onClose={() => setCenterOpen(false)} />}
     </div>
+  );
+}
+
+/** One destination of a multi-export: the live progress while it renders (or waits its turn), then its file. */
+function ExportRow({ id, label }: { id: string; label: string }) {
+  const { job, lost } = useFollowJob(id);
+  const { isHe } = useT();
+  if (job?.status === 'done')
+    return (
+      <li>
+        <strong>{label}</strong>
+        <a className="chip-btn" href={job.result.url} download>
+          <Download size={14} /> {job.result.width}×{job.result.height} · {(job.result.size / 1048576).toFixed(1)} MB
+        </a>
+      </li>
+    );
+  if (job?.status === 'error')
+    return (
+      <li>
+        <strong>{label}</strong>
+        <span className="error">{job.error}</span>
+      </li>
+    );
+  return (
+    <li>
+      <ExportProgress job={job} lost={lost} label={label} />
+      {!job && !lost && <span className="hint">{isHe ? 'מתחבר…' : 'Connecting…'}</span>}
+    </li>
   );
 }
 
 function ExportDialog({ onClose }: { onClose: () => void }) {
   const project = useStore((s) => s.project)!;
-  const jobs = useStore((s) => s.jobs);
   const { t } = useT();
   const [quality, setQuality] = useState('high');
   const [height, setHeight] = useState(0);
@@ -99,7 +141,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [jobIds, setJobIds] = useState<string[]>([]);
   const jobId = jobIds.length === 1 ? jobIds[0] : '';
   const [error, setError] = useState('');
-  const job = jobs[jobId];
+  // Followed through the live events and by asking the server, so a dropped connection never freezes the window.
+  const { job, lost } = useFollowJob(jobId);
   const start = async () => {
     setError('');
     try {
@@ -221,42 +264,12 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
             </div>
           </>
         )}
-        {running && (
-          <div className="export-progress">
-            <Loader2 className="spin" size={22} />
-            <strong>
-              {t('exporting')} {Math.round(job.progress * 100)}%
-            </strong>
-            <div className="progress">
-              <i style={{ width: `${job.progress * 100}%` }} />
-            </div>
-            <span className="hint">{job.message}</span>
-          </div>
-        )}
+        {jobId && (running || lost || !job) && <ExportProgress job={job} lost={lost} onRetry={() => (setJobIds([]), void start())} />}
         {many && (
           <ul className="export-list">
             {jobIds.map((id, i) => {
-              const j = jobs[id];
               const x = EXPORT_PRESETS.find((y) => y.id === picked[i]);
-              return (
-                <li key={id}>
-                  <strong>{x ? (isHe ? x.labelHe : x.label) : project.name}</strong>
-                  {!j || j.status === 'running' ? (
-                    <>
-                      <div className="progress">
-                        <i style={{ width: `${(j?.progress || 0) * 100}%` }} />
-                      </div>
-                      <span className="hint">{j?.message || ''}</span>
-                    </>
-                  ) : j.status === 'error' ? (
-                    <span className="error">{j.error}</span>
-                  ) : (
-                    <a className="chip-btn" href={j.result.url} download>
-                      <Download size={14} /> {j.result.width}×{j.result.height} · {(j.result.size / 1048576).toFixed(1)} MB
-                    </a>
-                  )}
-                </li>
-              );
+              return <ExportRow key={id} id={id} label={x ? (isHe ? x.labelHe : x.label) : project.name} />;
             })}
           </ul>
         )}
@@ -320,6 +333,7 @@ export function App() {
   const jobs = useStore((s) => s.jobs);
   const { t, lang, isHe } = useT();
   const [exporting, setExporting] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [showApi, setShowApi] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -405,6 +419,11 @@ export function App() {
         <button className="pill lang" onClick={() => useStore.setState({ lang: isHe ? 'en' : 'he' })} aria-label="Language">
           <b className={isHe ? 'on' : ''}>עב</b> / <b className={!isHe ? 'on' : ''}>EN</b>
         </button>
+        {pro?.PublishCenter && (
+          <button className="pill" onClick={() => setPublishing(true)} title={isHe ? 'מרכז הפרסום: רשתות, ברירת מחדל, בוט טלגרם ותור' : 'Publishing center: networks, defaults, the Telegram bot and the queue'}>
+            <Send size={16} /> {isHe ? 'פרסום' : 'Publish'}
+          </button>
+        )}
         <div className="cta-wrap sm">
           <button className="cta" onClick={() => setExporting(true)}>
             <Download size={19} /> {t('export')}
@@ -426,6 +445,7 @@ export function App() {
         <Timeline />
       </div>
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
       <AgentFx />
       <UploadStatus />
       {showApi && <ApiDialog onClose={() => setShowApi(false)} />}

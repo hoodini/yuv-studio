@@ -1,10 +1,10 @@
-import { ChevronFirst, ChevronLast, Diamond, Maximize, Minimize, Pause, PenLine, Play, StepBack, StepForward, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { Captions, ChevronFirst, ChevronLast, Diamond, Eye, EyeOff, Film, Image as ImageIcon, Layers, Maximize, Minimize, Pause, PenLine, Play, Stamp, StepBack, StepForward, Type, Volume1, Volume2, VolumeX, X } from 'lucide-react';
 import { DrawLayer } from './DrawLayer';
 import { stage } from '../stageCapture';
 import { actions } from '../actions';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { cssFilter, mediaRect, transformAt, transitionState, watermarkRect } from '../../shared/geometry';
-import { applyTransform, captionTransform } from '../../shared/ops';
+import { applyTransform, captionTransform, setWatermark, updateClip } from '../../shared/ops';
 import { drawOverlay, textBands } from '../../shared/renderText';
 import type { Box } from '../../shared/renderText';
 import type { Clip, Project, Track, Transform } from '../../shared/types';
@@ -233,7 +233,7 @@ export function Stage() {
   const t = usePlayhead();
   const playing = usePlaying();
   const vol = useMonitor();
-  const { t: tr } = useT();
+  const { t: tr, isHe } = useT();
   const areaRef = useRef<HTMLDivElement>(null);
   // Full screen: the stage and its controls fill the screen (button under the picture, F, Esc to leave).
   const [fullscreen, setFullscreen] = useState(false);
@@ -252,6 +252,24 @@ export function Stage() {
   const [fit, setFit] = useState(0.3);
   const [fonts, setFonts] = useState(false);
   const [guides, setGuides] = useState({ v: false, h: false });
+  /** Editing a title's or a caption's words right on the frame (double-click). */
+  const [editText, setEditText] = useState<{ clipId: string; value: string } | null>(null);
+  /** The layers panel: everything on the frame at the playhead, top first, to pick from when there is a lot. */
+  const [layersOpen, setLayersOpen] = useState(() => {
+    try {
+      return localStorage.getItem('studio.layers') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [hoverId, setHoverId] = useState('');
+  const toggleLayers = (on: boolean) => {
+    setLayersOpen(on);
+    setHoverId('');
+    try {
+      localStorage.setItem('studio.layers', on ? '1' : '0');
+    } catch {}
+  };
   /** Preview the frame as a platform shows it: its crop and the edges its interface covers. */
   const [previewAs, setPreviewAs] = useState('');
   const [tick, resync] = useReducer((x: number) => x + 1, 0);
@@ -359,9 +377,29 @@ export function Stage() {
     window.addEventListener('pointerup', up);
   };
 
+  /** Open the watermark's settings: a moment later, so the project panel (shown once nothing is selected) is there. */
+  const focusWatermark = () => setTimeout(() => window.dispatchEvent(new CustomEvent('studio:focus', { detail: 'watermark' })), 80);
+  /** The watermark's box on the frame, when it shows. */
+  const wmBox = (() => {
+    const wm = project.watermark;
+    const a = wm && project.assets.find((x) => x.id === wm.assetId);
+    if (!wm || !a || brandCardRanges(project).some(([s, e]) => t >= s && t < e)) return null;
+    return watermarkRect(W, H, a, wm);
+  })();
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     const pt = toFrame(e);
+    if (editText) return;
+    // The watermark: a click opens its settings; dragging it takes it to the nearest corner.
+    if (wmBox && pt.x >= wmBox.x && pt.x <= wmBox.x + wmBox.w && pt.y >= wmBox.y && pt.y <= wmBox.y + wmBox.h) {
+      select([]);
+      focusWatermark();
+      drag(e, (now) => {
+        const corner = `${now.y < H / 2 ? 't' : 'b'}${now.x < W / 2 ? 'l' : 'r'}` as 'tl' | 'tr' | 'bl' | 'br';
+        if (corner !== useStore.getState().project?.watermark?.corner) edit((p) => void setWatermark(p, { corner }), true);
+      });
+      return;
+    }
     // Prefer what is already selected, then the top-most layer under the pointer.
     const hit = (selHit && inside(selHit.box, pt.x, pt.y, 6 / fit) && selHit) || hits.find((h) => inside(h.box, pt.x, pt.y, h.track.kind === 'video' ? 0 : 10 / fit));
     if (!hit) return select([]);
@@ -378,6 +416,27 @@ export function Stage() {
       setTransform(hit, { x, y });
     });
   };
+  /** Double-click a title or a caption: its words open for editing right where they are. */
+  const onDouble = (e: React.MouseEvent) => {
+    const pt = toFrame(e);
+    const hit = hits.find((h) => (h.track.kind === 'text' || h.track.kind === 'caption') && inside(h.box, pt.x, pt.y, 10 / fit));
+    if (!hit) return;
+    playback.pause();
+    select([hit.clip.id]);
+    setEditText({ clipId: hit.clip.id, value: hit.clip.text || '' });
+  };
+  const saveText = (cancel = false) => {
+    const e = editText;
+    setEditText(null);
+    if (!e || cancel) return;
+    const clip = project.tracks.flatMap((x) => x.clips).find((c) => c.id === e.clipId);
+    if (clip && (clip.text || '') !== e.value) {
+      checkpoint();
+      edit((p) => void updateClip(p, e.clipId, { text: e.value.replace(/\n+/g, clip.type === 'caption' ? ' ' : '\n') }));
+    }
+  };
+  const editHit = editText ? hits.find((h) => h.clip.id === editText.clipId) : undefined;
+
   const onScale = (e: React.PointerEvent) => {
     if (!selHit) return;
     const hit = selHit;
@@ -409,7 +468,7 @@ export function Stage() {
   return (
     <section className="stage-panel" id="stage-panel">
       <div className="stage-area" ref={areaRef}>
-        <div className="stage-frame-wrap" style={{ width: W * fit, height: H * fit }} onPointerDown={onDown}>
+        <div className="stage-frame-wrap" style={{ width: W * fit, height: H * fit }} onPointerDown={onDown} onDoubleClick={onDouble}>
           <div className="stage-frame" ref={frameRef} style={{ width: W, height: H, transform: `scale(${fit})` }}>
             {/* Text under a video layer lives inside the media host (an isolated stacking context), so it can sit between the clips. */}
             <div ref={hostRef} className="stage-host">
@@ -471,6 +530,35 @@ export function Stage() {
               {selHit.track.kind !== 'caption' && <span className="handle handle-rot" onPointerDown={onRotate} />}
             </div>
           )}
+          {/* The layer under the pointer in the layers panel, outlined on the frame. */}
+          {(() => {
+            const h = hoverId && hoverId !== selHit?.clip.id ? hits.find((x) => x.clip.id === hoverId) : undefined;
+            if (hoverId === 'watermark' && wmBox) return <div className="hover-box" style={{ left: wmBox.x * fit, top: wmBox.y * fit, width: wmBox.w * fit, height: wmBox.h * fit }} />;
+            return h ? <div className="hover-box" style={{ left: (h.box.cx - h.box.w / 2) * fit, top: (h.box.cy - h.box.h / 2) * fit, width: h.box.w * fit, height: h.box.h * fit, transform: `rotate(${h.box.rotation}deg)` }} /> : null;
+          })()}
+          {editText && editHit && (
+            <textarea
+              className="text-edit"
+              dir="auto"
+              autoFocus
+              value={editText.value}
+              onChange={(e) => setEditText({ ...editText, value: e.target.value })}
+              onPointerDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), saveText());
+                if (e.key === 'Escape') (e.preventDefault(), saveText(true));
+              }}
+              onBlur={() => saveText()}
+              style={{
+                left: Math.max(4, (editHit.box.cx - Math.max(editHit.box.w, 420 / fit) / 2) * fit),
+                top: Math.max(4, (editHit.box.cy - editHit.box.h / 2) * fit - 4),
+                width: Math.min(W * fit - 8, Math.max(editHit.box.w * fit, 420)),
+              }}
+              rows={Math.min(4, Math.max(1, editText.value.split('\n').length))}
+              aria-label={isHe ? 'עריכת הטקסט' : 'Edit the text'}
+            />
+          )}
           {total === 0 && (
             <div className="stage-empty">
               <strong>{tr('emptyTitle')}</strong>
@@ -487,6 +575,48 @@ export function Stage() {
           </div>
         )}
         {pro?.VoiceOverRecorder && <pro.VoiceOverRecorder />}
+        {layersOpen && total > 0 && (
+          <div className="layers-panel" role="dialog" aria-label={isHe ? 'שכבות' : 'Layers'} onPointerLeave={() => setHoverId('')}>
+            <header>
+              <strong>{isHe ? 'מה יש בפריים' : 'On this frame'}</strong>
+              <button className="mini" onClick={() => toggleLayers(false)} aria-label={isHe ? 'סגירה' : 'Close'}>
+                <X size={14} />
+              </button>
+            </header>
+            <ul>
+              {wmBox && (
+                <li className="layer-row" onPointerEnter={() => setHoverId('watermark')}>
+                  <button className="layer-pick" onClick={() => (select([]), focusWatermark())}>
+                    <Stamp size={14} />
+                    <span>{isHe ? 'חותמת מים' : 'Watermark'}</span>
+                  </button>
+                </li>
+              )}
+              {hits.map((h) => {
+                const Icon = h.track.kind === 'caption' ? Captions : h.track.kind === 'text' ? Type : h.clip.type === 'image' ? ImageIcon : Film;
+                const label = h.clip.text || h.clip.name || h.track.name;
+                return (
+                  <li key={h.clip.id} className={`layer-row${selection.includes(h.clip.id) ? ' active' : ''}`} onPointerEnter={() => setHoverId(h.clip.id)}>
+                    <button className="layer-pick" onClick={() => select([h.clip.id])} onDoubleClick={() => (h.track.kind === 'text' || h.track.kind === 'caption') && (select([h.clip.id]), setEditText({ clipId: h.clip.id, value: h.clip.text || '' }))} title={label}>
+                      <Icon size={14} />
+                      <span dir="auto">{label}</span>
+                      <small dir="auto">{h.track.name}</small>
+                    </button>
+                    <button className="mini" onClick={() => edit((p) => void (p.tracks.find((x) => x.id === h.track.id)!.hidden = true))} title={isHe ? 'להסתיר את השכבה' : 'Hide the layer'} aria-label={isHe ? 'להסתיר' : 'Hide'}>
+                      <EyeOff size={13} />
+                    </button>
+                  </li>
+                );
+              })}
+              {!hits.length && !wmBox && <li className="hint">{isHe ? 'אין כלום בפריים הזה.' : 'Nothing on this frame.'}</li>}
+            </ul>
+            {project.tracks.some((x) => x.hidden && x.kind !== 'audio') && (
+              <button className="link-btn" onClick={() => edit((p) => p.tracks.forEach((x) => x.kind !== 'audio' && (x.hidden = false)))}>
+                <Eye size={13} /> {isHe ? 'להציג את כל השכבות המוסתרות' : 'Show all hidden layers'}
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <div className="transport" dir="ltr">
         <span className="timecode">{timecode(t, project.fps)}</span>
@@ -502,6 +632,9 @@ export function Stage() {
           </button>
           <button className="icon-btn" onClick={() => step(1)} aria-label="Next frame">
             <StepForward size={18} />
+          </button>
+          <button className={`icon-btn draw-btn${layersOpen ? ' active' : ''}`} onClick={() => toggleLayers(!layersOpen)} aria-pressed={layersOpen} title={isHe ? 'שכבות: כל מה שבפריים, לבחירה' : 'Layers: everything on the frame, to pick from'} aria-label={isHe ? 'שכבות' : 'Layers'}>
+            <Layers size={17} />
           </button>
           <button
             className={`icon-btn draw-btn${drawing ? ' active' : ''}`}

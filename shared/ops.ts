@@ -835,17 +835,44 @@ export function setCaptionTexts(p: Project, trackId: string, texts: string[], la
   return track;
 }
 
-/** A copy of a caption track (same captions, style and position), placed right above the original on screen. */
-export function copyCaptionTrack(p: Project, trackId: string, name?: string): Track {
+/** Languages written in Latin letters: a translation into one of them is set in capitals. */
+const LATIN = /^(en|es|fr|de|it|pt|nl|ro|pl|tr|id|sv|da|no|nb|fi|cs|hu|vi|ms|tl)$/;
+
+/**
+ * A copy of a caption track (same captions and timing) for a second language. `secondary` (a translation under the
+ * original): just below the main captions, about 62% of their size, not bold, and in capitals when `lang` is written
+ * in Latin letters; if the frame has no room under them, both lines move up together. Without it: an exact copy
+ * one line above.
+ */
+export function copyCaptionTrack(p: Project, trackId: string, name?: string, o: { secondary?: boolean; lang?: string } = {}): Track {
   const src = needTrack(p, trackId);
   const t: Track = JSON.parse(JSON.stringify(src));
   t.id = uid('t_');
   t.name = name || `${src.name} 2`;
   for (const c of t.clips) c.id = uid('c_');
   const tr = src.transform || captionTransform();
-  // One caption line higher, so the two languages do not cover each other.
-  t.transform = { ...tr, y: Math.max(0.05, (tr.y ?? 0.8) - 0.1 * (tr.scale ?? 1)) };
-  p.tracks.splice(p.tracks.indexOf(src), 0, t);
+  if (!o.secondary) {
+    t.transform = { ...tr, y: Math.max(0.05, (tr.y ?? 0.8) - 0.1 * (tr.scale ?? 1)) };
+    p.tracks.splice(p.tracks.indexOf(src), 0, t);
+    return t;
+  }
+  const base: TextStyle = { ...(src.style || CAPTION_PRESETS.find((x) => x.id === src.captionPreset)?.style || CAPTION_PRESETS[0].style) } as TextStyle;
+  const ratio = 0.62;
+  t.style = { ...base, fontSize: Math.round(base.fontSize * ratio), fontWeight: Math.min(base.fontWeight || 700, 500), uppercase: !!o.lang && LATIN.test(o.lang) };
+  t.captionPreset = undefined;
+  // Heights as fractions of the frame: one line of the main captions, one of the translation, a small gap.
+  const k = (Math.min(p.width, p.height) / 1080) * (tr.scale ?? 1);
+  const mainH = (base.fontSize * k * (base.lineHeight || 1.15)) / p.height;
+  const subH = mainH * ratio;
+  const gap = mainH * 0.18;
+  let y = tr.y ?? 0.8;
+  let ySub = y + mainH / 2 + gap + subH / 2;
+  const over = ySub + subH / 2 - 0.95;
+  if (over > 0) (y -= over), (ySub -= over);
+  src.transform = { ...tr, y };
+  t.transform = { ...tr, y: ySub };
+  // Under the original in the layer list too, so the main captions draw on top if they ever meet.
+  p.tracks.splice(p.tracks.indexOf(src) + 1, 0, t);
   return t;
 }
 

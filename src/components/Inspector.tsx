@@ -6,9 +6,10 @@ import { SPEEDS } from './Timeline';
 import { actions } from '../actions';
 import { applyLayout, applyTransform, captionTransform, detachAudio, otherShape, reshapeProject, setClipSpeed, setCaptionPreset, setProjectSettings, setWatermark, updateClip, updateTrack } from '../../shared/ops';
 import { api } from '../api';
+import { pro } from '../proSlot';
 import { audioFades } from '../../shared/types';
 import { CAPTION_PRESETS, FPS_OPTIONS, FX_PRESETS, LAYOUTS, RESOLUTIONS, TITLE_PRESETS, TRANSITIONS, baseStyle } from '../../shared/presets';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Clip, TextStyle, Track, Transform, Transition } from '../../shared/types';
 import { FONT_WEIGHTS } from '../fonts';
 import { useT } from '../i18n';
@@ -279,6 +280,7 @@ function ClipInspector({ clip, track }: { clip: Clip; track: Track }) {
             </div>
             <StyleFields style={{ ...baseStyle, ...(clip.style || {}) }} set={(s) => patch({ style: s })} />
           </Section>
+          {pro?.TextDepth && <pro.TextDepth clip={clip} track={track} />}
         </>
       )}
       {clip.type !== 'audio' && (
@@ -521,8 +523,23 @@ function WatermarkFields() {
       notify(String(e.message || e));
     }
   };
+  // Clicking the watermark on the frame (or in the layers panel) brings this section into view, lit for a moment.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as CustomEvent).detail !== 'watermark' || !box.current) return;
+      box.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      box.current.classList.remove('flash');
+      void box.current.offsetWidth;
+      box.current.classList.add('flash');
+    };
+    window.addEventListener('studio:focus', on);
+    return () => window.removeEventListener('studio:focus', on);
+  }, []);
   return (
+    <div ref={box} className="focus-target">
     <Section title={t('watermark')} note={wm ? undefined : t('watermarkHint')}>
+      {pro?.WatermarkMaker && <pro.WatermarkMaker />}
       {images.length > 0 && <Select label={t('logo')} value={wm?.assetId || ''} options={[{ v: '', l: t('none') }, ...images.map((a) => ({ v: a.id, l: a.name }))]} onChange={(id) => set(id ? { assetId: id } : null)} />}
       <label className="chip-btn file-btn">
         <input type="file" accept="image/png,image/webp,image/svg+xml,image/jpeg" hidden onChange={(e) => void upload(e.target.files?.[0])} />
@@ -547,6 +564,7 @@ function WatermarkFields() {
         </>
       )}
     </Section>
+    </div>
   );
 }
 

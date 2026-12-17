@@ -328,7 +328,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   );
   tool(
     'translate_captions',
-    `Translate the captions that are already on the timeline (for example after proofreading them) into another language, keeping every caption's timing and style. Uses the model set in the studio's AI agent tab. keepOriginal puts the translation on a new caption layer just above the original, for captions in two languages; without it the text is replaced. Languages: ${CAPTION_LANG_IDS.join(', ')}. Waits until done.`,
+    `Translate the captions that are already on the timeline (for example after proofreading them) into another language, keeping every caption's timing and style. Uses the model set in the studio's AI agent tab. keepOriginal puts the translation on a new caption layer just under the original (smaller, not bold, in capitals for Latin-script languages), for captions in two languages; remove a caption layer with remove_track; without it the text is replaced. Languages: ${CAPTION_LANG_IDS.join(', ')}. Waits until done.`,
     { projectId: pid, to: z.enum(CAPTION_LANG_IDS), keepOriginal: z.boolean().optional(), trackId: z.string().optional().describe('Caption track to translate; default the first one with captions') },
     async ({ projectId, ...rest }) => waitJob((await api('POST', `/api/projects/${projectId}/captions/translate`, rest)).id),
   );
@@ -370,5 +370,11 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
     async ({ projectId, ...rest }) => waitJob((await api('POST', `/api/projects/${projectId}/export`, rest)).id),
   );
   tool('get_job', 'Check a background job (export, transcription).', { jobId: z.string() }, (a) => api('GET', `/api/jobs/${a.jobId}`));
+  // Tools added by optional modules (the private edition's server/pro registers its own here at startup).
+  for (const add of mcpExtensions) add({ tool, api, waitJob, pid, z });
   return server;
 }
+
+type ToolFn = (name: string, description: string, shape: Record<string, z.ZodTypeAny>, fn: (a: any) => Promise<any>) => unknown;
+/** Optional modules add MCP tools here; each is called for every MCP server the studio creates. */
+export const mcpExtensions: ((h: { tool: ToolFn; api: (method: string, url: string, body?: any) => Promise<any>; waitJob: (id: string) => Promise<any>; pid: z.ZodTypeAny; z: typeof z }) => void)[] = [];

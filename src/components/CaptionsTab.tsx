@@ -1,6 +1,6 @@
 import { Captions, Cloud, Cpu, Download, Languages, Merge, Plus, Replace, Settings2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { addCaption, deleteClips, mergeCaptions, replaceInCaptions, setCaptionPreset, toSrt, updateClip } from '../../shared/ops';
+import { addCaption, deleteClips, mergeCaptions, removeTrack, replaceInCaptions, setCaptionPreset, toSrt, updateClip } from '../../shared/ops';
 import { CAPTION_LANGS, CAPTION_PRESETS } from '../../shared/presets';
 import { brandCaptionStyle } from '../../shared/brand';
 import type { Track } from '../../shared/types';
@@ -187,7 +187,9 @@ export function CaptionsTab() {
   // The language the captions are shown in; '' = the language that is spoken.
   const [captionLang, setCaptionLang] = useState(localStorage.getItem('studio.capTo') || '');
   const [translateTo, setTranslateTo] = useState(isHe ? 'en' : 'he');
-  const [keepOriginal, setKeepOriginal] = useState(false);
+  const [keepOriginal, setKeepOriginal] = useState(true);
+  /** Which caption layer the tab works on (a translation is a layer of its own). */
+  const [trackId, setTrackId] = useState('');
   const [maxWords, setMaxWords] = useState(project.height > project.width ? 4 : 6);
   const [jobId, setJobId] = useState('');
   const [view, setView] = useState<'create' | 'style' | 'edit'>(() => (useStore.getState().project?.tracks.some((x) => x.kind === 'caption' && x.clips.length) ? 'edit' : 'create'));
@@ -195,8 +197,15 @@ export function CaptionsTab() {
   const [showEngine, setShowEngine] = useState(false);
   const job = jobs[jobId];
   const running = job?.status === 'running';
-  const track = project.tracks.find((x) => x.kind === 'caption');
+  // Every caption layer except the auto reel's hidden teleprompter script.
+  const capTracks = project.tracks.filter((x) => x.kind === 'caption' && !(x.hidden && x.name === 'Script'));
+  const track = capTracks.find((x) => x.id === trackId) || capTracks[0];
   const count = track?.clips.length || 0;
+  const removeLayer = (x: Track) => {
+    if (!confirm(L(`להסיר את שכבת הכתוביות "${layerName(x)}"? אפשר לבטל עם Ctrl+Z.`, `Remove the caption layer "${layerName(x)}"? Ctrl+Z undoes it.`))) return;
+    edit((d) => void removeTrack(d, x.id));
+    if (x.id === track?.id) setTrackId('');
+  };
   useEffect(() => void api.settings().then(setSettings).catch(() => {}), []);
   useEffect(() => {
     if (job?.status === 'error') notify(job.error || 'Error');
@@ -224,6 +233,9 @@ export function CaptionsTab() {
     if (j) setJobId(j.id);
   };
   const langName = (id: string) => (isHe ? CAPTION_LANGS[id]?.he : CAPTION_LANGS[id]?.name) || id;
+  function layerName(x: Track) {
+    return x.lang ? langName(x.lang) : x.id === capTracks[0]?.id ? L('ראשיות', 'Main') : x.name;
+  }
   const shown = captionLang || track?.lang || language;
   const sample = shown === 'he' || (isHe && shown === 'auto') ? 'ככה זה נראה בסרטון' : 'This is how it looks';
   return (
@@ -239,6 +251,20 @@ export function CaptionsTab() {
       </div>
       {settings && !willUse && !checkingEngine && !showEngine && <p className="hint">{L('לא נמצא Whisper במחשב ואין מפתח API. פתחו את ההגדרות והוסיפו מפתח לתמלול בענן.', 'Whisper was not found on this computer and there is no API key. Open the settings and add a key for cloud transcription.')}</p>}
       {showEngine && settings && <EngineSettings settings={settings} onSaved={setSettings} L={L} />}
+      {capTracks.length > 0 && (
+        <div className="cap-layers" role="group" aria-label={L('שכבות כתוביות', 'Caption layers')}>
+          {capTracks.map((x) => (
+            <span key={x.id} className={`cap-layer${x.id === track?.id ? ' active' : ''}`}>
+              <button className="cap-layer-name" onClick={() => setTrackId(x.id)} aria-pressed={x.id === track?.id} title={L('לעבוד על השכבה הזו', 'Work on this layer')}>
+                <Captions size={14} /> <span dir="auto">{layerName(x)}</span> <small>{x.clips.length}</small>
+              </button>
+              <button className="mini" onClick={() => removeLayer(x)} title={L('להסיר את שכבת הכתוביות', 'Remove this caption layer')} aria-label={L(`להסיר את ${layerName(x)}`, `Remove ${layerName(x)}`)}>
+                <Trash2 size={14} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <div className="seg big" role="tablist">
         {(['create', 'style', 'edit'] as const).map((v) => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>
@@ -326,7 +352,7 @@ export function CaptionsTab() {
           </div>
           <label className="check-row">
             <input type="checkbox" checked={keepOriginal} onChange={(e) => setKeepOriginal(e.target.checked)} />
-            <span>{L('לשמור גם את המקור (כתוביות בשתי שפות, התרגום מעליו)', 'Keep the original too (captions in two languages, the translation above it)')}</span>
+            <span>{L('לשמור גם את המקור: כתוביות בשתי שפות, התרגום מתחת, קטן יותר', 'Keep the original too: captions in two languages, the translation below, smaller')}</span>
           </label>
           {running && <p className="hint">{job.message}</p>}
         </div>

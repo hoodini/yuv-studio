@@ -2,12 +2,13 @@
 // it is transcribed and captioned (optionally translated), you fix the text, pick a look, and export for Reels,
 // TikTok, Shorts or YouTube, then download or share. The AI agent chat is one tab away. The heavy work runs on the
 // computer that hosts the studio; the phone is the remote.
-import { ArrowLeft, Bot, Captions, Check, Download, FolderOpen, Images, Loader2, Monitor, Palette, Plus, Scissors, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, Bot, Captions, Check, Download, FolderOpen, Images, Loader2, Monitor, Palette, Plus, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS } from '../../shared/presets';
 import type { Job, Project } from '../../shared/types';
 import { projectDuration } from '../../shared/types';
 import { api, uploadChunked } from '../api';
+import { exportStageText } from '../exportStage';
 import { AgentFx } from '../components/AgentFx';
 import { AgentTab } from '../components/AgentTab';
 import { Stage } from '../components/Stage';
@@ -210,6 +211,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const toDesktop = useDesktop();
   const [reel, setReel] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   /** A new project being filled from Google Photos (its id), while the picker and downloads run. */
   const [gp, setGp] = useState('');
   const fromGoogle = async () => {
@@ -324,6 +326,11 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
                 <Sparkles size={20} /> {he ? 'סרטון אוטומטי מכמה קליפים' : 'Auto reel from many clips'}
               </button>
             )}
+            {pro?.PublishCenter && (
+              <button className="m-cta m-reel" onClick={() => setPublishing(true)}>
+                <Send size={20} /> {he ? 'מרכז הפרסום' : 'Publishing center'}
+              </button>
+            )}
           </>
         )}
         {error && <p className="m-error" dir="auto">{t('failed')}: {error}</p>}
@@ -349,6 +356,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
       </section>
 
       {reel && pro && <pro.ReelWizard onClose={() => setReel(false)} onDone={onOpen} />}
+      {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
       <footer className="m-foot">
         <button className="m-link" onClick={toDesktop}>
           <Monitor size={16} /> {t('fullEditor')}
@@ -568,7 +576,7 @@ function ExportPanel({ project }: { project: Project }) {
     setSaved(false);
     try {
       await flushSave();
-      const j = await waitJob(await api.exportVideo(project.id, { preset, quality: 'high', reframe: 'fit' }), (x) => setBusy({ label: x.message || t('exporting'), value: x.progress || 0 }));
+      const j = await waitJob(await api.exportVideo(project.id, { preset, quality: 'high', reframe: 'fit' }), (x) => setBusy({ label: `${exportStageText(x.message || '', he, x.status)} · ${Math.round((x.progress || 0) * 100)}%`, value: x.progress || 0 }));
       const url: string = j.result.url;
       const name = decodeURIComponent(url.split('/').pop() || 'video.mp4');
       if (IOS && 'share' in navigator) {
