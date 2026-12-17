@@ -79,6 +79,8 @@ export function deleteProject(id: string) {
 // ---------- jobs ----------
 
 export const jobs = new Map<string, Job>();
+/** Optional modules wrap every job's run here (the private edition's usage meter puts it in its own scope, so each model call knows its job). */
+export const jobScope: { run: <T>(job: Job, fn: () => T) => T } = { run: (_job, fn) => fn() };
 
 export function startJob(kind: Job['kind'], projectId: string, run: (update: (progress: number, message?: string) => void, job: Job) => Promise<any>): Job {
   const job: Job = { id: uid('j_'), kind, projectId, status: 'running', progress: 0, message: '', createdAt: new Date().toISOString() };
@@ -93,7 +95,8 @@ export function startJob(kind: Job['kind'], projectId: string, run: (update: (pr
     }
   };
   bus.emit('job', job);
-  run(update, job)
+  jobScope
+    .run(job, () => run(update, job))
     .then((result) => {
       job.status = 'done';
       job.progress = 1;

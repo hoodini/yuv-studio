@@ -76,8 +76,13 @@ network: no firewall changes, no STUDIO_ALLOWED_HOSTS, no port forwarding.
    a .cmd file on Windows, a .command file on macOS (chmod +x), a .desktop file on Linux.
 
 8. Connect yourself to the studio over MCP, so I can ask you to edit videos:
-   - Claude Code: claude mcp add --transport http --scope user yuv-studio http://127.0.0.1:5177/mcp
-   - Codex, Cursor, VS Code, Gemini CLI or Claude Desktop: follow docs/MCP.md in the studio folder.
+   - In the studio folder run: npm run connect -- --only <you>
+     where <you> is one of claude-code, claude-desktop, codex, copilot-cli, vscode, cursor,
+     gemini, opencode, grok, hermes, pi. It adds the studio to your own config file, keeps a
+     backup of it and leaves every other server in place. (Without --only it connects every
+     coding agent it finds on this computer; ask me before doing that.)
+   - If that does not fit where you run, follow your section in docs/MCP.md.
+   - npm run test:mcp checks the studio's side; it must end without "FAILED".
    Then call list_projects to confirm it answers. If you cannot add an MCP server where you
    run, skip this step and say so.
 

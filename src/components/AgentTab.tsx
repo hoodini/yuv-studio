@@ -147,6 +147,21 @@ export function AgentTab() {
   const [busy, setBusy] = useState(false);
   /** The user's last message (add-ons such as saved concepts react to corrections). */
   const [lastSent, setLastSent] = useState('');
+  // Other parts of the screen (the scene tools under the video) hand a request to the assistant's box.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ text: string; send?: boolean }>).detail;
+      if (!d?.text) return;
+      setText(d.text);
+      setTimeout(() => {
+        const box = document.querySelector('.agent-input textarea') as HTMLTextAreaElement | null;
+        box?.focus();
+        box?.setSelectionRange(d.text.length, d.text.length);
+      }, 30);
+    };
+    window.addEventListener('studio-ask', on);
+    return () => window.removeEventListener('studio-ask', on);
+  }, []);
   const [act, setAct] = useState<Activity | null>(null);
   const stop = useRef<AbortController | null>(null);
   /** The user cancelled the open plan: the next message tells the agent so. */
@@ -245,7 +260,8 @@ export function AgentTab() {
   const send = async (msg = text, approve = false, runToken = '') => {
     // Notes on the frame are a request by themselves: an empty message sends them.
     const hasNotes = !!useStore.getState().marks?.notes.length;
-    const m = msg.trim() || (hasNotes ? L('תטפל בהערות שסימנתי על הפריים.', 'Please handle the notes I drew on the frame.') : '');
+    const attachCount = pro?.agentAttachments?.count() || 0;
+    const m = msg.trim() || (hasNotes ? L('תטפל בהערות שסימנתי על הפריים.', 'Please handle the notes I drew on the frame.') : attachCount ? L('צירפתי תמונה.', 'I attached an image.') : '');
     if (!m || busy) return;
     if (!ready) {
       setShowSettings(true);
@@ -254,6 +270,7 @@ export function AgentTab() {
     }
     setText('');
     setLastSent(m);
+    const attachments = pro?.agentAttachments?.take() || { ids: [], preview: '' };
     // The drawings go with this message: per moment, the strokes with their notes, the clips under them and a
     // picture of that frame (the stage visits each moment for a moment, then goes back to where it was).
     const moments = momentsOf(useStore.getState().marks);
@@ -275,7 +292,7 @@ export function AgentTab() {
       useStore.getState().set({ marks: null, drawing: false });
     }
     // A new request instead of an answer replaces a plan still waiting.
-    setItems((x) => [...x.map((it) => (it.kind === 'plan' && it.state === 'open' ? { ...it, state: approve ? ('approved' as const) : ('replaced' as const) } : it)), { kind: 'user', text: m, image: shots[0]?.image, at: shots[0]?.t, notes: shots.flatMap((s) => s.notes) }]);
+    setItems((x) => [...x.map((it) => (it.kind === 'plan' && it.state === 'open' ? { ...it, state: approve ? ('approved' as const) : ('replaced' as const) } : it)), { kind: 'user', text: m, image: shots[0]?.image || attachments.preview || undefined, at: shots[0]?.t, notes: shots.flatMap((s) => s.notes) }]);
     const wasDeclined = declined.current;
     declined.current = false;
     setBusy(true);
@@ -287,7 +304,7 @@ export function AgentTab() {
       const res = await fetch(`/api/projects/${project.id}/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text: m, playhead: playback.time, selection: useStore.getState().selection, approve, ...(runToken ? { runToken } : {}), declined: wasDeclined, marks: shots.length ? shots : undefined }),
+        body: JSON.stringify({ text: m, playhead: playback.time, selection: useStore.getState().selection, approve, ...(runToken ? { runToken } : {}), declined: wasDeclined, marks: shots.length ? shots : undefined, ...(attachments.ids.length ? { attachments: attachments.ids } : {}) }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
@@ -659,7 +676,9 @@ export function AgentTab() {
         </ol>
       )}
 
+      {pro?.AgentAttach && <pro.AgentAttach />}
       <div className="agent-input">
+        {pro?.AgentAttach && <pro.AgentAttach button />}
         <button
           className={`send-btn mic-btn${voice === 'rec' ? ' rec' : ''}`}
           onClick={() => void toggleVoice()}

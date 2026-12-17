@@ -3,7 +3,7 @@ import { DrawLayer } from './DrawLayer';
 import { stage } from '../stageCapture';
 import { actions } from '../actions';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import { cssFilter, mediaRect, transformAt, transitionState, watermarkRect } from '../../shared/geometry';
+import { cssFilter, markRects, mediaRect, transformAt, transitionState, watermarkRect } from '../../shared/geometry';
 import { applyTransform, captionTransform, setWatermark, updateClip } from '../../shared/ops';
 import { drawOverlay, textBands } from '../../shared/renderText';
 import type { Box } from '../../shared/renderText';
@@ -486,27 +486,18 @@ export function Stage() {
             </div>
             <canvas ref={canvasRef} className="stage-canvas" />
             {(() => {
-              const wm = project.watermark;
-              const a = wm && project.assets.find((x) => x.id === wm.assetId);
-              if (!wm || !a) return null;
-              // the brand's intro and outro cards show the logo big; the corner one steps aside (as in the export)
+              // the brand's intro and outro cards show the logo big; the corner marks step aside (as in the export)
               if (brandCardRanges(project).some(([s, e]) => t >= s && t < e)) return null;
-              const r = watermarkRect(W, H, a, wm);
-              return (
+              return markRects(W, H, project).map((r) => (
                 <img
-                  className="stage-watermark"
-                  src={assetUrl(project.id, a)}
+                  key={r.wm.slot || 'logo'}
+                  className={`stage-watermark${r.wm.slot ? ' extra' : ''}`}
+                  src={assetUrl(project.id, r.asset)}
                   alt=""
                   draggable={false}
-                  style={{
-                    left: r.x,
-                    top: r.y,
-                    width: r.w,
-                    height: r.h,
-                    opacity: wm.opacity,
-                  }}
+                  style={{ left: r.x, top: r.y, width: r.w, height: r.h, opacity: r.wm.opacity }}
                 />
-              );
+              ));
             })()}
           </div>
           {previewAs && <SafeZones W={W} H={H} fit={fit} presetId={previewAs} />}
@@ -633,6 +624,7 @@ export function Stage() {
           <button className="icon-btn" onClick={() => step(1)} aria-label="Next frame">
             <StepForward size={18} />
           </button>
+          {pro?.VoiceOverButton && <pro.VoiceOverButton variant="transport" />}
           <button className={`icon-btn draw-btn${layersOpen ? ' active' : ''}`} onClick={() => toggleLayers(!layersOpen)} aria-pressed={layersOpen} title={isHe ? 'שכבות: כל מה שבפריים, לבחירה' : 'Layers: everything on the frame, to pick from'} aria-label={isHe ? 'שכבות' : 'Layers'}>
             <Layers size={17} />
           </button>

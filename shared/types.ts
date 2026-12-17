@@ -23,6 +23,10 @@ export interface Asset {
   alpha?: boolean;
   /** Stock media: where it came from, and the credit line its licence asks for (empty = none needed). */
   source?: { name: string; url: string; license: string; credit: string };
+  /** B-roll the studio fetched by itself: what it was brought in to show ("the CEO walking on stage", "logo: AWS"). */
+  broll?: string;
+  /** When it came into the project (ISO). Older assets have none: their place in the list is their order. */
+  addedAt?: string;
 }
 
 /** How a video layer mixes with what is under it. `screen` keeps the light (light leaks, dust, flares on black). */
@@ -201,6 +205,8 @@ export interface Watermark {
   opacity: number;
   /** Distance from the edges as a fraction of the frame's shorter side. */
   margin: number;
+  /** For the extra marks (Project.marks): what it is, one per kind, e.g. 'text' or 'social'. */
+  slot?: string;
 }
 
 export interface Project {
@@ -215,6 +221,8 @@ export interface Project {
   markIn?: number | null;
   markOut?: number | null;
   watermark?: Watermark | null;
+  /** More marks on the whole video, besides the logo (a line of text, a social handle): one per slot. */
+  marks?: Watermark[];
   /** The brand look in use: new titles and captions follow it. */
   brand?: BrandStyle | null;
   /** The layout chosen for the video layers (see LAYOUTS). */

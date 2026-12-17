@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { brandTitleStyle } from '../../shared/brand';
 import { SFX, SFX_GROUPS, TITLE_PRESETS } from '../../shared/presets';
 import { drawTextItem } from '../../shared/renderText';
-import type { Clip, TextStyle } from '../../shared/types';
+import type { Asset, Clip, TextStyle } from '../../shared/types';
 import { actions } from '../actions';
 import { api, thumbUrl } from '../api';
 import { loadFonts } from '../fonts';
@@ -62,7 +62,8 @@ function MediaTab() {
     await actions.upload(files);
     setBusy(false);
   };
-  const assets = project.assets.filter((a) => !a.name.startsWith('SFX · '));
+  // Newest first: what was just uploaded is on top (the project keeps them in the order they came in).
+  const assets = project.assets.filter((a) => !a.name.startsWith('SFX · ')).reverse();
   return (
     <div className="tab-body">
       <button className="drop" onClick={() => input.current?.click()} disabled={busy}>
@@ -91,8 +92,18 @@ function MediaTab() {
           {busy && path.trim() ? '…' : t('import')}
         </button>
       </form>
+      {pro?.MediaFilter ? <pro.MediaFilter assets={assets} render={(list) => <AssetList list={list} />} /> : <AssetList list={assets} />}
+    </div>
+  );
+}
+
+/** The media, as rows: drag one to the timeline, or use its buttons. */
+function AssetList({ list }: { list: Asset[] }) {
+  const project = useStore((s) => s.project)!;
+  const { t, isHe } = useT();
+  return (
       <div className="asset-list">
-        {assets.map((a) => {
+        {list.map((a) => {
           const Icon = a.kind === 'video' ? Film : a.kind === 'audio' ? Music : ImageIcon;
           return (
             <div key={a.id} className="asset" draggable onDragStart={(e) => e.dataTransfer.setData('application/x-asset', a.id)}>
@@ -104,6 +115,7 @@ function MediaTab() {
                 <span dir="ltr">
                   <Icon size={12} /> {a.kind === 'image' ? `${a.width}×${a.height}` : fmt(a.duration)}
                   {a.kind === 'video' && ` · ${a.height}p${a.fps ? ` · ${Math.round(a.fps)}fps` : ''}`}
+                  {a.addedAt && ` · ${new Date(a.addedAt).toLocaleDateString(isHe ? 'he-IL' : 'en-US', { day: 'numeric', month: 'numeric' })}`}
                 </span>
               </div>
               <div className="asset-actions">
@@ -123,7 +135,6 @@ function MediaTab() {
           );
         })}
       </div>
-    </div>
   );
 }
 
@@ -186,15 +197,17 @@ const TABS = [
   { id: 'sounds', icon: Music, C: SoundsTab },
 ];
 
-export function LeftPanel() {
-  const tab = useStore((s) => s.leftTab);
+/** `only`: show just that tab, with no tab bar (the simple view docks the assistant alone beside the video). */
+export function LeftPanel({ only }: { only?: string } = {}) {
+  const picked = useStore((s) => s.leftTab);
+  const tab = only || picked;
   const setTab = (id: string) => (useStore.getState().set({ leftTab: id }), localStorage.setItem('studio.leftTab', id));
   // the agent tab's chat survives switching tabs: it is hidden, not unmounted
   const { t } = useT();
   const Body = (TABS.find((x) => x.id === tab) || TABS[1]).C;
   return (
-    <aside className="panel left-panel">
-      <div className="tabs" role="tablist">
+    <aside className={`panel left-panel${only ? ' docked' : ''}`} aria-label={only === 'agent' ? t('agent') : undefined}>
+      <div className="tabs" role="tablist" hidden={!!only}>
         {TABS.map(({ id, icon: Icon }) => (
           <button key={id} data-tab={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)} title={t(id)}>
             <Icon size={17} />

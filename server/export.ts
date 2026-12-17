@@ -6,7 +6,7 @@ import type { BlendMode } from '../shared/types';
 import fs from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-import { watermarkRect, BLUR_PX, SPIN_DEG, ZOOMING, mediaRect } from '../shared/geometry';
+import { markRects, BLUR_PX, SPIN_DEG, ZOOMING, mediaRect } from '../shared/geometry';
 import { brandCardRanges } from '../shared/brand';
 import { EXPORT_PRESETS } from '../shared/presets';
 import { overlaySegments, textBands } from '../shared/renderText';
@@ -368,9 +368,9 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   // The final frame size, so the watermark keeps its corner and size in every preset.
   const finalW = outW || (outH ? Math.round((W * outH) / H / 2) * 2 : W);
   const finalH = outH || H;
-  const wm = p.watermark;
-  const wmAsset = wm ? p.assets.find((a) => a.id === wm.assetId && a.kind === 'image') : undefined;
-  const sized = wmAsset ? '[vsized]' : '[vout]';
+  // The logo watermark and the extra marks (text, social handle), stacked where they share a corner.
+  const marks = markRects(finalW, finalH, p);
+  const sized = marks.length ? '[vsized]' : '[vout]';
   if (outW && !sameShape) {
     if ((opts.reframe || 'fit') === 'fill') filters.push(`${last}scale=${outW}:${outH}:force_original_aspect_ratio=increase:flags=lanczos,crop=${outW}:${outH},setsar=1,format=yuv420p${sized}`);
     else
@@ -381,13 +381,16 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
         `[rfb][rff]overlay=(W-w)/2:(H-h)/2,format=yuv420p${sized}`,
       );
   } else filters.push(`${last}${outW ? `scale=${outW}:${outH}:flags=lanczos,` : outH ? `scale=-2:${outH}:flags=lanczos,` : ''}format=yuv420p${sized}`);
-  if (wm && wmAsset) {
-    const r = watermarkRect(finalW, finalH, wmAsset, wm);
-    const idx = addInput('-loop', '1', '-framerate', String(fps), '-t', n(D), '-i', wmAsset.path);
+  if (marks.length) {
     // not over the brand's intro and outro cards, which show the logo big
     const cards = brandCardRanges(p);
     const enable = cards.length ? `:enable='not(${cards.map(([s, e]) => `between(t,${n(s)},${n(e - 1 / fps)})`).join('+')})'` : '';
-    filters.push(`[${idx}:v]scale=${r.w}:${r.h}:flags=lanczos,format=rgba,colorchannelmixer=aa=${n(wm.opacity)}[wm]`, `[vsized][wm]overlay=${r.x}:${r.y}:format=auto:eof_action=repeat${enable},format=yuv420p[vout]`);
+    marks.forEach((r, i) => {
+      const idx = addInput('-loop', '1', '-framerate', String(fps), '-t', n(D), '-i', r.asset.path);
+      const from = i === 0 ? '[vsized]' : `[vm${i}]`;
+      const to = i === marks.length - 1 ? '[vout]' : `[vm${i + 1}]`;
+      filters.push(`[${idx}:v]scale=${r.w}:${r.h}:flags=lanczos,format=rgba,colorchannelmixer=aa=${n(r.wm.opacity)}[wm${i}]`, `${from}[wm${i}]overlay=${r.x}:${r.y}:format=auto:eof_action=repeat${enable},format=yuv420p${to}`);
+    });
   }
   filters.push(`${audio.join('')}amix=inputs=${audio.length}:normalize=0:duration=first:dropout_transition=0,alimiter=limit=0.97[aout]`);
 

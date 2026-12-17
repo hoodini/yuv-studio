@@ -2,7 +2,8 @@
 // it is transcribed and captioned (optionally translated), you fix the text, pick a look, and export for Reels,
 // TikTok, Shorts or YouTube, then download or share. The AI agent chat is one tab away. The heavy work runs on the
 // computer that hosts the studio; the phone is the remote.
-import { ArrowLeft, Bot, Captions, Check, Download, FolderOpen, Images, Loader2, Monitor, Palette, Plus, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { A11yButton } from '../components/A11yPanel';
+import { ArrowLeft, Bot, Captions, Check, Download, FolderOpen, Images, LayoutDashboard, Loader2, Monitor, Palette, Plus, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS } from '../../shared/presets';
 import type { Job, Project } from '../../shared/types';
@@ -212,6 +213,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const toDesktop = useDesktop();
   const [reel, setReel] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [dashboard, setDashboard] = useState(false);
   /** A new project being filled from Google Photos (its id), while the picker and downloads run. */
   const [gp, setGp] = useState('');
   const fromGoogle = async () => {
@@ -222,13 +224,21 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
       setError(String(e.message || e));
     }
   };
-  /** The picks are in: they go on the timeline in order, and the project opens. */
+  /** The picks are in: ask what to do with them. Auto edit, or lay them on the timeline to edit by hand. */
+  const [picked, setPicked] = useState<{ id: string; ids: string[] } | null>(null);
   const gpDone = async (ids: string[]) => {
     const id = gp;
-    for (const assetId of ids.filter(Boolean)) await api.op(id, 'add_clip', { assetId }).catch(() => {});
     setGp('');
+    setPicked({ id, ids: ids.filter(Boolean) });
+  };
+  const byHand = async () => {
+    if (!picked) return;
+    for (const assetId of picked.ids) await api.op(picked.id, 'add_clip', { assetId }).catch(() => {});
+    const id = picked.id;
+    setPicked(null);
     onOpen(id);
   };
+  const [autoFor, setAutoFor] = useState('');
   /** Cancelled before anything came in: the empty project goes away. */
   const gpCancel = async () => {
     const id = gp;
@@ -274,6 +284,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
           <b>YUV.AI</b>
           <span>STUDIO</span>
         </div>
+        <A11yButton className="m-chip" />
         <button className="m-chip" onClick={() => useStore.setState({ lang: he ? 'en' : 'he' })} aria-label="Language">
           {he ? 'EN' : 'עב'}
         </button>
@@ -308,9 +319,22 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
               <Plus size={22} /> {t('newVideo')}
             </button>
             <p className="m-hint">{t('newHint')}</p>
-            {pro?.GooglePhotosImport && !gp && (
+            {picked && (
+              <div className="m-choose">
+                <p className="m-hint">{he ? `${picked.ids.length} קבצים עלו מגוגל פוטוס. מה עושים איתם?` : `${picked.ids.length} files came in from Google Photos. What now?`}</p>
+                {pro && (
+                  <button className="m-cta" onClick={() => (setAutoFor(picked.id), setPicked(null))}>
+                    <Sparkles size={22} /> {he ? 'ערוך לי (בטעם שלי)' : 'Edit it for me (my taste)'}
+                  </button>
+                )}
+                <button className="m-cta m-reel" onClick={() => void byHand()}>
+                  <Scissors size={20} /> {he ? 'לערוך בעצמי' : 'Edit it myself'}
+                </button>
+              </div>
+            )}
+            {pro?.GooglePhotosImport && !gp && !picked && (
               <button className="m-cta m-reel" onClick={() => void fromGoogle()}>
-                <Images size={20} /> {he ? 'סרטון חדש מגוגל פוטוס' : 'New video from Google Photos'}
+                <Images size={20} /> {he ? 'להביא קבצים מגוגל פוטוס' : 'Bring files from Google Photos'}
               </button>
             )}
             {pro?.GooglePhotosImport && gp && (
@@ -331,6 +355,11 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
                 <Send size={20} /> {he ? 'מרכז הפרסום' : 'Publishing center'}
               </button>
             )}
+            {pro?.Dashboard && (
+              <button className="m-cta m-reel" onClick={() => setDashboard(true)}>
+                <LayoutDashboard size={20} /> {he ? 'פרויקטים, עלויות וטוקנים' : 'Projects, costs and tokens'}
+              </button>
+            )}
           </>
         )}
         {error && <p className="m-error" dir="auto">{t('failed')}: {error}</p>}
@@ -343,11 +372,18 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
         ) : list.length ? (
           <div className="m-list">
             {list.slice(0, 30).map((p) => (
-              <button key={p.id} className="m-row" onClick={() => onOpen(p.id)}>
-                <FolderOpen size={18} />
-                <span dir="auto">{p.name}</span>
-                <small>{new Date(p.updatedAt).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US')}</small>
-              </button>
+              <div key={p.id} className="m-row-wrap">
+                <button className="m-row" onClick={() => onOpen(p.id)}>
+                  <FolderOpen size={18} />
+                  <span dir="auto">{p.name}</span>
+                  <small>{new Date(p.updatedAt).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US')}</small>
+                </button>
+                {pro && (
+                  <button className="m-icon m-row-auto" onClick={() => setAutoFor(p.id)} aria-label={he ? `עריכה אוטומטית: ${p.name}` : `Auto edit: ${p.name}`} title={he ? 'עריכה אוטומטית' : 'Auto edit'}>
+                    <Sparkles size={18} />
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         ) : (
@@ -356,7 +392,9 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
       </section>
 
       {reel && pro && <pro.ReelWizard onClose={() => setReel(false)} onDone={onOpen} />}
+      {autoFor && pro?.EditForMe && <pro.EditForMe projectId={autoFor} onClose={() => setAutoFor('')} onDone={(r) => (setAutoFor(''), onOpen(r.kind === 'reel' ? r.projectId : r.clips?.[0] || r.projectId), r.clips && r.clips.length > 1 && useStore.getState().notify(he ? `${r.clips.length} קליפים מוכנים: הם ברשימת הפרויקטים.` : `${r.clips.length} clips are ready: they are in your projects.`))} />}
       {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
+      {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} onOpen={onOpen} />}
       <footer className="m-foot">
         <button className="m-link" onClick={toDesktop}>
           <Monitor size={16} /> {t('fullEditor')}
@@ -673,8 +711,12 @@ type Tab = 'captions' | 'style' | 'agent' | 'export';
 
 function ProjectScreen({ onBack }: { onBack: () => void }) {
   const project = useStore((s) => s.project)!;
-  const { t } = useL();
+  const { t, he } = useL();
   const [tab, setTab] = useState<Tab>('captions');
+  const [auto, setAuto] = useState(false);
+  // Several clips and photos with no edit yet (no titles or captions): the auto edit is the obvious next step.
+  const media = project.assets.filter((a) => (a.kind === 'video' || a.kind === 'image') && !/^(VO|SFX|FX) · /.test(a.name)).length;
+  const raw = media >= 1 && !project.tracks.some((t) => (t.kind === 'text' || t.kind === 'caption') && t.clips.length);
   const tabs: [Tab, typeof Captions, keyof typeof S][] = [
     ['captions', Captions, 'captions'],
     ['style', Palette, 'style'],
@@ -688,11 +730,22 @@ function ProjectScreen({ onBack }: { onBack: () => void }) {
           <ArrowLeft size={22} className="flip-rtl" />
         </button>
         <h1 dir="auto">{project.name}</h1>
+        {pro && (
+          <button className="m-icon" onClick={() => setAuto(true)} aria-label={he ? 'עריכה אוטומטית' : 'Auto edit'} title={he ? 'עריכה אוטומטית' : 'Auto edit'}>
+            <Sparkles size={20} />
+          </button>
+        )}
         {pro?.VoiceOverButton && <pro.VoiceOverButton variant="icon" />}
       </header>
       <div className="m-stage">
         <Stage />
       </div>
+      {pro && raw && (
+        <button className="m-cta m-reel m-auto" onClick={() => setAuto(true)}>
+          <Sparkles size={20} /> {he ? `ערוך לי את ${media === 1 ? 'הסרטון' : `${media} הקבצים`}` : `Edit ${media === 1 ? 'it' : `the ${media} files`} for me`}
+        </button>
+      )}
+      {auto && pro?.EditForMe && <pro.EditForMe projectId={project.id} onClose={() => setAuto(false)} onDone={(r) => (setAuto(false), void useStore.getState().open(r.kind === 'reel' ? r.projectId : r.clips?.[0] || r.projectId))} />}
       <nav className="m-tabs" role="tablist">
         {tabs.map(([id, Icon, k]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>

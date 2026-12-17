@@ -6,19 +6,56 @@ The studio must be running (`npm start`).
 
 ## Connect
 
-The studio must be running. Its MCP address is `http://127.0.0.1:5177/mcp` on this computer. A studio reached over the internet (see [REMOTE.md](REMOTE.md)) also needs the access token in an `Authorization: Bearer <token>` header; below, `YUV_STUDIO_TOKEN` is an environment variable that holds it. The editor's **API · MCP** dialog shows the same instructions with your own address filled in, and a copy button on each snippet.
+The studio must be running. Its MCP address is `http://127.0.0.1:5177/mcp` on this computer, and a connection from this computer needs no token.
 
-Checked against each vendor's documentation on 13 November 2026. Clients change their config formats often; if a step does not match what you see, the linked page is the source.
+### One command
 
-| Client | Local studio | Studio over the internet | Check |
-|---|---|---|---|
-| Claude Code | `claude mcp add --transport http --scope user yuv-studio http://127.0.0.1:5177/mcp` | add `--header "Authorization: Bearer <token>"` | `claude mcp list` |
-| Claude Desktop | stdio in `claude_desktop_config.json` (below) | Settings > Connectors > Add custom connector, Request headers (beta) | the connector's tool list |
-| Codex (OpenAI) | `codex mcp add yuv-studio --url http://127.0.0.1:5177/mcp` | add `--bearer-token-env-var YUV_STUDIO_TOKEN` | `codex mcp list` |
-| Cursor | `~/.cursor/mcp.json` with `url` | add `headers` | Output > MCP Logs |
-| VS Code (Copilot) | `~/.copilot/mcp-config.json` with `type: "http"` | add `headers` | MCP: List Servers |
-| Gemini CLI | `gemini mcp add -s user -t http yuv-studio http://127.0.0.1:5177/mcp` | add `-H "Authorization: Bearer <token>"` | `gemini mcp list` |
-| ChatGPT | not possible | not possible (no fixed-token auth) | |
+In the studio folder:
+
+```bash
+npm run connect
+```
+
+It finds the coding agents installed on this computer and adds a server named `yuv-studio` to each one, in that agent's own config file and format. Every other server and setting in the file stays as it is, and the file is copied to `<file>.bak-yuv-studio-<time>` before it changes. It prints a table: agent, found or not, transport, config file, what it did.
+
+| Option | What it does |
+|---|---|
+| `npm run connect -- --dry-run` | Shows the table and the exact entry for each agent, and writes nothing |
+| `npm run connect -- --only codex,grok` | Only these agents. Also adds one that was not detected. Names: `claude-code`, `claude-desktop`, `codex`, `copilot-cli`, `vscode`, `vscode-insiders`, `cursor`, `gemini`, `opencode`, `grok`, `hermes`, `pi` |
+| `npm run connect -- --remove` | Takes `yuv-studio` out again |
+| `npm run connect -- --url http://127.0.0.1:5199` | A studio on another port |
+| `npm run connect -- --home <dir>` | Works on `<dir>` instead of your home folder, to try it on copies of your config files |
+
+A config file that cannot be changed safely (broken JSON, or JSON with comments, which a rewrite would lose) is left alone; the entry to paste by hand is printed instead. Restart an agent that was open while you ran it. The script writes the local, token-free form only and never reads or writes an access token.
+
+Then check the studio's side from a real MCP client:
+
+```bash
+npm run test:mcp
+```
+
+It connects over HTTP, over the stdio launcher and over the stdio bridge, lists the tools and calls `list_projects`. It prints the number of tools and of projects and changes nothing.
+
+### What each agent gets
+
+"Verified" means it was run on Windows 11 on 17 December 2026 against a config file written by `npm run connect`. Clients change their formats often; when a step does not match what you see, the linked page is the source.
+
+| Agent | Transport | Config file | Its own command | Check | Status |
+|---|---|---|---|---|---|
+| Claude Code | HTTP | `~/.claude.json` | `claude mcp add --transport http --scope user yuv-studio http://127.0.0.1:5177/mcp` | `claude mcp get yuv-studio` | Verified on 2026-12-17: Connected |
+| Claude Desktop | stdio bridge | `%APPDATA%\Claude\claude_desktop_config.json` | none | Settings > Developer | Bridge verified on 2026-12-17 from an MCP client; not checked inside the app |
+| Codex | HTTP | `~/.codex/config.toml` | `codex mcp add yuv-studio --url http://127.0.0.1:5177/mcp` | `codex mcp get yuv-studio` | Config read by Codex 0.164 on 2026-12-17 as `streamable_http`; no tool call made from a Codex session |
+| GitHub Copilot CLI | HTTP | `~/.copilot/mcp-config.json` | `copilot mcp add --transport http yuv-studio http://127.0.0.1:5177/mcp` | `copilot mcp get yuv-studio` | Config read by Copilot CLI 1.0.124 on 2026-12-17; no tool call made from a session |
+| VS Code (Copilot) | HTTP | `%APPDATA%\Code\User\mcp.json` | `code --add-mcp "{...}"` | MCP: List Servers | Same format as the file VS Code keeps here; not checked inside the app |
+| Cursor | HTTP | `~/.cursor/mcp.json` | none | Settings > MCP | From the vendor's docs, not verified here |
+| Gemini CLI | HTTP | `~/.gemini/settings.json` | `gemini mcp add -s user -t http yuv-studio http://127.0.0.1:5177/mcp` | `gemini mcp list` | Config read by Gemini CLI 0.65 on 2026-12-17 as `http`; connection not made (it does not connect in an untrusted folder) |
+| OpenCode | HTTP | `~/.config/opencode/opencode.json` | `opencode mcp add yuv-studio --url http://127.0.0.1:5177/mcp` | `opencode mcp list` | Verified on 2026-12-17: connected |
+| Grok CLI | HTTP | `~/.grok/config.toml` | `grok mcp add --transport http yuv-studio http://127.0.0.1:5177/mcp` | `grok mcp doctor yuv-studio` | Verified on 2026-12-17: handshake OK, all tools discovered |
+| Hermes | HTTP | `~/.hermes/config.yaml` (or `%HERMES_HOME%`) | `hermes mcp add yuv-studio --url http://127.0.0.1:5177/mcp` | `hermes mcp test yuv-studio` | Verified on 2026-12-17: connected, all tools discovered |
+| Pi | HTTP | `~/.pi/agent/mcp.json` | `pi mcp add yuv-studio --url http://127.0.0.1:5177/mcp` | `pi mcp list` | From the vendor's docs, not verified here (Pi was not installed) |
+| ChatGPT | not possible | | | | |
+
+A studio reached over the internet (see [REMOTE.md](REMOTE.md)) also needs the access token in an `Authorization: Bearer <token>` header. `npm run connect` does not write that; each section below shows where it goes. `YUV_STUDIO_TOKEN` is an environment variable that holds the token. The editor's **API · MCP** dialog shows the same snippets with your own address filled in, and a copy button on each.
 
 ### Claude Code
 
@@ -28,23 +65,29 @@ Checked against each vendor's documentation on 13 November 2026. Clients change 
 claude mcp add --transport http --scope user yuv-studio http://127.0.0.1:5177/mcp
 ```
 
+What `npm run connect` writes, under `mcpServers` in `~/.claude.json`:
+
+```json
+{ "mcpServers": { "yuv-studio": { "type": "http", "url": "http://127.0.0.1:5177/mcp" } } }
+```
+
+Check: `claude mcp get yuv-studio` answers `Status: ✓ Connected`. Inside a session, `/mcp`.
+
 Over the internet, keep the token out of the command by putting it in `.mcp.json`, which expands `${VAR}`:
 
 ```json
 { "mcpServers": { "yuv-studio": { "type": "http", "url": "https://studio.example.com/mcp", "headers": { "Authorization": "Bearer ${YUV_STUDIO_TOKEN}" } } } }
 ```
 
-Inside a session, `/mcp` shows whether it is connected.
-
 ### Claude Desktop
 
-[Local servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers) · [Custom connectors](https://claude.com/docs/connectors/custom/remote-mcp). The config file (Settings > Developer > Edit Config) is `%APPDATA%\Claude\claude_desktop_config.json` on Windows and `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS. It takes processes (stdio), not addresses:
+[Local servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers) · [Custom connectors](https://claude.com/docs/connectors/custom/remote-mcp). The config file (Settings > Developer > Edit Config) is `%APPDATA%\Claude\claude_desktop_config.json` on Windows and `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS. It starts processes (stdio), it does not take addresses. So it gets a small bridge, `scripts/mcp-bridge.mjs`, that passes every message on to the running studio:
 
 ```json
-{ "mcpServers": { "yuv-studio": { "command": "npm", "args": ["--silent", "--prefix", "C:\\path\\to\\yuv-studio", "run", "mcp"] } } }
+{ "mcpServers": { "yuv-studio": { "command": "C:\\Program Files\\nodejs\\node.exe", "args": ["C:\\path\\to\\yuv-studio\\scripts\\mcp-bridge.mjs"], "env": { "STUDIO_URL": "http://127.0.0.1:5177" } } } }
 ```
 
-Quit and reopen the app. Logs are in `%APPDATA%\Claude\logs\mcp*.log`.
+`npm run connect` fills in the two paths. The full path of Node is used because an app started from the Start menu may not have Node on its PATH. Quit and reopen the app; the server shows under Settings > Developer. Logs are in `%APPDATA%\Claude\logs\mcp*.log`.
 
 For a studio over the internet, add a custom connector with the https address, Authentication **No sign-in**, and under **Request headers** `authorization: Bearer <token>`. Request headers are a beta that not every organization has yet. Without it, the third-party `mcp-remote` bridge works in the config file (not documented by Anthropic):
 
@@ -56,6 +99,10 @@ For a studio over the internet, add a custom connector with the https address, A
 
 [Docs](https://learn.chatgpt.com/docs/extend/mcp?surface=cli). HTTP and bearer tokens are supported natively, in `~/.codex/config.toml`:
 
+```bash
+codex mcp add yuv-studio --url http://127.0.0.1:5177/mcp
+```
+
 ```toml
 [mcp_servers.yuv-studio]
 url = "http://127.0.0.1:5177/mcp"
@@ -64,7 +111,37 @@ url = "http://127.0.0.1:5177/mcp"
 # bearer_token_env_var = "YUV_STUDIO_TOKEN"
 ```
 
-`bearer_token_env_var` takes the variable's name, not the token. `/mcp` in Codex lists the tools.
+`bearer_token_env_var` takes the variable's name, not the token. Check: `codex mcp get yuv-studio` shows `transport: streamable_http`; `/mcp` in Codex lists the tools.
+
+### GitHub Copilot CLI
+
+`copilot mcp --help` is the source. User servers live in `~/.copilot/mcp-config.json` (`COPILOT_HOME` moves the folder):
+
+```bash
+copilot mcp add --transport http yuv-studio http://127.0.0.1:5177/mcp
+```
+
+```json
+{ "mcpServers": { "yuv-studio": { "type": "http", "url": "http://127.0.0.1:5177/mcp", "tools": ["*"] } } }
+```
+
+Check: `copilot mcp get yuv-studio`, or `/mcp` inside a session. Over the internet add `"headers": { "Authorization": "Bearer ${YUV_STUDIO_TOKEN}" }`.
+
+### VS Code (Copilot agent mode)
+
+[Docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration). User servers live in the profile's `mcp.json` under `servers`: `%APPDATA%\Code\User\mcp.json` on Windows, `~/Library/Application Support/Code/User/mcp.json` on macOS, `~/.config/Code/User/mcp.json` on Linux (`Code - Insiders` for Insiders). **MCP: Open User Configuration** opens it.
+
+```json
+{ "servers": { "yuv-studio": { "type": "http", "url": "http://127.0.0.1:5177/mcp" } } }
+```
+
+Or from a terminal:
+
+```bash
+code --add-mcp "{\"name\":\"yuv-studio\",\"type\":\"http\",\"url\":\"http://127.0.0.1:5177/mcp\"}"
+```
+
+According to the VS Code docs, newer versions also read `~/.copilot/mcp-config.json`, the file of the Copilot CLI above, so one entry there serves both. Over the internet add `"headers": { "Authorization": "Bearer ${input:yuv-studio-token}" }` with a matching `inputs` entry, so VS Code asks for the token and keeps it out of the file. Check: run **MCP: List Servers**, then make one tool call.
 
 ### Cursor
 
@@ -74,37 +151,95 @@ url = "http://127.0.0.1:5177/mcp"
 { "mcpServers": { "yuv-studio": { "url": "http://127.0.0.1:5177/mcp" } } }
 ```
 
-Over the internet add `"headers": { "Authorization": "Bearer ${env:YUV_STUDIO_TOKEN}" }`.
-
-### VS Code (Copilot agent mode)
-
-[Docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration). In `~/.copilot/mcp-config.json` (the older `.vscode/mcp.json` with `"servers"` still works until February 2027):
-
-```json
-{ "mcpServers": { "yuv-studio": { "type": "http", "url": "http://127.0.0.1:5177/mcp", "tools": ["*"] } } }
-```
-
-Over the internet add `"headers": { "Authorization": "Bearer ${YUV_STUDIO_TOKEN}" }`. Run **MCP: List Servers**, then make one tool call to confirm.
+Over the internet add `"headers": { "Authorization": "Bearer ${env:YUV_STUDIO_TOKEN}" }`. Check: Settings > MCP, or Output > MCP Logs.
 
 ### Gemini CLI
 
-[Docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md). `httpUrl` means streamable HTTP (`url` would mean SSE):
+[Docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md). In `~/.gemini/settings.json`, `httpUrl` means streamable HTTP (`url` would mean SSE):
 
 ```bash
 gemini mcp add -s user -t http yuv-studio http://127.0.0.1:5177/mcp
 ```
 
+```json
+{ "mcpServers": { "yuv-studio": { "httpUrl": "http://127.0.0.1:5177/mcp" } } }
+```
+
+Check: `gemini mcp list`, from a folder you have trusted in Gemini (in an untrusted folder it lists the server as Disabled and does not connect). Over the internet add `-H "Authorization: Bearer <token>"`.
+
+### OpenCode
+
+`opencode mcp --help` is the source. In `~/.config/opencode/opencode.json`, under `mcp`; a server reached by address is `"type": "remote"`:
+
+```bash
+opencode mcp add yuv-studio --url http://127.0.0.1:5177/mcp
+```
+
+```json
+{ "$schema": "https://opencode.ai/config.json", "mcp": { "yuv-studio": { "type": "remote", "url": "http://127.0.0.1:5177/mcp", "enabled": true } } }
+```
+
+Check: `opencode mcp list` shows `✓ yuv-studio connected`. Over the internet add `"headers": { "Authorization": "Bearer {env:YUV_STUDIO_TOKEN}" }`.
+
+### Grok CLI
+
+The guide that ships with it (`~/.grok/docs/user-guide/07-mcp-servers.md`) is the source. In `~/.grok/config.toml`:
+
+```bash
+grok mcp add --transport http yuv-studio http://127.0.0.1:5177/mcp
+```
+
+```toml
+[mcp_servers.yuv-studio]
+url = "http://127.0.0.1:5177/mcp"
+```
+
+Check: `grok mcp doctor yuv-studio` answers `handshake OK` and the number of tools. Grok also reads the servers of Claude Code (`~/.claude.json`) and Cursor, so a studio added there shows up in Grok too. Over the internet add `headers = { "Authorization" = "Bearer ${YUV_STUDIO_TOKEN}" }`.
+
+### Hermes
+
+`hermes mcp --help` is the source. In `config.yaml` of the Hermes home folder (`~/.hermes`, or where `HERMES_HOME` points), under `mcp_servers`:
+
+```bash
+hermes mcp add yuv-studio --url http://127.0.0.1:5177/mcp
+```
+
+```yaml
+mcp_servers:
+  yuv-studio:
+    url: "http://127.0.0.1:5177/mcp"
+    enabled: true
+```
+
+Check: `hermes mcp test yuv-studio` connects and lists the tools. `hermes mcp add` asks questions as it goes; `npm run connect` does not. Over the internet add `headers:` with `Authorization: "Bearer <token>"` under the entry.
+
+### Pi
+
+[Docs](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md). Pi had no MCP for a long time; current versions have it built in. Servers live in `~/.pi/agent/mcp.json` (or `.pi/mcp.json` in a project):
+
+```bash
+pi mcp add yuv-studio --url http://127.0.0.1:5177/mcp
+```
+
+```json
+{ "mcpServers": { "yuv-studio": { "url": "http://127.0.0.1:5177/mcp" } } }
+```
+
+Check: `pi mcp list`, or `/mcp` inside a session (`/reload` after a change made outside it). This is from Pi's documentation and was not run here. On an older Pi without MCP, use the REST API instead ([API.md](API.md)): Pi can call it with `curl` like any other command. Over the internet: `pi mcp add yuv-studio --url https://studio.example.com/mcp --bearer-token-env-var YUV_STUDIO_TOKEN`.
+
 ### ChatGPT
 
 [Docs](https://developers.openai.com/api/docs/guides/custom-mcp-server). ChatGPT connects from OpenAI's cloud, so it cannot reach `127.0.0.1`, and its custom servers accept only OAuth or no authentication, not a fixed token. Putting the studio on the internet without authentication would hand anyone your files, so this is not supported. Use Codex instead.
 
-### Any other client that starts a process (stdio)
+### Any other client
+
+A client that takes an address: give it `http://127.0.0.1:5177/mcp` (streamable HTTP). A client that only starts a process (stdio): start the bridge, which serves exactly the tools of the running studio:
 
 ```json
-{ "mcpServers": { "yuv-studio": { "command": "npm", "args": ["--silent", "--prefix", "C:/path/to/yuv-studio", "run", "mcp"], "env": { "STUDIO_URL": "http://127.0.0.1:5177" } } } }
+{ "mcpServers": { "yuv-studio": { "command": "node", "args": ["C:/path/to/yuv-studio/scripts/mcp-bridge.mjs"], "env": { "STUDIO_URL": "http://127.0.0.1:5177" } } } }
 ```
 
-For a studio over the internet, set `STUDIO_URL` to the https address and `STUDIO_TOKEN` to the token.
+`npm run mcp` (`server/mcp-stdio.ts`) is the older stdio launcher. It builds the tool list itself instead of asking the running studio, so tools that optional modules add to the studio are missing from it; `npm run test:mcp` shows the difference. For a studio over the internet, set `STUDIO_URL` to the https address and `STUDIO_TOKEN` to the token, in the environment of either one.
 
 ## Conventions
 
@@ -294,4 +429,4 @@ clip so it fades out over 2 seconds.
 curl -s -X POST http://127.0.0.1:5177/mcp -H "content-type: application/json" -H "accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-The answer lists the 63 tools.
+The answer lists the tools: 63 in the open edition. `npm run test:mcp` does the same from a real MCP client, over HTTP and over stdio, and prints the number.

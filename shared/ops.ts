@@ -163,7 +163,8 @@ export function addMediaClip(p: Project, assetId: string, o: AddMediaOpts = {}):
   if (track.slot && asset.kind !== 'audio') clip.transform = { ...clip.transform, ...slotTransform(p, asset, track.slot) };
   // A picture of another shape than the frame (a 16:9 video in a 9:16 reel) gets a blurred copy of itself behind it
   // instead of black bars. Not for B-roll or a layout slot, which are placed on purpose.
-  else if (!o.broll && asset.kind !== 'audio' && otherShape(p, asset)) clip.backdrop = 'blur';
+  // (never behind a transparent overlay: its clear parts would show the blurred copy, not the layers below)
+  else if (!o.broll && asset.kind !== 'audio' && !asset.alpha && otherShape(p, asset)) clip.backdrop = 'blur';
   track.clips.push(clip);
   sortTrack(track);
   return clip;
@@ -735,7 +736,31 @@ export function reshapeProject(p: Project, width: number, height: number, mode: 
   return { width: p.width, height: p.height, refitted };
 }
 
+/** Set, change or remove (null) the extra mark of one slot ('text', 'social'...): an image in the project, like the logo. */
+export function setMark(p: Project, slot: string, w: (Partial<Watermark> & { assetId?: string }) | null) {
+  const marks = (p.marks || []).filter((m) => m.slot !== slot);
+  const cur = (p.marks || []).find((m) => m.slot === slot);
+  if (!w) return void (p.marks = marks);
+  const assetId = w.assetId ?? cur?.assetId;
+  const asset = p.assets.find((a) => a.id === assetId);
+  if (!asset || asset.kind !== 'image') throw Object.assign(new Error('A mark must be an image in the project'), { status: 400 });
+  const base = cur || { assetId: asset.id, corner: 'br' as const, size: 0.2, opacity: 0.9, margin: 0.035 };
+  p.marks = [
+    ...marks,
+    {
+      slot,
+      assetId: asset.id,
+      corner: (['tl', 'tr', 'bl', 'br'] as const).includes(w.corner as any) ? (w.corner as Watermark['corner']) : base.corner,
+      size: clamp(w.size ?? base.size, 0.03, 0.8),
+      opacity: clamp(w.opacity ?? base.opacity, 0.05, 1),
+      margin: clamp(w.margin ?? base.margin, 0, 0.2),
+    },
+  ];
+}
+
 export function removeAsset(p: Project, assetId: string) {
+  if (p.marks?.length) p.marks = p.marks.filter((m) => m.assetId !== assetId);
+  if (p.watermark?.assetId === assetId) p.watermark = null;
   p.assets = p.assets.filter((a) => a.id !== assetId);
   for (const t of p.tracks) t.clips = t.clips.filter((c) => c.assetId !== assetId);
 }
@@ -949,6 +974,65 @@ export function toSrt(p: Project): string {
     .join('\n');
 }
 
+/** One subtitle from a file: when it shows (seconds) and its text. */
+export interface Cue {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/**
+ * Read a subtitle file: SubRip (.srt) or WebVTT (.vtt). Forgiving on purpose, because files come from many tools:
+ * a byte-order mark, Windows line ends, a comma or a dot before the milliseconds, times without hours (VTT),
+ * missing cue numbers, VTT headers, notes, regions and cue settings, and tags such as <i>, <b>, <c.yellow> or
+ * {\an8} are all handled. Cues come back in time order; an empty or broken cue is skipped.
+ */
+export function parseSubtitles(src: string): Cue[] {
+  const time = /(?:(\d{1,3}):)?(\d{1,2}):(\d{1,2})[.,](\d{1,3})/;
+  const line = new RegExp(`${time.source}\\s*-->\\s*${time.source}`);
+  const sec = (h: string | undefined, m: string, s: string, ms: string) => Number(h || 0) * 3600 + Number(m) * 60 + Number(s) + Number(ms.padEnd(3, '0')) / 1000;
+  const cues: Cue[] = [];
+  for (const block of src.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split(/\n{2,}/)) {
+    const rows = block.split('\n');
+    const at = rows.findIndex((r) => line.test(r));
+    if (at < 0) continue;
+    const m = line.exec(rows[at])!;
+    const start = sec(m[1], m[2], m[3], m[4]);
+    const end = sec(m[5], m[6], m[7], m[8]);
+    const text = rows
+      .slice(at + 1)
+      .map((r) => r.replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '').trim())
+      .filter(Boolean)
+      .join('\n');
+    if (text && end > start) cues.push({ start, end, text });
+  }
+  return cues.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * Put subtitles from a file on the caption layer, each at its own time. `replace` clears the layer first; without it
+ * they are added to what is there. A cue that would run into the next one ends where the next begins. A new layer
+ * takes the default caption look (the brand's when the project has one).
+ */
+export function importCaptions(p: Project, cues: Cue[], o: { replace?: boolean; trackId?: string; preset?: string } = {}): Track {
+  if (!cues.length) throw new Error('No subtitles were found in the file. It should be an .srt or .vtt subtitle file.');
+  let track = o.trackId ? needTrack(p, o.trackId) : p.tracks.find((t) => t.kind === 'caption');
+  if (!track) track = addTrack(p, 'caption');
+  if (track.kind !== 'caption') throw new Error('That is not a caption layer.');
+  if (o.preset || !track.style) setCaptionPreset(p, track.id, o.preset || track.captionPreset || CAPTION_PRESETS[0].id);
+  if (o.replace) track.clips = [];
+  const sorted = [...cues].sort((a, b) => a.start - b.start);
+  sorted.forEach((c, i) => {
+    const start = snapFrame(p, c.start);
+    const stop = Math.min(c.end, sorted[i + 1]?.start ?? Infinity);
+    const clip = blankClip('caption', start, Math.max(0.2, snapFrame(p, stop) - start));
+    track!.clips.push(clip);
+    updateClip(p, clip.id, { text: c.text });
+  });
+  sortTrack(track);
+  return track;
+}
+
 // ---------- silence removal ----------
 
 export interface Peaks {
@@ -1027,6 +1111,7 @@ export const OPS = {
   add_zoom: (p: Project, a: any) => ({ added: addZoom(p, a.clipId, a), keyframes: need(p, a.clipId).clip.keyframes }),
   apply_layout: (p: Project, a: any) => (applyLayout(p, a.layout), { layout: p.layout, tracks: p.tracks.filter((t) => t.slot).map((t) => ({ id: t.id, name: t.name, slot: t.slot })) }),
   set_watermark: (p: Project, a: any) => (setWatermark(p, a?.remove ? null : a), { watermark: p.watermark }),
+  set_mark: (p: Project, a: any) => (setMark(p, String(a?.slot || 'text').slice(0, 20), a?.remove ? null : a), { marks: p.marks || [] }),
   set_brand_style: (p: Project, a: any) => (a?.remove ? (clearBrandStyle(p), { brand: null }) : applyBrandStyle(p, a.brand || a)),
   add_bumper: (p: Project, a: any) =>
     addBumper(p, a.kind === 'outro' ? 'outro' : 'intro', { logoAssetId: a.logoAssetId, backgroundAssetId: a.backgroundAssetId, duration: a.duration, text: a.text }, { addTrack, moveTrack, addMediaClip, addTextClip }),

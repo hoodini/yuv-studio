@@ -10,7 +10,7 @@ import multer from 'multer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { OPS, addMediaClip, addOverlayClip, applyLayout, buildCaptions, copyCaptionTrack, findSilences, setCaptionTexts, listCaptions, newProject, removeSilences, summarize, timelineWords, toSrt } from '../shared/ops';
+import { OPS, addMediaClip, addOverlayClip, applyLayout, buildCaptions, copyCaptionTrack, importCaptions, parseSubtitles, findSilences, setCaptionTexts, listCaptions, newProject, removeSilences, summarize, timelineWords, toSrt } from '../shared/ops';
 import type { OpName, Peaks } from '../shared/ops';
 import { CAPTION_PRESETS, FX_PRESETS, SFX, TITLE_PRESETS, TRANSITIONS } from '../shared/presets';
 import type { Asset, Project, Word } from '../shared/types';
@@ -43,6 +43,13 @@ const app = express();
 const LOCAL_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`, `[::1]:${PORT}`]);
 /** Public host names the studio is reachable at through a tunnel, e.g. STUDIO_ALLOWED_HOSTS=studio.example.com */
 const REMOTE_HOSTS = new Set((process.env.STUDIO_ALLOWED_HOSTS || '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean));
+/**
+ * A second public host that serves ONLY one-time share links (GET /share/<code>.mp4), for networks that download the
+ * video themselves (Instagram). It lets the main host stay behind a login wall (Cloudflare Access) while this one is
+ * open; everything else on it is 404. e.g. STUDIO_SHARE_HOST=share.example.com
+ */
+const SHARE_HOST = (process.env.STUDIO_SHARE_HOST || '').trim().toLowerCase();
+const SHARE_PATH = /^\/share\/[\w-]{40,64}\.mp4$/;
 const TOKEN = process.env.STUDIO_TOKEN || '';
 // A guessable token would be the only thing between the internet and this computer's files.
 if (REMOTE_HOSTS.size && (TOKEN.length < 32 || new Set(TOKEN).size < 12)) {
@@ -68,6 +75,11 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   const host = String(req.headers.host || '').toLowerCase();
   const origin = req.headers.origin ? String(req.headers.origin).toLowerCase() : '';
+  if (SHARE_HOST && host === SHARE_HOST) {
+    if (req.method !== 'GET' || !SHARE_PATH.test(req.path)) return void res.status(404).end();
+    (req as any).remote = true;
+    return next();
+  }
   const known = (h: string) => LOCAL_HOSTS.has(h) || REMOTE_HOSTS.has(h);
   const originOk = !origin || known(origin.replace(/^https?:\/\//, ''));
   if (!known(host) || !originOk) return void res.status(403).json({ error: 'Forbidden: this host or origin is not allowed to use YUV.AI Studio' });
@@ -177,24 +189,37 @@ async function accessUser(req: express.Request): Promise<string | null> {
  */
 const BRAND_DIR = path.join(ROOT, DEV ? 'public' : 'dist', 'brand');
 const PUBLIC_ORIGIN = REMOTE_HOSTS.size ? `https://${[...REMOTE_HOSTS][0]}` : '';
-const HEAD_TAGS = [
-  '<meta name="description" content="A video editor that edits for you: captions, translation, auto reels and an AI agent.">',
-  '<meta property="og:type" content="website"><meta property="og:site_name" content="YUV.AI Studio"><meta property="og:title" content="YUV.AI Studio">',
-  '<meta property="og:description" content="עורך וידאו שעורך בשבילך: כתוביות, תרגום, רילס אוטומטי וסוכן AI.">',
-  fs.existsSync(path.join(BRAND_DIR, 'og-studio.jpg')) && PUBLIC_ORIGIN
-    ? `<meta property="og:image" content="${PUBLIC_ORIGIN}/brand/og-studio.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="${PUBLIC_ORIGIN}/"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${PUBLIC_ORIGIN}/brand/og-studio.jpg">`
-    : '',
-  fs.existsSync(path.join(BRAND_DIR, 'favicon-64.png')) ? '<link rel="icon" type="image/png" sizes="64x64" href="/brand/favicon-64.png">' : '',
-].join('');
+const HAS_PNG_ICON = fs.existsSync(path.join(BRAND_DIR, 'favicon-64.png'));
+/** The preview card and the icon of one page; `page` is its address on the site ('/' or '/home/'). */
+const previewTags = (page: string) =>
+  [
+    '<meta property="og:type" content="website"><meta property="og:site_name" content="YUV.AI Studio"><meta property="og:title" content="YUV.AI Studio">',
+    '<meta property="og:description" content="עורך וידאו שעורך בשבילך: כתוביות, תרגום, רילס אוטומטי וסוכן AI.">',
+    fs.existsSync(path.join(BRAND_DIR, 'og-studio.jpg')) && PUBLIC_ORIGIN
+      ? `<meta property="og:image" content="${PUBLIC_ORIGIN}/brand/og-studio.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="${PUBLIC_ORIGIN}${page}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${PUBLIC_ORIGIN}/brand/og-studio.jpg">`
+      : '',
+    HAS_PNG_ICON ? '<link rel="icon" type="image/png" sizes="64x64" href="/brand/favicon-64.png">' : '',
+  ].join('');
+const HEAD_TAGS = '<meta name="description" content="A video editor that edits for you: captions, translation, auto reels and an AI agent.">' + previewTags('/');
+/** A page's own icon gives way to the brand's icon when there is one: a browser may take the first icon it meets. */
+const ownIcon = /[ \t]*<link rel="icon" href="[^"]*"\s*\/?>\r?\n?/g;
+const withTags = (file: string, tags: string) => {
+  const html = fs.readFileSync(file, 'utf8');
+  return (HAS_PNG_ICON ? html.replace(ownIcon, '') : html).replace('</head>', `${tags}</head>`);
+};
 /** The app's page with the preview tags in its head. */
-const appPage = (file: string) => fs.readFileSync(file, 'utf8').replace('</head>', `${HEAD_TAGS}</head>`);
+const appPage = (file: string) => withTags(file, HEAD_TAGS);
+/** The home page keeps its own title and description and gets the same preview card, under its own address. */
+const homePage = (file: string) => withTags(file, previewTags('/home/'));
 
 const loginPage = (msg = '') =>
   `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08080C"><title>YUV.AI Studio</title>${HEAD_TAGS}<body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:Inter,system-ui,sans-serif;color:#fff;background:radial-gradient(900px 520px at 85% 0%,rgba(23,188,207,.22),transparent 65%),radial-gradient(900px 600px at 10% 100%,rgba(70,69,170,.4),transparent 65%),#08080C"><form method="post" action="/login" style="background:#14141B;padding:36px 40px;border-radius:16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);display:grid;gap:18px;width:min(400px,88vw)"><a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit"><img src="/brand/mark-128.png" alt="" width="34" height="34"><strong style="font-size:15px;letter-spacing:.22em">YUV.AI</strong><span style="font-size:12px;font-weight:700;letter-spacing:.26em;color:#5DE1EE">STUDIO</span></a><label style="display:grid;gap:8px;font-size:14px;color:#B9B9C9">Access token<input name="token" type="password" autocomplete="current-password" autofocus required style="font:inherit;font-size:16px;color:#fff;padding:13px 18px;border-radius:999px;border:0;background:#1D1D26;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);outline-color:#17BCCF"></label>${msg ? `<span style="color:#E08BE4;font-weight:600">${msg}</span>` : ''}<button style="font:inherit;font-weight:600;font-size:17px;min-height:54px;border:0;border-radius:999px;background:#fff;color:#08080C;cursor:pointer">Open the studio</button></form></body></html>`;
 /** The home page, the brand images, and the app manifest and service worker (no data in either) are the only things a visitor without the token may read. */
 /** The marketing home page is optional (it is not part of the open-source edition). */
 const HAS_HOME = fs.existsSync(path.join(ROOT, DEV ? 'public' : 'dist', 'home', 'index.html'));
-const isPublic = (p: string) => /^\/(home|brand)(\/[\w-]+(\.[\w-]+)*)*\/?$/.test(p) || p === '/manifest.webmanifest' || p === '/sw.js';
+// /share/<code>.mp4: a one-time link to one file, for a network that downloads the video itself (pro publishing);
+// the code is 32 random bytes and the handler serves only the file it was made for, for an hour.
+const isPublic = (p: string) => /^\/(home|brand)(\/[\w-]+(\.[\w-]+)*)*\/?$/.test(p) || p === '/manifest.webmanifest' || p === '/sw.js' || /^\/share\/[\w-]{40,64}\.mp4$/.test(p);
 const sessionCookie = (req: express.Request) => /(?:^|;\s*)studio_session=([^;]+)/.exec(String(req.headers.cookie || ''))?.[1] || '';
 app.get('/login', (req, res) => ((req as any).remote && !validSession(sessionCookie(req)) ? res.send(loginPage()) : res.redirect('/')));
 app.post('/login', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
@@ -564,6 +589,21 @@ app.post(
 app.get('/api/caption-languages', (_req, res) => void res.json(Object.entries(CAPTION_LANGS).map(([id, l]) => ({ id, ...l }))));
 
 app.get('/api/projects/:id/captions', wrap((req) => listCaptions(loadProject(pid(req)))));
+/** Captions from a subtitle file (.srt or .vtt): the file's text in, each line at its own time on the caption layer. */
+app.post(
+  '/api/projects/:id/captions/import',
+  wrap((req) => {
+    const p = loadProject(pid(req));
+    const b = req.body || {};
+    const text = String(b.text || '');
+    if (!text.trim()) throw Object.assign(new Error('Send the text of the subtitle file as "text".'), { status: 400 });
+    if (text.length > 4_000_000) throw Object.assign(new Error('The subtitle file is too large (over 4 MB).'), { status: 413 });
+    const cues = parseSubtitles(text);
+    if (!cues.length) throw Object.assign(new Error('No subtitles were found. The file should be an .srt or .vtt subtitle file.'), { status: 400 });
+    const track = mutate(p.id, (draft) => importCaptions(draft, cues, { replace: b.replace === true, trackId: b.trackId ? String(b.trackId) : undefined, preset: b.preset ? String(b.preset) : undefined }), origin(req));
+    return { trackId: track.id, captions: track.clips.length, imported: cues.length, from: cues[0].start, to: cues[cues.length - 1].end, preview: cues.slice(0, 3).map((c) => c.text) };
+  }),
+);
 app.get('/api/projects/:id/captions.srt', (req, res) => {
   try {
     const p = loadProject(pid(req));
@@ -650,7 +690,7 @@ app.post('/api/projects/:id/chat', async (req, res) => {
   // First, so the editor can review the turn's changes even when the user stops it halfway.
   emit({ type: 'start', snapshot });
   try {
-    const ctx = { playhead: Number(req.body?.playhead) || 0, selection: Array.isArray(req.body?.selection) ? req.body.selection.slice(0, 20).map(String) : [], approve: req.body?.approve === true, declined: req.body?.declined === true, marks: req.body?.marks, runToken: typeof req.body?.runToken === 'string' ? req.body.runToken : undefined };
+    const ctx = { playhead: Number(req.body?.playhead) || 0, selection: Array.isArray(req.body?.selection) ? req.body.selection.slice(0, 20).map(String) : [], approve: req.body?.approve === true, declined: req.body?.declined === true, marks: req.body?.marks, runToken: typeof req.body?.runToken === 'string' ? req.body.runToken : undefined, attachments: Array.isArray(req.body?.attachments) ? req.body.attachments.slice(0, 8).map(String) : undefined };
     await chat(id, text, ctx, emit, stop.signal, BASE, TOKEN);
   } catch (e: any) {
     emit({ type: 'error', error: String(e?.message || e) });
@@ -973,6 +1013,10 @@ if (fs.existsSync(path.join(ROOT, 'server', 'pro', 'index.ts'))) {
 
 // ---------- the editor UI ----------
 
+// The home page is sent by this route: the folder below is served without index pages (so the app's own page always
+// goes through its route), which would leave the address /home/ with nothing behind it.
+const HOME_FILE = path.join(ROOT, DEV ? 'public' : 'dist', 'home', 'index.html');
+if (HAS_HOME) app.get(['/home/', '/home/index.html'], (_req, res) => void res.set('cache-control', 'no-cache').type('html').send(homePage(HOME_FILE)));
 if (DEV) {
   const { createServer } = await import('vite');
   const vite = await createServer({ root: ROOT, server: { middlewareMode: true }, appType: 'mpa' });

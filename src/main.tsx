@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { MobileApp } from './mobile/MobileApp';
 import { UpdateBanner } from './UpdateBanner';
+import { applyA11y, loadA11y } from './a11y';
 import './fonts';
 import './styles.css';
 import './fx.css';
@@ -18,6 +19,8 @@ function wantsMobile() {
   return matchMedia('(max-width: 820px) and (pointer: coarse)').matches;
 }
 
+// Text size, contrast, motion and target size, before anything is drawn.
+applyA11y(loadA11y());
 const mobile = wantsMobile();
 if (mobile) {
   try {

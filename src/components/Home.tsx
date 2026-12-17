@@ -1,0 +1,164 @@
+// The home screen: one box that asks what to make, three ways to start, and every project.
+// It follows how the work goes: say what you want (or drop the footage), get a video, then fix and publish it.
+// The projects come from the paid edition's dashboard data when it is there (picture, length, cost), and from the
+// plain project list otherwise.
+import { useEffect, useRef, useState } from 'react';
+import { Film, ImagePlus, Lightbulb, Mic, Search, Sparkles, Upload } from 'lucide-react';
+import { api } from '../api';
+import { useT } from '../i18n';
+
+interface Card {
+  id: string;
+  name: string;
+  updatedAt: string;
+  clips: number;
+  width?: number;
+  height?: number;
+  duration?: number;
+  thumb?: string | null;
+  usage?: { cost: number | null; runs: number } | null;
+}
+
+export type Shape = '9:16' | '16:9';
+
+export function Home({
+  canAutoEdit,
+  currentId,
+  onOpen,
+  onPrompt,
+  onFiles,
+  onBlank,
+}: {
+  /** The automatic edit exists in this edition: a prompt alone can make a video. */
+  canAutoEdit: boolean;
+  currentId?: string;
+  onOpen: (id: string) => void;
+  onPrompt: (text: string, shape: Shape) => void;
+  onFiles: (files: File[], text: string, shape: Shape) => void;
+  onBlank: () => void;
+}) {
+  const { isHe } = useT();
+  const L = (he: string, en: string) => (isHe ? he : en);
+  const [text, setText] = useState('');
+  const [shape, setShape] = useState<Shape>('9:16');
+  const [cards, setCards] = useState<Card[] | null>(null);
+  const [q, setQ] = useState('');
+  const [error, setError] = useState('');
+  const box = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    fetch('/api/pro/dashboard')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('none'))))
+      .then((d) => live && setCards(d.projects as Card[]))
+      .catch(() =>
+        api
+          .projects()
+          .then((list) => live && setCards(list))
+          .catch((e) => live && setError(String(e.message || e))),
+      );
+    return () => void (live = false);
+  }, []);
+
+  const ready = text.trim().length >= 12;
+  const pick = () => picker.current?.click();
+  const time = (s?: number) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
+  const when = (iso: string) => new Date(iso).toLocaleDateString(isHe ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'short' });
+  const shown = (cards || []).filter((c) => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()));
+
+  return (
+    <main className="home" id="main">
+      <h1>
+        {L('מה ', 'What are we ')}
+        <em>{L('יוצרים', 'making')}</em>
+        {L(' היום?', ' today?')}
+      </h1>
+      <div className="home-ask">
+        <label className="visually-hidden" htmlFor="home-ask">
+          {L('תארו את הסרטון', 'Describe the video')}
+        </label>
+        <textarea
+          id="home-ask"
+          ref={box}
+          dir="auto"
+          maxLength={4000}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={canAutoEdit ? L('למשל: סרטון על הכנס שהייתי בו, עם ההכרזות הכי חשובות. או: סרטון על הטלפון החדש, מה חדש בו ולמי הוא מתאים', 'e.g. a video about the conference I went to, with the key announcements. Or: a video about the new phone, what is new and who it is for') : L('שם לפרויקט החדש', 'A name for the new project')}
+        />
+        <div className="home-ask-row">
+          <button className="pill" onClick={pick}>
+            <Upload size={18} /> {L('העלאת חומרים', 'Upload footage')}
+          </button>
+          <div className="home-shape" role="radiogroup" aria-label={L('צורת הסרטון', 'Video shape')}>
+            {(['9:16', '16:9'] as Shape[]).map((s) => (
+              <button key={s} role="radio" aria-checked={shape === s} className={shape === s ? 'active' : ''} onClick={() => setShape(s)}>
+                {s}
+              </button>
+            ))}
+          </div>
+          <button className="home-go" disabled={canAutoEdit ? !ready : false} onClick={() => (canAutoEdit ? onPrompt(text.trim(), shape) : onBlank())}>
+            <Sparkles size={18} /> {canAutoEdit ? L('ליצור', 'Make it') : L('פרויקט חדש', 'New project')}
+          </button>
+        </div>
+        {canAutoEdit && !ready && text.trim().length > 0 && <p className="hint">{L('עוד קצת: משפט או שניים על מה הסרטון.', 'A little more: a sentence or two about the video.')}</p>}
+      </div>
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        accept="video/*,image/*,audio/*"
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files || [])];
+          e.target.value = '';
+          if (files.length) onFiles(files, text.trim(), shape);
+        }}
+      />
+      <div className="home-starts" aria-label={L('שלוש דרכים להתחיל', 'Three ways to start')}>
+        <button onClick={pick}>
+          <ImagePlus size={24} />
+          <b>{L('מהצילומים שלי', 'From my footage')}</b>
+          <small>{L('מעלים קליפים ותמונות, מקבלים סרטון אחד עם סיפור', 'Upload clips and photos, get one video with a story')}</small>
+        </button>
+        <button onClick={pick}>
+          <Mic size={24} />
+          <b>{L('קליפים מהרצאה', 'Clips from a talk')}</b>
+          <small>{L('מעלים שיעור, הרצאה או פודקאסט, מקבלים קליפים מוכנים', 'Upload a class, a lecture or a podcast, get clips ready to post')}</small>
+        </button>
+        <button onClick={() => box.current?.focus()} disabled={!canAutoEdit}>
+          <Lightbulb size={24} />
+          <b>{L('רק רעיון', 'Just an idea')}</b>
+          <small>{L('כותבים נושא, הסטודיו מביא צילומים רשמיים ועורך', 'Write a subject, the studio fetches official footage and edits')}</small>
+        </button>
+      </div>
+
+      <div className="home-head">
+        <h2>{L('הפרויקטים שלי', 'My projects')}</h2>
+        <label className="home-search">
+          <Search size={18} />
+          <span className="visually-hidden">{L('חיפוש פרויקט', 'Search projects')}</span>
+          <input dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('חיפוש לפי שם', 'Search by name')} />
+        </label>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {!cards && !error && <p className="hint">{L('טוען…', 'Loading…')}</p>}
+      {cards && !shown.length && <p className="hint">{q ? L('אין פרויקט בשם הזה.', 'No project with that name.') : L('עוד אין פרויקטים. הראשון מתחיל בתיבה למעלה.', 'No projects yet. The first one starts in the box above.')}</p>}
+      <div className="home-grid">
+        {shown.map((c) => (
+          <button key={c.id} className={`home-card${c.id === currentId ? ' current' : ''}`} onClick={() => onOpen(c.id)}>
+            <span className="home-thumb">{c.thumb ? <img src={c.thumb} alt="" loading="lazy" /> : <Film size={28} />}</span>
+            <span className="home-card-body">
+              <b dir="auto">{c.name}</b>
+              <small>
+                {[time(c.duration), c.width && c.height ? (c.width >= c.height ? '16:9' : '9:16') : '', when(c.updatedAt), c.usage?.cost != null ? `$${c.usage.cost.toFixed(2)}` : ''].filter(Boolean).join(' · ')}
+              </small>
+              {c.id === currentId && <i>{L('פתוח עכשיו', 'Open now')}</i>}
+            </span>
+          </button>
+        ))}
+      </div>
+    </main>
+  );
+}

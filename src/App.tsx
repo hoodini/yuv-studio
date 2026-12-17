@@ -1,4 +1,4 @@
-import { Bot, Check, ChevronDown, Clapperboard, Download, FolderPlus, Loader2, Plug, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { Bot, Check, Layers, ChevronDown, Clapperboard, Download, FolderPlus, LayoutDashboard, Loader2, Plug, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { pro } from './proSlot';
 import { useEffect, useRef, useState } from 'react';
 import { setProjectSettings } from '../shared/ops';
@@ -12,6 +12,10 @@ import { ExportProgress, useFollowJob } from './components/ExportProgress';
 import { UploadStatus } from './components/UploadStatus';
 import { Inspector } from './components/Inspector';
 import { McpGuide } from './components/McpGuide';
+import { Home, type Shape } from './components/Home';
+import { Sidebar, type View } from './components/Sidebar';
+import { ScenesStrip } from './components/Scenes';
+import { Steps } from './components/Steps';
 import { NewProjectDialog } from './components/NewProject';
 import { LeftPanel } from './components/LeftPanel';
 import { LiquidSky } from './components/LiquidSky';
@@ -66,7 +70,7 @@ function ProjectMenu() {
           </button>
           {pro && (
             <button className="menu-item strong" onClick={() => (setShow(false), setReelOpen(true))}>
-              <Sparkles size={16} /> {isHe ? 'סרטון אוטומטי' : 'Auto reel'}
+              <Sparkles size={16} /> {isHe ? 'סרטון אוטומטי חדש (מעלים קבצים)' : 'New auto reel (upload files)'}
             </button>
           )}
           {pro?.ShortsWizard && (
@@ -334,6 +338,19 @@ export function App() {
   const { t, lang, isHe } = useT();
   const [exporting, setExporting] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [autoEdit, setAutoEdit] = useState(false);
+  const [dashboard, setDashboard] = useState(false);
+  /** The clips "edit it for me" made from a talk, in their review. */
+  const [review, setReview] = useState(false);
+  // Where we are: the home screen (what to make, the projects) or the editor of the open video. A link to a
+  // project opens the editor; otherwise the studio opens at home.
+  const [view, setView] = useState<View>(() => (new URLSearchParams(location.search).has('project') ? 'editor' : 'home'));
+  const [sideMini, setSideMini] = useState(() => (localStorage.getItem('studio.side') ?? (innerWidth < 1180 ? 'mini' : 'wide')) === 'mini');
+  // The editor's two faces: simple (the video, its scenes, the assistant beside it) and full (every track and tool).
+  const [simple, setSimpleState] = useState(() => (localStorage.getItem('studio.mode') || 'simple') === 'simple');
+  const setSimple = (v: boolean) => (setSimpleState(v), localStorage.setItem('studio.mode', v ? 'simple' : 'full'));
+  /** What was written on the home screen, handed to "edit it for me" (and whether to start at once). */
+  const [autoCtx, setAutoCtx] = useState<{ context: string; start: boolean; shape: Shape } | null>(null);
   const [showApi, setShowApi] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -364,6 +381,14 @@ export function App() {
     localStorage.setItem('studio.lang', lang);
   }, [lang]);
 
+  // The address says where we are, so a reload or a shared link lands on the same screen: the editor has
+  // ?project=..., the home screen has none (opening a project writes it, so home takes it off again).
+  useEffect(() => {
+    if (!project) return;
+    const want = view === 'editor' ? `?project=${project.id}` : location.pathname;
+    if (location.search !== (view === 'editor' ? want : '')) history.replaceState(null, '', want);
+  }, [view, project?.id]);
+
   if (!project)
     return (
       <>
@@ -371,11 +396,54 @@ export function App() {
         <div className="loading">YUV.AI STUDIO</div>
       </>
     );
+  // Exported once (in any visit from this browser): the video has passed "review" and stands at "publish".
+  const exportedKey = `studio.exported.${project.id}`;
+  const exported = Object.values(jobs).some((j) => j.kind === 'export' && j.status === 'done' && j.projectId === project.id) || localStorage.getItem(exportedKey) === '1';
+  if (exported && localStorage.getItem(exportedKey) !== '1') localStorage.setItem(exportedKey, '1');
   const proxy = Object.values(jobs).find((j) => j.kind === 'proxy' && j.status === 'running' && j.projectId === project.id);
+  const go = (v: View) => setView(v);
+  const openProject = async (id: string) => {
+    await useStore.getState().open(id);
+    go('editor');
+  };
+  /** A new project in the chosen shape, opened in the editor. */
+  const fresh = async (name: string, shape: Shape) => {
+    const p = await api.create(name.replace(/\s+/g, ' ').slice(0, 60) || (isHe ? 'סרטון חדש' : 'New video'), shape === '16:9' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
+    await openProject(p.id);
+  };
+  const fromPrompt = (text: string, shape: Shape) =>
+    void fresh(text, shape)
+      .then(() => (setAutoCtx({ context: text, start: true, shape }), setAutoEdit(true)))
+      .catch((e) => useStore.getState().notify(String(e.message || e)));
+  const fromFiles = (files: File[], text: string, shape: Shape) =>
+    void fresh(text || files[0].name.replace(/\.[^.]+$/, ''), shape)
+      .then(() => actions.upload(files))
+      .then(() => pro?.EditForMe && (setAutoCtx({ context: text, start: false, shape }), setAutoEdit(true)))
+      .catch((e) => useStore.getState().notify(String(e.message || e)));
   return (
+   <div className="shell">
+    <Sidebar
+      view={view}
+      mini={sideMini}
+      onMini={(v) => (setSideMini(v), localStorage.setItem('studio.side', v ? 'mini' : 'wide'))}
+      onHome={() => go('home')}
+      onEditor={() => go('editor')}
+      onMedia={() => {
+        go('editor');
+        setSimple(false);
+        useStore.getState().set({ leftTab: 'media' });
+        if (!lay.leftOpen) lay.setLayout({ leftOpen: true });
+      }}
+      onPublish={pro?.PublishCenter ? () => setPublishing(true) : undefined}
+      onCosts={pro?.Dashboard ? () => setDashboard(true) : undefined}
+      onConnect={() => setShowApi(true)}
+      onAbout={() => setShowAbout(true)}
+    />
+    {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={fromFiles} onBlank={() => void fresh('', '16:9')} />}
     <div
-      className="app"
-      style={{ gridTemplateRows: `auto minmax(0, 1fr) 14px ${lay.tlOpen ? `${lay.tlH}px` : '0px'}` }}
+      hidden={view !== 'editor'}
+      className={`app${simple ? ' simple' : ''}`}
+      style={{ gridTemplateRows: simple ? 'auto minmax(0, 1fr) auto' : `auto minmax(0, 1fr) 14px ${lay.tlOpen ? `${lay.tlH}px` : '0px'}` }}
       onDragOver={(e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), setDragging(true))}
       onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
       onDrop={(e) => {
@@ -387,12 +455,6 @@ export function App() {
     >
       <LiquidSky />
       <header className="topbar">
-        <div className="brand brand-btn" dir="ltr" role="button" tabIndex={0} onClick={() => setShowAbout(true)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setShowAbout(true)} aria-label={t('about')} title={t('about')}>
-          <img className="brand-phoenix" src="/brand/mark-128.png" alt="" />
-          <span className="brand-mark">YUV.AI</span>
-          <span className="brand-sub">STUDIO</span>
-          <span className="brand-by">by Yuval Avidani</span>
-        </div>
         <ProjectMenu />
         <span className="save-state">{saving ? t('saving') : t('saved')}</span>
         {proxy && (
@@ -400,8 +462,24 @@ export function App() {
             <Loader2 className="spin" size={14} /> {proxy.message} {Math.round(proxy.progress * 100)}%
           </span>
         )}
+        <Steps
+          project={project}
+          exported={exported}
+          onMedia={() => {
+            setSimple(false);
+            useStore.getState().set({ leftTab: 'media' });
+            if (!lay.leftOpen) lay.setLayout({ leftOpen: true });
+          }}
+          onEdit={() => (pro?.EditForMe ? setAutoEdit(true) : setSimple(false))}
+          onReview={() => setSimple(true)}
+          onPublish={() => setExporting(true)}
+        />
         <div className="tool-spacer" />
+        <button className="pill" onClick={() => setSimple(!simple)} aria-pressed={!simple} title={isHe ? 'מעבר בין התצוגה הפשוטה (הסרטון, הסצנות והעוזר) לעורך המלא' : 'Switch between the simple view (video, scenes, assistant) and the full editor'}>
+          <Layers size={16} /> {simple ? (isHe ? 'עורך מלא' : 'Full editor') : isHe ? 'תצוגה פשוטה' : 'Simple view'}
+        </button>
         <button
+          hidden={simple}
           className={`pill agent-pill${leftTab === 'agent' && lay.leftOpen ? ' on' : ''}`}
           onClick={() => {
             const open = leftTab === 'agent' && lay.leftOpen;
@@ -413,15 +491,9 @@ export function App() {
         >
           <Bot size={16} /> {t('aiAgent')}
         </button>
-        <button className="pill" onClick={() => setShowApi(true)}>
-          <Plug size={16} /> API · MCP
-        </button>
-        <button className="pill lang" onClick={() => useStore.setState({ lang: isHe ? 'en' : 'he' })} aria-label="Language">
-          <b className={isHe ? 'on' : ''}>עב</b> / <b className={!isHe ? 'on' : ''}>EN</b>
-        </button>
-        {pro?.PublishCenter && (
-          <button className="pill" onClick={() => setPublishing(true)} title={isHe ? 'מרכז הפרסום: רשתות, ברירת מחדל, בוט טלגרם ותור' : 'Publishing center: networks, defaults, the Telegram bot and the queue'}>
-            <Send size={16} /> {isHe ? 'פרסום' : 'Publish'}
+        {pro && (
+          <button className="pill auto-pill" onClick={() => setAutoEdit(true)} title={isHe ? 'ערוך לי: הרבה קליפים הופכים לסרטון אחד מהיר, שיעור או הרצאה לקליפים מוכנים, ודיבור קצר לקליפ מלוטש. בטעם שלך.' : 'Edit it for me: many clips become one fast video, a class or a talk becomes ready clips, a short talk one polished clip. In your taste.'}>
+            <Sparkles size={16} /> {isHe ? 'ערוך לי' : 'Edit for me'}
           </button>
         )}
         <div className="cta-wrap sm">
@@ -430,22 +502,52 @@ export function App() {
           </button>
         </div>
       </header>
-      <main
-        className={`workspace${lay.leftOpen ? '' : ' start-closed'}${lay.rightOpen ? '' : ' end-closed'}`}
-        style={{ gridTemplateColumns: `${lay.leftOpen ? `${lay.leftW}px` : '0px'} 14px minmax(0, 1fr) 14px ${lay.rightOpen ? `${lay.rightW}px` : '0px'}` }}
-      >
-        <LeftPanel />
-        <SideSplitter side="start" />
-        <Stage />
-        <SideSplitter side="end" />
-        <Inspector />
-      </main>
-      <TimelineSplitter />
-      <div className="tl-slot" hidden={!lay.tlOpen}>
-        <Timeline />
-      </div>
+      {simple ? (
+        <>
+          {/* Simple view: the video, and the assistant beside it (after the video: on the left in Hebrew). */}
+          <main className="workspace simple-ws">
+            <Stage />
+            <LeftPanel only="agent" />
+          </main>
+          <ScenesStrip onFull={() => setSimple(false)} />
+        </>
+      ) : (
+        <>
+          <main
+            className={`workspace${lay.leftOpen ? '' : ' start-closed'}${lay.rightOpen ? '' : ' end-closed'}`}
+            style={{ gridTemplateColumns: `${lay.leftOpen ? `${lay.leftW}px` : '0px'} 14px minmax(0, 1fr) 14px ${lay.rightOpen ? `${lay.rightW}px` : '0px'}` }}
+          >
+            <LeftPanel />
+            <SideSplitter side="start" />
+            <Stage />
+            <SideSplitter side="end" />
+            <Inspector />
+          </main>
+          <TimelineSplitter />
+          <div className="tl-slot" hidden={!lay.tlOpen}>
+            <Timeline />
+          </div>
+        </>
+      )}
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
       {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
+      {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} />}
+      {autoEdit && pro?.EditForMe && (
+        <pro.EditForMe
+          projectId={project.id}
+          initialContext={autoCtx?.context}
+          initialShape={autoCtx?.shape}
+          autoStart={autoCtx?.start}
+          onClose={() => (setAutoEdit(false), setAutoCtx(null))}
+          onDone={(r) => {
+            setAutoEdit(false);
+            setAutoCtx(null);
+            if (r.kind === 'reel') void openProject(r.projectId);
+            else setReview(true);
+          }}
+        />
+      )}
+      {review && pro?.ShortsWizard && <pro.ShortsWizard onClose={() => setReview(false)} />}
       <AgentFx />
       <UploadStatus />
       {showApi && <ApiDialog onClose={() => setShowApi(false)} />}
@@ -457,5 +559,6 @@ export function App() {
         </div>
       )}
     </div>
+   </div>
   );
 }

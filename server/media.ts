@@ -89,6 +89,7 @@ export async function importAsset(projectId: string, file: string, name?: string
     hasAudio: info.hasAudio,
     thumbs: info.kind === 'video' ? Math.max(1, Math.min(120, Math.ceil(info.duration))) : 0,
     size: fs.statSync(file).size,
+    addedAt: new Date().toISOString(),
     ...(info.alpha ? { alpha: true } : {}),
   };
   mutate(projectId, (p) => void p.assets.push(asset), origin);

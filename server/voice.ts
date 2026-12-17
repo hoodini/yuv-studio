@@ -8,7 +8,7 @@ import { clipEnd, uid } from '../shared/types';
 import { fetchPublic, looksLikeMedia } from './fetchUrl';
 import { FFMPEG, importAsset, run } from './media';
 import { saveSettings, voiceConfig } from './settings';
-import { DIRS, loadProject, mutate } from './store';
+import { DIRS, bus, loadProject, mutate } from './store';
 
 const API_VERSION = '2026-08-14';
 /** Cartesia accepts clips up to 16 MB; a clone needs only a few seconds of clean speech. */
@@ -175,6 +175,7 @@ export async function speak(projectId: string, o: SpeakOptions, origin = 'server
   });
   const audio = Buffer.from(await res.arrayBuffer());
   if (audio.length < 1000) throw new Error('Cartesia returned no audio for this text');
+  bus.emit('usage', { service: 'cartesia', model: c.model, units: text.length, unit: 'chars', projectId });
   const file = path.join(DIRS.media, `${uid('vo_')}.wav`);
   fs.writeFileSync(file, audio);
   let asset: Asset;

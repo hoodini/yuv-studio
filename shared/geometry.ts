@@ -72,6 +72,26 @@ export function watermarkRect(W: number, H: number, asset: Pick<Asset, 'width' |
   return { x, y, w, h };
 }
 
+/**
+ * Every mark on the frame (the logo watermark first, then the extra marks) with its box. Marks that share a corner
+ * are stacked away from the edge, a small gap apart, so they never cover each other.
+ */
+export function markRects(W: number, H: number, p: Pick<Project, 'watermark' | 'marks' | 'assets'>) {
+  const out: { wm: Watermark; asset: Asset; x: number; y: number; w: number; h: number }[] = [];
+  const used: Record<string, number> = {};
+  for (const wm of [p.watermark, ...(p.marks || [])]) {
+    if (!wm) continue;
+    const asset = p.assets.find((a) => a.id === wm.assetId && a.kind === 'image');
+    if (!asset) continue;
+    const r = watermarkRect(W, H, asset, wm);
+    const shift = used[wm.corner] || 0;
+    const top = wm.corner === 'tl' || wm.corner === 'tr';
+    out.push({ wm, asset, ...r, y: top ? r.y + shift : r.y - shift });
+    used[wm.corner] = shift + r.h + Math.round(Math.min(W, H) * 0.012);
+  }
+  return out;
+}
+
 export const SPIN_DEG = 120;
 export const BLUR_PX = 30;
 /** Scale of a clip at eased progress `e` for the transitions that zoom. */

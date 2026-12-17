@@ -9,6 +9,9 @@ import { flushSave, useStore } from './store';
 
 const S = () => useStore.getState();
 
+/** A subtitle file, by its name: SubRip or WebVTT. */
+export const isSubtitleFile = (f: File) => /\.(srt|vtt)$/i.test(f.name);
+
 export const actions = {
   /** The stage and its controls on the whole screen, or back. */
   toggleFullscreen() {
@@ -191,7 +194,30 @@ export const actions = {
       notify(String(e.message || e));
     }
   },
-  async upload(files: File[]) {
+  /** Subtitle files (.srt, .vtt): each becomes captions on the video at the file's own times. */
+  async importSubtitles(files: File[]) {
+    const { project, notify, reload } = S();
+    if (!project || !files.length) return;
+    try {
+      await flushSave();
+      const had = project.tracks.some((t) => t.kind === 'caption' && t.clips.length > 0);
+      const he = S().lang === 'he';
+      // Captions already there: ask once whether the file replaces them or is added beside them.
+      const replace = had && confirm(he ? 'יש כבר כתוביות בסרטון. אישור: הקובץ יחליף אותן. ביטול: הכתוביות מהקובץ יתווספו לקיימות.' : 'The video already has captions. OK: the file replaces them. Cancel: the file is added to them.');
+      let n = 0;
+      for (const [i, f] of files.entries()) n += (await api.importCaptions(project.id, await f.text(), replace && i === 0)).imported;
+      await reload();
+      S().set({ leftTab: 'captions' });
+      notify(he ? `נוספו ${n} כתוביות מהקובץ` : `${n} captions added from the file`);
+    } catch (e: any) {
+      notify(String(e.message || e));
+    }
+  },
+  async upload(all: File[]) {
+    // A subtitle file dropped with (or without) the video goes to the captions, not to the media.
+    const subs = all.filter(isSubtitleFile);
+    const files = all.filter((f) => !isSubtitleFile(f));
+    if (subs.length && !files.length) return actions.importSubtitles(subs);
     const { project, notify, reload } = S();
     if (!project || !files.length) return;
     try {
@@ -205,6 +231,7 @@ export const actions = {
       await reload();
       // A first drop goes straight onto the timeline so there is something to cut right away.
       if (wasEmpty) for (const a of assets) actions.addAsset(a.id);
+      if (subs.length) await actions.importSubtitles(subs);
     } catch (e: any) {
       if (e.message !== 'Cancelled') notify(String(e.message || e));
     }

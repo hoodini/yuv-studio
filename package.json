@@ -15,11 +15,13 @@
     "build": "vite build",
     "start": "tsx --env-file-if-exists=.env server/index.ts",
     "mcp": "tsx --env-file-if-exists=.env server/mcp-stdio.ts",
+    "connect": "node scripts/connect-agents.mjs",
+    "test:mcp": "node scripts/test-mcp.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "typecheck": "tsc --noEmit",
     "test:diff": "tsx scripts/test-diff.ts",
     "test:edit": "tsx scripts/test-edit.ts",
-    "oss:export": "node scripts/oss-export.mjs"
+    "test:subs": "tsx scripts/test-subtitles.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

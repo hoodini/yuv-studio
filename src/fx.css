@@ -148,7 +148,7 @@
   left: 22px;
   top: 24px;
   white-space: nowrap;
-  font: 600 13px Assistant, Inter, system-ui, sans-serif;
+  font: 600 calc(13px * var(--ts, 1)) Assistant, Inter, system-ui, sans-serif;
   color: #fff;
   padding: 5px 12px;
   border-radius: 999px;
@@ -188,7 +188,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 600 13px Assistant, Inter, system-ui, sans-serif;
+  font: 600 calc(13px * var(--ts, 1)) Assistant, Inter, system-ui, sans-serif;
   color: #fff;
   padding: 6px 14px;
   border-radius: 999px;
@@ -253,7 +253,7 @@
   align-items: center;
   gap: 8px;
   color: #fff;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
 }
 .up-row > svg {
   color: var(--cyan-2);
@@ -289,7 +289,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
-  font: 500 12px Inter, system-ui, sans-serif;
+  font: 500 calc(13px * var(--ts, 1)) Inter, system-ui, sans-serif;
   color: var(--muted);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -314,7 +314,7 @@
 .m-picked-ask {
   margin: 0;
   font-weight: 700;
-  font-size: 18px;
+  font-size: calc(18px * var(--ts, 1));
 }
 .m-picked-media {
   width: 100%;
@@ -334,7 +334,7 @@ audio.m-picked-media {
   justify-content: space-between;
   gap: 10px;
   color: #b9b9c9;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts, 1));
 }
 .m-picked-meta b {
   color: #fff;

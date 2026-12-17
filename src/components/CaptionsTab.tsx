@@ -1,4 +1,4 @@
-import { Captions, Cloud, Cpu, Download, Languages, Merge, Plus, Replace, Settings2, Trash2 } from 'lucide-react';
+import { Captions, Cloud, Cpu, Download, Languages, Merge, Plus, Replace, Settings2, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { addCaption, deleteClips, mergeCaptions, removeTrack, replaceInCaptions, setCaptionPreset, toSrt, updateClip } from '../../shared/ops';
 import { CAPTION_LANGS, CAPTION_PRESETS } from '../../shared/presets';
@@ -141,6 +141,7 @@ function TranscriptEditor({ track, L }: { track: Track; L: (h: string, e: string
         <button className="chip-btn" onClick={download}>
           <Download size={13} /> SRT
         </button>
+        <ImportSubtitles />
       </div>
       <div className="cap-list" ref={list}>
         {track.clips.map((c, i) => (
@@ -173,6 +174,30 @@ function TranscriptEditor({ track, L }: { track: Track; L: (h: string, e: string
           </div>
         ))}
       </div>
+    </>
+  );
+}
+
+/** Upload a subtitle file (.srt / .vtt): its lines become captions at their own times. */
+function ImportSubtitles({ wide }: { wide?: boolean }) {
+  const { isHe } = useT();
+  const pick = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button className={wide ? 'pill' : 'chip-btn'} onClick={() => pick.current?.click()} title={isHe ? 'העלאת קובץ כתוביות: SRT או VTT' : 'Upload a subtitle file: SRT or VTT'}>
+        <Upload size={wide ? 16 : 13} /> {wide ? (isHe ? 'העלאת קובץ כתוביות' : 'Upload a subtitle file') : isHe ? 'קובץ' : 'File'}
+      </button>
+      <input
+        ref={pick}
+        type="file"
+        accept=".srt,.vtt,text/vtt,application/x-subrip"
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files || [])];
+          e.target.value = '';
+          if (files.length) void actions.importSubtitles(files);
+        }}
+      />
     </>
   );
 }
@@ -240,6 +265,12 @@ export function CaptionsTab() {
   const sample = shown === 'he' || (isHe && shown === 'auto') ? 'ככה זה נראה בסרטון' : 'This is how it looks';
   return (
     <div className="tab-body">
+      {!count && (
+        <div className="subs-import">
+          <ImportSubtitles wide />
+          <p className="hint">{L('יש לכם כבר קובץ כתוביות (SRT או VTT)? העלו אותו והכתוביות יופיעו על הסרטון בזמנים שבקובץ. אפשר גם לגרור אותו לחלון, לבד או יחד עם הסרטון.', 'Already have a subtitle file (SRT or VTT)? Upload it and the captions appear on the video at the times in the file. You can also drop it on the window, alone or with the video.')}</p>
+        </div>
+      )}
       <div className="engine-row">
         <span className={`engine-chip${settings && !willUse ? ' warn' : ''}`}>
           {willUse === 'cloud' ? <Cloud size={14} /> : <Cpu size={14} />}

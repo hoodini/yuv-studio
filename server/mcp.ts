@@ -336,6 +336,12 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   tool('edit_caption', 'Correct the text of one caption. Word timings are kept when the number of words stays the same.', { projectId: pid, clipId: z.string(), text: z.string() }, (a) => op(a.projectId, 'update_clip', { clipId: a.clipId, patch: { text: a.text } }));
   tool('replace_in_captions', 'Replace a word or phrase in all captions at once, e.g. a name the transcription keeps getting wrong.', { projectId: pid, find: z.string(), replace: z.string() }, ({ projectId, ...rest }) => op(projectId, 'replace_in_captions', rest));
   tool('add_caption', 'Add a caption by hand at a timeline time.', { projectId: pid, start: z.number(), text: z.string(), duration: z.number().optional() }, ({ projectId, ...rest }) => op(projectId, 'add_caption', rest));
+  tool(
+    'import_captions',
+    'Put subtitles from a subtitle file on the video: pass the text of an .srt or .vtt file and each line goes on the caption layer at its own time, in the current caption style. Use it when the user already has a subtitle file instead of generating captions from the speech. replace=true clears the existing captions first.',
+    { projectId: pid, text: z.string().describe('The whole content of the .srt or .vtt file'), replace: z.boolean().optional() },
+    ({ projectId, ...rest }) => api('POST', `/api/projects/${projectId}/captions/import`, rest),
+  );
   tool('merge_captions', 'Join a caption with the one after it.', { projectId: pid, clipId: z.string() }, ({ projectId, ...rest }) => op(projectId, 'merge_captions', rest));
   tool('add_sfx', `Add a built-in sound effect at a timeline time. Sounds: ${SFX.map((s) => s.id).join(', ')}.`, { projectId: pid, sfx: z.string(), start: z.number(), volume: z.number().optional() }, ({ projectId, ...rest }) => api('POST', `/api/projects/${projectId}/sfx`, rest));
   tool(
