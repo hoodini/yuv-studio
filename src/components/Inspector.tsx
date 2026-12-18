@@ -193,6 +193,12 @@ function StyleFields({ style, set, caption }: { style: TextStyle; set: (s: Parti
         <Select label={t('animIn')} value={style.animIn} options={anims} onChange={(animIn) => set({ animIn: animIn as any })} />
         <Select label={t('animOut')} value={style.animOut} options={anims.slice(0, 4)} onChange={(animOut) => set({ animOut: animOut as any })} />
       </div>
+      {style.animIn !== 'none' && (
+        <Slider label={`${t('animIn')} · ${t('duration')}`} value={style.animDuration} min={0.05} max={3} step={0.05} onChange={(animDuration) => set({ animDuration })} show={(v) => `${v.toFixed(2)}s`} />
+      )}
+      {style.animOut !== 'none' && (
+        <Slider label={`${t('animOut')} · ${t('duration')}`} value={style.animOutDuration ?? style.animDuration} min={0.05} max={3} step={0.05} onChange={(animOutDuration) => set({ animOutDuration })} show={(v) => `${v.toFixed(2)}s`} />
+      )}
     </>
   );
 }
