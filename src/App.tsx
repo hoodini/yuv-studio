@@ -136,6 +136,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const project = useStore((s) => s.project)!;
   const { t } = useT();
   const [quality, setQuality] = useState('high');
+  const [audio, setAudio] = useState<'aac' | 'lossless'>('aac');
   const [height, setHeight] = useState(0);
   const [fps, setFps] = useState(0);
   // Several destinations can be picked: one export each, rendered one after the other.
@@ -157,6 +158,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           (
             await api.exportVideo(project.id, {
               quality,
+              ...(audio === 'lossless' && { audio }),
               ...(height && { height }),
               ...(fps && { fps }),
             })
@@ -169,6 +171,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
               quality,
               preset: id,
               reframe,
+              ...(audio === 'lossless' && { audio }),
               ...(fps && { fps }),
             })
           ).id,
@@ -257,6 +260,15 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
                         {f} fps
                       </option>
                     ))}
+                </select>
+              </label>
+            </div>
+            <div className="field-row">
+              <label className="select">
+                <span>{t('audio')}</span>
+                <select value={audio} onChange={(e) => setAudio(e.target.value as 'aac' | 'lossless')}>
+                  <option value="aac">{isHe ? 'AAC (רגיל)' : 'AAC (standard)'}</option>
+                  <option value="lossless">{isHe ? 'ללא דחיסה — איכות מקור (ALAC)' : 'Lossless — source quality (ALAC)'}</option>
                 </select>
               </label>
             </div>
