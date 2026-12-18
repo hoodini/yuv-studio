@@ -107,7 +107,10 @@ export interface TextStyle {
   highlightTextColor: string;
   animIn: TextAnim;
   animOut: TextAnim;
+  /** Seconds the entrance animation takes. */
   animDuration: number;
+  /** Seconds the exit animation takes; unset = same as `animDuration`. */
+  animOutDuration?: number;
 }
 
 export interface Clip {
