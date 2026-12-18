@@ -5,6 +5,7 @@ import { setProjectSettings } from '../shared/ops';
 import { EXPORT_PRESETS } from '../shared/presets';
 import { projectDuration } from '../shared/types';
 import { actions, installShortcuts } from './actions';
+import { installDialogs } from './dialogs';
 import { api } from './api';
 import { AboutDialog } from './components/About';
 import { AgentFx } from './components/AgentFx';
@@ -367,13 +368,14 @@ export function App() {
     })().catch((e) => notify(String(e.message)));
     const off1 = connectEvents();
     const off2 = installShortcuts();
+    const off3 = installDialogs();
     // One light for every glass surface: it follows the pointer (see --px / --py in styles.css).
     const light = (e: PointerEvent) => {
       document.documentElement.style.setProperty('--px', `${e.clientX}px`);
       document.documentElement.style.setProperty('--py', `${e.clientY}px`);
     };
     window.addEventListener('pointermove', light, { passive: true });
-    return () => (off1(), off2(), window.removeEventListener('pointermove', light));
+    return () => (off1(), off2(), off3(), window.removeEventListener('pointermove', light));
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -422,6 +424,10 @@ export function App() {
       .catch((e) => useStore.getState().notify(String(e.message || e)));
   return (
    <div className="shell">
+    {/* First Tab stop: past the side bar and the top bar (it took 34 presses to reach the first tool). */}
+    <a className="skip-link" href="#stage-panel" onClick={(e) => (e.preventDefault(), view !== 'editor' ? (document.querySelector('.home textarea, .home button') as HTMLElement | null)?.focus() : (document.querySelector('.play-btn') as HTMLElement | null)?.focus())}>
+      {isHe ? 'דילוג לתוכן' : 'Skip to content'}
+    </a>
     <Sidebar
       view={view}
       mini={sideMini}
@@ -443,7 +449,7 @@ export function App() {
     <div
       hidden={view !== 'editor'}
       className={`app${simple ? ' simple' : ''}`}
-      style={{ gridTemplateRows: simple ? 'auto minmax(0, 1fr) auto' : `auto minmax(0, 1fr) 14px ${lay.tlOpen ? `${lay.tlH}px` : '0px'}` }}
+      style={{ gridTemplateRows: simple ? 'auto minmax(0, 1fr) auto' : `auto minmax(0, 1fr) 14px ${lay.tlOpen ? `min(${lay.tlH}px, 34vh)` : '0px'}` }}
       onDragOver={(e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), setDragging(true))}
       onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
       onDrop={(e) => {
@@ -515,7 +521,7 @@ export function App() {
         <>
           <main
             className={`workspace${lay.leftOpen ? '' : ' start-closed'}${lay.rightOpen ? '' : ' end-closed'}`}
-            style={{ gridTemplateColumns: `${lay.leftOpen ? `${lay.leftW}px` : '0px'} 14px minmax(0, 1fr) 14px ${lay.rightOpen ? `${lay.rightW}px` : '0px'}` }}
+            style={{ gridTemplateColumns: `${lay.leftOpen ? `clamp(220px, 27%, ${lay.leftW}px)` : '0px'} 14px minmax(0, 1fr) 14px ${lay.rightOpen ? `clamp(210px, 25%, ${lay.rightW}px)` : '0px'}` }}
           >
             <LeftPanel />
             <SideSplitter side="start" />

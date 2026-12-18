@@ -4,6 +4,7 @@ import type { Clip, Track } from '../shared/types';
 import { clipEnd, projectDuration } from '../shared/types';
 import { api } from './api';
 import { getDefaultFont } from './customFonts';
+import { input, modal } from './dialogs';
 import { monitor, playback, timecode } from './playback';
 import { flushSave, useStore } from './store';
 
@@ -238,6 +239,31 @@ export const actions = {
   },
 };
 
+/** Choose a clip without a mouse: the next or previous one on its track (dx), or the one at the same time on the
+ * track above or below (dy). The playhead goes to it and its name is announced. */
+function stepClip(dx: number, dy: number) {
+  const p = S().project;
+  if (!p) return;
+  const rows = p.tracks.map((t) => [...t.clips].sort((a, b) => a.start - b.start)).filter((r) => r.length);
+  if (!rows.length) return;
+  const at = playback.time;
+  const near = (r: Clip[]) => r.find((c) => at >= c.start && at < clipEnd(c)) || r.reduce((a, b) => (Math.abs(b.start - at) < Math.abs(a.start - at) ? b : a));
+  const sel = S().selection[0];
+  let row = rows.findIndex((r) => r.some((c) => c.id === sel));
+  let clip: Clip;
+  if (row < 0) clip = near(rows[(row = 0)]);
+  else if (dy) clip = near(rows[(row = Math.max(0, Math.min(rows.length - 1, row + dy)))]);
+  else {
+    const i = rows[row].findIndex((c) => c.id === sel);
+    clip = rows[row][Math.max(0, Math.min(rows[row].length - 1, i + dx))];
+  }
+  S().select([clip.id]);
+  playback.pause();
+  playback.seek(clip.start);
+  const he = S().lang === 'he';
+  S().notify(`${he ? 'נבחר' : 'Selected'}: ${clip.text || clip.name || clip.type} · ${timecode(clip.start, p.fps)}`);
+}
+
 export function installShortcuts() {
   const onKey = (e: KeyboardEvent) => {
     const el = e.target as HTMLElement;
@@ -245,6 +271,13 @@ export function installShortcuts() {
     // must not swallow the shortcuts (that made I / O / [ / ] look dead after touching a slider).
     const typing = !!el?.closest?.('textarea, select, [contenteditable]:not([contenteditable="false"])') || (el instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'color', 'button', 'submit', 'reset', 'file'].includes(el.type));
     if (typing) return;
+    // A dialog is open: the keys belong to it (Tab, Enter, Space on its buttons), not to the editor behind it.
+    if (modal()) return;
+    // A person who reached a control with Tab presses Space or Enter to use it. (After a click the control is
+    // blurred, below, so Space still plays.) Arrow keys move inside a group of options.
+    const control = el?.closest?.('button, a[href], summary, [role="button"], [role="tab"], [role="switch"], [role="separator"]') || (el instanceof HTMLInputElement && ['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color'].includes(el.type));
+    if (control && (e.code === 'Space' || e.key === 'Enter')) return;
+    if (e.key.startsWith('Arrow') && ((el instanceof HTMLInputElement && el.type === 'radio') || el?.closest?.('[role="radiogroup"], [role="tablist"], [role="menu"], [role="listbox"], [role="separator"]'))) return;
     const slider = el instanceof HTMLInputElement && el.type === 'range';
     if (slider && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) return;
     const p = S().project;
@@ -269,6 +302,7 @@ export function installShortcuts() {
     else if (c === 'KeyK' && !ctrl && !e.shiftKey) actions.toggleKeyframe();
     else if (c === 'KeyK' && e.shiftKey) actions.stepKeyframe(1);
     else if (c === 'KeyJ' && e.shiftKey) actions.stepKeyframe(-1);
+    else if (e.altKey && e.key.startsWith('Arrow')) stepClip(e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0);
     else if (e.key === 'ArrowLeft') stepTo(e.shiftKey ? -1 : -frame);
     else if (e.key === 'ArrowRight') stepTo(e.shiftKey ? 1 : frame);
     else if (e.key === 'Home') playback.seek(0);
@@ -276,7 +310,8 @@ export function installShortcuts() {
     else if (e.key === 'Escape') document.fullscreenElement ? void document.exitFullscreen().catch(() => {}) : S().selectedKf ? S().set({ selectedKf: null }) : S().select([]);
     else return;
     e.preventDefault();
-    if (el instanceof HTMLElement && el !== document.body && !(el instanceof HTMLInputElement && el.type === 'range')) el.blur();
+    // Focus stays where a keyboard user put it; it used to be dropped to the page on every shortcut.
+    if (!input.keyboard && el instanceof HTMLElement && el !== document.body && !(el instanceof HTMLInputElement && el.type === 'range')) el.blur();
   };
   // A click leaves focus on the slider, checkbox or button it touched; give the keys back to the editor.
   const onUp = () => {

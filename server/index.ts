@@ -262,6 +262,46 @@ app.use(async (req, res, next) => {
   res.status(401).send(loginPage());
 });
 app.use(express.json({ limit: '50mb' }));
+// A body that is not JSON, or is too large, answers like every other error: { error }, never an HTML page with a
+// stack trace and the server's paths.
+app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (!err) return next();
+  const tooLarge = err.type === 'entity.too.large';
+  res.status(tooLarge ? 413 : 400).json({ error: tooLarge ? 'The request body is too large (over 50 MB).' : 'The request body is not valid JSON.' });
+});
+
+/**
+ * The arguments of an edit operation, checked before it runs. The MCP tools check types through their schemas; the
+ * REST route did not, so `cut_range` with start "a" removed a clip and `trim_clip` with time "forty" stored a clip
+ * without a length. Here every argument with a numeric name must be a number (a numeric string is accepted and
+ * converted), at any depth; text, names and styles are not touched; a track kind must be one that exists.
+ */
+const NUMERIC_ARGS = new Set(['start', 'end', 'time', 'duration', 'in', 'speed', 'volume', 'index', 'width', 'height', 'fps', 'x', 'y', 'scale', 'rotation', 'opacity', 't', 'brightness', 'contrast', 'saturation', 'blur', 'fadeIn', 'fadeOut', 'from', 'to']);
+const FREE_ARGS = new Set(['style', 'text', 'find', 'replace', 'name', 'words', 'brand']);
+function checkOpArgs(op: string, args: any, at = ''): void {
+  if (!args || typeof args !== 'object') return;
+  for (const [k, v] of Object.entries(args)) {
+    if (FREE_ARGS.has(k) || v == null) continue;
+    const where = at ? `${at}.${k}` : k;
+    if (typeof v === 'object') {
+      if (!Array.isArray(v) || v.some((x) => x && typeof x === 'object')) checkOpArgs(op, v, where);
+      continue;
+    }
+    if (!NUMERIC_ARGS.has(k) || typeof v === 'boolean') continue;
+    const x = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+    if (!Number.isFinite(x)) throw Object.assign(new Error(`Invalid args for "${op}": ${where} must be a number, received ${JSON.stringify(String(v).slice(0, 40))}`), { status: 400 });
+    args[k] = x;
+  }
+  if (op === 'add_track' && !at && !['video', 'audio', 'text', 'caption'].includes(String(args.kind))) throw Object.assign(new Error(`Invalid args for "add_track": kind must be one of video, audio, text, caption`), { status: 400 });
+  if (typeof args.text === 'string' && args.text.length > 20000) throw Object.assign(new Error(`Invalid args for "${op}": text is longer than 20,000 characters`), { status: 400 });
+}
+/** After the operations: no clip may be left without a real position and length (the last line of defence). */
+function assertSound(p: Project) {
+  for (const t of p.tracks)
+    for (const c of t.clips)
+      for (const k of ['start', 'duration', 'in', 'speed', 'volume'] as const)
+        if (typeof c[k] !== 'number' || !Number.isFinite(c[k]) || (k === 'duration' && c[k] <= 0)) throw Object.assign(new Error(`The operation would leave clip ${c.id} with an invalid ${k} (${JSON.stringify(c[k])}); nothing was changed. Check the argument types.`), { status: 400 });
+}
 
 const origin = (req: express.Request) => String(req.headers['x-client-id'] || 'api');
 const wrap = (fn: (req: express.Request, res: express.Response) => any) => async (req: express.Request, res: express.Response) => {
@@ -354,6 +394,7 @@ app.put(
 app.delete(
   '/api/projects/:id',
   wrap((req) => {
+    loadProject(pid(req)); // an unknown id is a 404, not a silent "ok"
     deleteProject(pid(req));
     // Its agent-turn snapshots go with it.
     const safe = pid(req).replace(/[^\w-]/g, '');
@@ -365,12 +406,22 @@ app.delete(
 app.post(
   '/api/projects/:id/ops',
   wrap(async (req) => {
-    const list: { op: OpName; args?: any }[] = req.body.ops || [req.body];
+    const body = req.body || {};
+    if (body.ops !== undefined && !Array.isArray(body.ops)) throw Object.assign(new Error('"ops" must be a list of { op, args }.'), { status: 400 });
+    const list: { op: OpName; args?: any }[] = body.ops || [body];
+    list.forEach((o, i) => {
+      if (!o || typeof o.op !== 'string' || !OPS[o.op as OpName]) throw Object.assign(new Error(`${body.ops ? `ops[${i}]: ` : ''}Unknown op ${JSON.stringify(o?.op ?? '')}. Available: ${Object.keys(OPS).join(', ')}`), { status: 400 });
+      try {
+        checkOpArgs(o.op, (o.args = o.args && typeof o.args === 'object' ? o.args : {}));
+      } catch (e: any) {
+        throw Object.assign(new Error(`${body.ops ? `ops[${i}]: ` : ''}${e.message}`), { status: 400 });
+      }
+    });
     await ensureFonts(list.map((o) => o.args?.style?.fontFamily || o.args?.patch?.style?.fontFamily));
     const results = mutate(
       pid(req),
-      (p) =>
-        list.map((o) => {
+      (p) => {
+        const out = list.map((o) => {
           const fn = OPS[o.op];
           if (!fn) throw new Error(`Unknown op "${o.op}". Available: ${Object.keys(OPS).join(', ')}`);
           const args = o.args || {};
@@ -378,7 +429,10 @@ app.post(
           // the default font is for projects without a brand; a brand's own fonts win
           if (o.op === 'add_text' && df && !p.brand && !args.style?.fontFamily) args.style = { ...(args.style || {}), fontFamily: df };
           return fn(p, args);
-        }),
+        });
+        assertSound(p);
+        return out;
+      },
       origin(req),
     );
     return req.body.ops ? { results } : { result: results[0] };

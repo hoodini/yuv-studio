@@ -44,6 +44,8 @@ export function Home({
   const [cards, setCards] = useState<Card[] | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
+  /** "Make it" was pressed with nothing attached: ask whether there is footage, instead of guessing. */
+  const [ask, setAsk] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -98,10 +100,23 @@ export function Home({
               </button>
             ))}
           </div>
-          <button className="home-go" disabled={canAutoEdit ? !ready : false} onClick={() => (canAutoEdit ? onPrompt(text.trim(), shape) : onBlank())}>
+          <button className="home-go" disabled={canAutoEdit ? !ready : false} onClick={() => (canAutoEdit ? setAsk(true) : onBlank())}>
             <Sparkles size={18} /> {canAutoEdit ? L('ליצור', 'Make it') : L('פרויקט חדש', 'New project')}
           </button>
         </div>
+        {ask && (
+          // A person who writes "a video from the clip I filmed" and presses the button expects to be asked for the
+          // clip. Starting at once made a video from the web, or failed with "no official footage found".
+          <div className="home-which" role="group" aria-label={L('מאיפה הצילומים?', 'Where is the footage from?')}>
+            <b>{L('מאיפה הצילומים?', 'Where is the footage from?')}</b>
+            <button className="pill" onClick={() => (setAsk(false), pick())}>
+              <Upload size={18} /> {L('יש לי צילומים: לבחור קבצים', 'I have footage: choose files')}
+            </button>
+            <button className="pill" onClick={() => (setAsk(false), onPrompt(text.trim(), shape))}>
+              <Lightbulb size={18} /> {L('אין לי: שהסטודיו יביא צילומים רשמיים מהרשת', 'I have none: let the studio fetch official footage')}
+            </button>
+          </div>
+        )}
         {canAutoEdit && !ready && text.trim().length > 0 && <p className="hint">{L('עוד קצת: משפט או שניים על מה הסרטון.', 'A little more: a sentence or two about the video.')}</p>}
       </div>
       <input
@@ -152,7 +167,7 @@ export function Home({
             <span className="home-card-body">
               <b dir="auto">{c.name}</b>
               <small>
-                {[time(c.duration), c.width && c.height ? (c.width >= c.height ? '16:9' : '9:16') : '', when(c.updatedAt), c.usage?.cost != null ? `$${c.usage.cost.toFixed(2)}` : ''].filter(Boolean).join(' · ')}
+                {[time(c.duration), c.width && c.height ? (c.width >= c.height ? '16:9' : '9:16') : '', when(c.updatedAt), c.usage?.cost != null ? L(`עלות AI: $${c.usage.cost.toFixed(2)}`, `AI cost: $${c.usage.cost.toFixed(2)}`) : ''].filter(Boolean).join(' · ')}
               </small>
               {c.id === currentId && <i>{L('פתוח עכשיו', 'Open now')}</i>}
             </span>

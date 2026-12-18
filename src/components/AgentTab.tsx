@@ -54,6 +54,22 @@ const TOOL_WORDS: Record<string, [string, string]> = {
   remember_rule: ['מנסח כלל', 'Writing a rule'],
 };
 
+/** A tool call in words a person reads: the known ones by name, the rest by what kind of step it is. */
+function toolLabel(name: string, he: boolean): string {
+  const known = TOOL_WORDS[name];
+  if (known) return he ? known[0] : known[1];
+  const kinds: [RegExp, string, string][] = [
+    [/^(get|list|search|find)_/, 'בודק', 'Checking'],
+    [/^(add|insert|import|generate|speak|duplicate)_?/, 'מוסיף', 'Adding'],
+    [/^(delete|remove|cut)_?/, 'מוחק', 'Removing'],
+    [/^(trim|split)/, 'חותך', 'Cutting'],
+    [/^(move|set|update|apply|edit|replace|merge|reshape|translate|enhance|auto)_?/, 'מעדכן', 'Updating'],
+    [/^export/, 'מייצא', 'Exporting'],
+  ];
+  const hit = kinds.find(([rx]) => rx.test(name));
+  return hit ? (he ? hit[1] : hit[2]) : he ? 'צעד בעריכה' : 'An editing step';
+}
+
 /** The model's words, revealed smoothly as they arrive (faster when a lot is waiting), with a caret while live. */
 function StreamText({ text, live }: { text: string; live?: boolean }) {
   const [n, setN] = useState(live ? 0 : text.length);
@@ -84,7 +100,11 @@ function StreamText({ text, live }: { text: string; live?: boolean }) {
   const shown = typeof document !== 'undefined' && document.hidden ? text.length : n;
   return (
     <>
-      {text.slice(0, shown)}
+      {/* The model marks emphasis with **stars**: shown as bold, never as literal stars. */}
+      {text
+        .slice(0, shown)
+        .split('**')
+        .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}
       {(live || shown < text.length) && <span className="type-caret" aria-hidden />}
     </>
   );
@@ -615,9 +635,9 @@ export function AgentTab() {
               <summary dir="ltr">
                 {it.ok === undefined ? <Loader2 className="spin" size={13} /> : it.blocked ? <Lock size={13} /> : it.ok ? <Check size={13} /> : <X size={13} />}
                 <Wrench size={12} />
-                <code>{it.name}</code>
+                <span dir="auto">{toolLabel(it.name, isHe)}</span>
               </summary>
-              <pre dir="ltr">{JSON.stringify(it.input, null, 1)}</pre>
+              <pre dir="ltr">{`${it.name}\n${JSON.stringify(it.input, null, 1)}`}</pre>
               {it.preview && <pre dir="ltr">{it.preview}</pre>}
             </details>
           ),

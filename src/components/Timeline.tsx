@@ -570,11 +570,11 @@ export function Timeline() {
           <Tool icon={Plus} text={t('text')} onClick={() => edit((p) => void addTrack(p, 'text'))} />
         </div>
         <div className="tool-group zoom-group" dir="ltr">
-          <button className="icon-btn sm" onClick={() => set({ zoom: clamp(zoom / 1.4, 4, 600) })} aria-label="Zoom out">
+          <button className="icon-btn sm" onClick={() => set({ zoom: clamp(zoom / 1.4, 4, 600) })} aria-label={document.documentElement.lang === 'he' ? 'הקטנת ציר הזמן' : 'Zoom out'}>
             <ZoomOut size={16} />
           </button>
           <input type="range" min={1.4} max={6.4} step={0.01} value={Math.log(zoom)} onChange={(e) => set({ zoom: Math.exp(Number(e.target.value)) })} aria-label={t('zoom')} />
-          <button className="icon-btn sm" onClick={() => set({ zoom: clamp(zoom * 1.4, 4, 600) })} aria-label="Zoom in">
+          <button className="icon-btn sm" onClick={() => set({ zoom: clamp(zoom * 1.4, 4, 600) })} aria-label={document.documentElement.lang === 'he' ? 'הגדלת ציר הזמן' : 'Zoom in'}>
             <ZoomIn size={16} />
           </button>
         </div>

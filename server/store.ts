@@ -47,6 +47,8 @@ export function saveProject(p: Project, origin = 'server') {
   p.width = Math.round(sized(p.width, 1920, 16, 7680));
   p.height = Math.round(sized(p.height, 1080, 16, 7680));
   p.fps = sized(p.fps, 30, 1, 120);
+  // A name is a label, not a document: a 10 MB name made every project list 10 MB.
+  p.name = String(p.name ?? '').slice(0, 200) || 'Untitled';
   p.rev = (p.rev || 0) + 1;
   p.updatedAt = new Date().toISOString();
   cache.set(p.id, p);

@@ -105,6 +105,9 @@ export async function flushSave() {
   if (p) await api.save(p);
   useStore.setState({ saving: false });
 }
+/** The last history step was a change made on the server (see reload): later ones in the same burst join it. */
+let serverStep = false;
+let serverStepAt = 0;
 const afterChange = (p: Project) => playback.setDuration(projectDuration(p));
 
 export const useStore = create<State>((set, get) => ({
@@ -154,6 +157,15 @@ export const useStore = create<State>((set, get) => ({
     const cur = get().project;
     if (!cur) return;
     const project = await api.load(cur.id);
+    // A change made on the server (the assistant, a tool, an agent over MCP) is one step of undo of its own.
+    // It used to add nothing to the history, so Ctrl+Z after an AI change went back to before the person's own
+    // last edit and took that with it. A burst of changes (one request, many tool calls) is one step.
+    const now = get().project;
+    if (now && now.id === project.id && JSON.stringify(now.tracks) !== JSON.stringify(project.tracks)) {
+      if (!(serverStep && Date.now() - serverStepAt < 30_000)) set({ past: [...get().past.slice(-80), JSON.stringify(now)], future: [] });
+      serverStep = true;
+      serverStepAt = Date.now();
+    }
     agentFx.diff(get().project, project);
     set({ project, selection: get().selection.filter((id) => project.tracks.some((t) => t.clips.some((c) => c.id === id))) });
     afterChange(project);
@@ -161,6 +173,7 @@ export const useStore = create<State>((set, get) => ({
   checkpoint: () => {
     const p = get().project;
     if (p) set({ past: [...get().past.slice(-80), JSON.stringify(p)], future: [] });
+    serverStep = false;
   },
   edit: (fn, transient) => {
     const p = get().project;

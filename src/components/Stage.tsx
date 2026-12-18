@@ -551,10 +551,23 @@ export function Stage() {
             />
           )}
           {total === 0 && (
-            <div className="stage-empty">
+            // The empty stage is itself the way in: a click opens the file picker (the hint used to name a button
+            // that is not on the screen in the simple view or on the phone).
+            <label className="stage-empty stage-empty-pick">
               <strong>{tr('emptyTitle')}</strong>
               <span>{tr('emptyBody')}</span>
-            </div>
+              <input
+                type="file"
+                multiple
+                accept="video/*,image/*,audio/*,.srt,.vtt"
+                className="visually-hidden"
+                onChange={(e) => {
+                  const files = [...(e.target.files || [])];
+                  e.target.value = '';
+                  if (files.length) void actions.upload(files);
+                }}
+              />
+            </label>
           )}
         </div>
         {total > 0 && (
@@ -612,16 +625,16 @@ export function Stage() {
       <div className="transport" dir="ltr">
         <span className="timecode">{timecode(t, project.fps)}</span>
         <div className="transport-buttons">
-          <button className="icon-btn" onClick={() => playback.seek(0)} aria-label="Start">
+          <button className="icon-btn tp-edge" onClick={() => playback.seek(0)} aria-label={isHe ? 'לתחילת הסרטון' : 'To the start'}>
             <ChevronFirst size={20} />
           </button>
-          <button className="icon-btn" onClick={() => step(-1)} aria-label="Previous frame">
+          <button className="icon-btn" onClick={() => step(-1)} aria-label={isHe ? 'פריים אחורה' : 'Previous frame'}>
             <StepBack size={18} />
           </button>
-          <button className="play-btn" onClick={() => playback.toggle()} aria-label={tr('scPlay')}>
+          <button className="play-btn" onClick={() => playback.toggle()} aria-label={tr('scPlay')} aria-pressed={playing}>
             {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
           </button>
-          <button className="icon-btn" onClick={() => step(1)} aria-label="Next frame">
+          <button className="icon-btn" onClick={() => step(1)} aria-label={isHe ? 'פריים קדימה' : 'Next frame'}>
             <StepForward size={18} />
           </button>
           {pro?.VoiceOverButton && <pro.VoiceOverButton variant="transport" />}
@@ -644,7 +657,7 @@ export function Stage() {
           <button className="icon-btn kf-stage" onClick={() => actions.toggleKeyframe()} title={tr('keyframe') + ' (K)'} aria-label={tr('keyframe')}>
             <Diamond size={17} />
           </button>
-          <button className="icon-btn" onClick={() => playback.seek(total)} aria-label="End">
+          <button className="icon-btn tp-edge" onClick={() => playback.seek(total)} aria-label={isHe ? 'לסוף הסרטון' : 'To the end'}>
             <ChevronLast size={20} />
           </button>
         </div>

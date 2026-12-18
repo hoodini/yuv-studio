@@ -61,7 +61,7 @@ export function Sidebar({
       <div className="side-gap" />
       <Item icon={<Plug size={22} />} label={L('חיבור לסוכני AI', 'Connect AI agents')} onClick={onConnect} />
       <A11yButton className="nav" />
-      <button className="nav" onClick={() => useStore.setState({ lang: isHe ? 'en' : 'he' })} aria-label={L('Switch to English', 'מעבר לעברית')}>
+      <button className="nav" onClick={() => useStore.setState({ lang: isHe ? 'en' : 'he' })} aria-label={L('מעבר לאנגלית (Switch to English)', 'Switch to Hebrew (מעבר לעברית)')}>
         <b className="side-lang" aria-hidden="true">
           {isHe ? 'EN' : 'עב'}
         </b>

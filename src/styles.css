@@ -4814,3 +4814,146 @@ input[type='search'] {
   border-radius: 18px;
   background: var(--cloud);
 }
+
+/* Round 1 of the persona tests */
+.stage-empty-pick {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.stage-empty-pick:focus-within {
+  outline: 2px solid var(--cyan-2);
+  outline-offset: -6px;
+}
+.home-which {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.home-which b {
+  width: 100%;
+  font-size: calc(15px * var(--ts, 1));
+}
+.scenes-ask {
+  color: var(--ink-2);
+  font-size: calc(13px * var(--ts, 1));
+  margin-inline-start: 6px;
+}
+.scenes-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.scenes-edit .text-input {
+  flex: 1 1 calc(160px * var(--ts, 1));
+  min-height: 40px;
+}
+
+/* Round 2 of the persona tests */
+/* The play button sat under the volume slider when the bar was narrow: the bar now wraps instead of overlapping. */
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  border-radius: 26px;
+}
+.transport > .timecode {
+  flex: 1 1 0;
+  min-width: max-content;
+}
+.transport-buttons {
+  flex: none;
+}
+.transport-end {
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.skip-link {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #fff;
+  color: #0e0e14;
+  font: 700 calc(15px * var(--ts, 1)) Assistant, Inter, system-ui, sans-serif;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+.scenes-seek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 calc(13px * var(--ts, 1)) 'JetBrains Mono', monospace;
+  color: var(--ink-2);
+}
+.scenes-seek input {
+  flex: 1;
+  min-width: 0;
+  min-height: 24px;
+}
+.pc-this textarea {
+  width: 100%;
+  resize: vertical;
+}
+[role='dialog']:focus {
+  outline: none;
+}
+
+/* A small laptop (1280x720): the side panels and the timeline are capped by the window (see App.tsx), and the bar
+   under the video and the tab strip get shorter, so the tools are on screen and not behind the timeline. */
+.transport {
+  container-type: inline-size;
+}
+@container (max-width: 640px) {
+  .transport-buttons {
+    order: -1;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  /* Start and End stay on the Home and End keys; the row of buttons then fits one line. */
+  .transport-end .timecode.muted,
+  .transport .preview-as,
+  .transport .tp-edge {
+    display: none;
+  }
+  .transport > .timecode {
+    flex: 0 0 auto;
+  }
+}
+@media (max-height: 800px) {
+  .tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-radius: 18px;
+  }
+  .tabs button {
+    flex: 1 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  /* Icons only, the open tab keeps its name; every tab has its name as a tooltip and for screen readers. */
+  .tabs button:not(.active) span {
+    display: none;
+  }
+  .tab-body,
+  .insp-body {
+    padding: 10px;
+    gap: 8px;
+  }
+}
