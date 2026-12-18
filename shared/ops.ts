@@ -415,8 +415,36 @@ function sourceLimit(p: Project, c: Clip) {
   return p.assets.find((a) => a.id === c.assetId)?.duration ?? Infinity;
 }
 
-/** Drag a clip edge. `edge: 'start'` trims the beginning, `'end'` trims the end. */
-export function trimClip(p: Project, clipId: string, edge: 'start' | 'end', t: number) {
+/**
+ * A clip's end moved from `oldEnd` (trim or speed change; its start stayed). Settle the clips after it:
+ * 'push' first swallows any gap up to the next clip, then moves the later clips by the overflow (and pulls
+ * them back when shrinking while touching); 'overwrite' eats into them instead.
+ */
+function settleEndMove(p: Project, track: Track, clip: Clip, oldEnd: number, endMode: 'push' | 'overwrite') {
+  const newEnd = clipEnd(clip);
+  const others = track.clips.filter((c) => c.id !== clip.id);
+  const min = 1 / p.fps;
+  if (endMode === 'push') {
+    const nextStart = others.filter((c) => c.start >= oldEnd - EPS).reduce((m, c) => Math.min(m, c.start), Infinity);
+    if (!isFinite(nextStart)) return;
+    const delta = newEnd - nextStart;
+    if (delta > EPS || (delta < -EPS && nextStart - oldEnd < EPS)) for (const c of others) if (c.start >= nextStart - EPS) c.start = Math.max(0, c.start + delta);
+  } else if (newEnd > oldEnd + EPS) {
+    // Clips now under the extended end: fully covered ones go; a partly covered one loses its head.
+    for (const c of others) {
+      if (c.start < clip.start || c.start >= newEnd - EPS) continue;
+      if (clipEnd(c) <= newEnd + min) track.clips = track.clips.filter((x) => x !== c);
+      else trimClip(p, c.id, 'start', newEnd);
+    }
+  }
+}
+
+/**
+ * Drag a clip edge. `edge: 'start'` trims the beginning, `'end'` trims the end.
+ * Extending the end past the next clip is blocked by default; `endMode: 'push'` moves the later
+ * clips along with the edge (and pulls them back when shrinking), `'overwrite'` eats into them.
+ */
+export function trimClip(p: Project, clipId: string, edge: 'start' | 'end', t: number, endMode?: 'push' | 'overwrite') {
   const { track, clip } = need(p, clipId);
   t = snapFrame(p, t);
   const others = track.clips.filter((c) => c.id !== clip.id);
@@ -434,9 +462,11 @@ export function trimClip(p: Project, clipId: string, edge: 'start' | 'end', t: n
   } else {
     const nextStart = others.filter((c) => c.start >= clipEnd(clip) - EPS).reduce((m, c) => Math.min(m, c.start), Infinity);
     const latest = clip.start + (sourceLimit(p, clip) - clip.in) / clip.speed;
-    const d = clamp(t, clip.start + min, Math.min(nextStart, latest)) - clip.start;
+    const oldEnd = clipEnd(clip);
+    const d = clamp(t, clip.start + min, endMode ? latest : Math.min(nextStart, latest)) - clip.start;
     if (clip.keyframes?.length && clip.keyframes.some((k) => k.t > d + EPS)) clip.keyframes = rebaseKeyframes(clip, 0, d);
     clip.duration = d;
+    if (endMode) settleEndMove(p, track, clip, oldEnd, endMode);
   }
 }
 
@@ -529,15 +559,20 @@ export function insertClip(p: Project, clipId: string, at: number, o: { trackId?
 }
 
 /**
- * Change a clip's speed. Slower makes it longer, so the clips after it on its layer move right; faster makes it
- * shorter and, with `ripple`, they follow it left.
+ * Change a clip's speed. Slower makes it longer, faster shorter; the end moves like a dragged edge:
+ * 'push' swallows the gap up to the next clip first and only then moves the later clips (pulling them
+ * back when shrinking while touching), 'overwrite' eats into them. A boolean keeps the old REST/MCP
+ * behaviour: extending always pushes from the old end, shrinking follows back only with `true`.
  */
-export function setClipSpeed(p: Project, clipId: string, speed: number, ripple = true) {
+export function setClipSpeed(p: Project, clipId: string, speed: number, mode: 'push' | 'overwrite' | boolean = 'push') {
   const { track, clip } = need(p, clipId);
   const oldEnd = clipEnd(clip);
   updateClip(p, clipId, { speed });
-  const delta = clipEnd(clip) - oldEnd;
-  if (delta > EPS || (ripple && delta < -EPS)) for (const c of track.clips) if (c !== clip && c.start >= oldEnd - EPS) c.start = Math.max(0, c.start + delta);
+  if (mode === 'push' || mode === 'overwrite') settleEndMove(p, track, clip, oldEnd, mode);
+  else {
+    const delta = clipEnd(clip) - oldEnd;
+    if (delta > EPS || (mode && delta < -EPS)) for (const c of track.clips) if (c !== clip && c.start >= oldEnd - EPS) c.start = Math.max(0, c.start + delta);
+  }
   sortTrack(track);
   return clip;
 }
@@ -1120,11 +1155,11 @@ export const OPS = {
     const { track, clip } = need(p, a.clipId);
     return insertClip(p, a.clipId, a.start, { trackId: a.trackId, ripple: a.ripple ?? true, from: a.from ?? { trackId: track.id, start: clip.start } });
   },
-  set_speed: (p: Project, a: any) => setClipSpeed(p, a.clipId, a.speed, a.ripple ?? true),
+  set_speed: (p: Project, a: any) => setClipSpeed(p, a.clipId, a.speed, a.mode === 'push' || a.mode === 'overwrite' ? a.mode : a.ripple ?? true),
   detach_audio: (p: Project, a: any) => detachAudio(p, a.clipId),
   move_clip_to_new_track: (p: Project, a: any) => moveClipToNewTrack(p, a.clipId, a.where === 'below' ? 'below' : 'above', a.start),
   move_clip: (p: Project, a: any) => (moveClip(p, a.clipId, a.start, a.trackId), need(p, a.clipId).clip),
-  trim_clip: (p: Project, a: any) => (trimClip(p, a.clipId, a.edge, a.time), need(p, a.clipId).clip),
+  trim_clip: (p: Project, a: any) => (trimClip(p, a.clipId, a.edge, a.time, a.mode === 'push' || a.mode === 'overwrite' ? a.mode : undefined), need(p, a.clipId).clip),
   split: (p: Project, a: any) => ({ newClipIds: splitAt(p, a.time, a.clipIds || (a.clipId ? [a.clipId] : undefined)) }),
   delete_clips: (p: Project, a: any) => (deleteClips(p, a.clipIds || [a.clipId], a.ripple ?? true), { ok: true }),
   cut_range: (p: Project, a: any) => ({ removedSeconds: cutRange(p, a.start, a.end, a.trackIds) }),

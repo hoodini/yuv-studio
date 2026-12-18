@@ -335,7 +335,7 @@ function ClipInspector({ clip, track }: { clip: Clip; track: Track }) {
               </button>
             ))}
           </div>
-          <Slider label={t('speed')} value={clip.speed} min={0.1} max={8} step={0.05} onChange={(speed) => edit((d) => void setClipSpeed(d, clip.id, speed, useStore.getState().ripple), true)} show={(v) => `${v.toFixed(2)}×`} />
+          <Slider label={t('speed')} value={clip.speed} min={0.1} max={8} step={0.05} onChange={(speed) => edit((d) => void setClipSpeed(d, clip.id, speed, useStore.getState().trimMode), true)} show={(v) => `${v.toFixed(2)}×`} />
         </Section>
       )}
       {(clip.type === 'video' || clip.type === 'audio') && (

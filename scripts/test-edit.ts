@@ -1,6 +1,6 @@
 // Checks insert-drag and speed changes (shared/ops.ts): clips make room the way an editor user expects.
 // Run: npm run test:edit
-import { OPS, addCaption, addMediaClip, addTextClip, addTrack, copyCaptionTrack, insertClip, moveClipToNewTrack, newProject, placeClip, setCaptionPreset, setCaptionTexts, setClipSpeed } from '../shared/ops';
+import { OPS, addCaption, addMediaClip, addTextClip, addTrack, copyCaptionTrack, insertClip, moveClipToNewTrack, newProject, placeClip, setCaptionPreset, setCaptionTexts, setClipSpeed, trimClip } from '../shared/ops';
 import { applyStarter } from '../shared/starters';
 import type { Project } from '../shared/types';
 
@@ -131,6 +131,74 @@ const order = (p: Project, trackId: string, ids: string[]) => p.tracks.find((t) 
   const cap = p.tracks.find((t) => t.kind === 'caption')!;
   const titles = p.tracks.filter((t) => t.kind === 'text').flatMap((t) => t.clips);
   ok(p.width === 1080 && p.height === 1920 && p.layout === 'stack' && cap.captionPreset === 'night' && titles.length === 2 && titles.some((c) => c.text === 'מנחה'), `podcast starter: ${p.width}x${p.height}, ${p.layout}, ${titles.map((c) => c.text).join(' + ')}`);
+}
+{
+  // Extending a clip's end into the next clips: blocked by default, 'push' moves them, 'overwrite' eats them.
+  const find = (p: Project, id: string) => p.tracks.flatMap((t) => t.clips).find((c) => c.id === id);
+  {
+    const { p, v1, ids } = base();
+    trimClip(p, ids[0], 'end', 7);
+    ok(find(p, ids[0])!.duration === 4, `no mode: the end stops at the next clip (dur ${find(p, ids[0])!.duration})`);
+  }
+  {
+    const { p, v1, ids } = base();
+    trimClip(p, ids[0], 'end', 6, 'push');
+    const starts = p.tracks.find((t) => t.id === v1.id)!.clips.map((c) => c.start).join(',');
+    ok(find(p, ids[0])!.duration === 6 && starts === '0,6,10', `push extend: later clips move right (starts ${starts})`);
+    trimClip(p, ids[0], 'end', 4, 'push');
+    const starts2 = p.tracks.find((t) => t.id === v1.id)!.clips.map((c) => c.start).join(',');
+    ok(starts2 === '0,4,8', `push shrink: later clips follow back (starts ${starts2})`);
+  }
+  {
+    // With a gap before the next clip, pushing first swallows the gap, and shrinking leaves the others be.
+    const { p, v1, ids } = base();
+    const starts = () => p.tracks.find((t) => t.id === v1.id)!.clips.map((c) => c.start).join(',');
+    trimClip(p, ids[0], 'end', 3); // open a gap 3..4
+    trimClip(p, ids[0], 'end', 3.5, 'push');
+    ok(starts() === '0,4,8' && find(p, ids[0])!.duration === 3.5, `push inside a gap: nothing moves (starts ${starts()})`);
+    trimClip(p, ids[0], 'end', 6, 'push');
+    ok(starts() === '0,6,10' && find(p, ids[0])!.duration === 6, `push past the gap: the gap goes first, then the clips (starts ${starts()})`);
+    trimClip(p, ids[0], 'end', 2, 'push');
+    ok(starts() === '0,2,6', `push shrink while touching: the clips stay attached (starts ${starts()})`);
+  }
+  {
+    const { p, v1, ids } = base();
+    trimClip(p, ids[0], 'end', 6, 'overwrite');
+    const c1 = find(p, ids[1])!;
+    ok(find(p, ids[0])!.duration === 6 && c1.start === 6 && c1.duration === 2 && c1.in === 2 && find(p, ids[2])!.start === 8, `overwrite: the next clip loses its head (start ${c1.start}, dur ${c1.duration}, in ${c1.in})`);
+  }
+  {
+    const { p, v1, ids } = base();
+    trimClip(p, ids[0], 'end', 9, 'overwrite');
+    const left = p.tracks.find((t) => t.id === v1.id)!.clips.length;
+    const c2 = find(p, ids[2])!;
+    ok(left === 2 && !find(p, ids[1]) && c2.start === 9 && Math.abs(c2.duration - 3) < 1e-6, `overwrite far: a covered clip is gone, the next loses its head (${left} clips, start ${c2.start})`);
+  }
+  {
+    // Speed changes move the clip's end like a dragged edge: same push / overwrite rules.
+    const { p, v1, ids } = base();
+    const starts = () => p.tracks.find((t) => t.id === v1.id)!.clips.map((c) => c.start).join(',');
+    setClipSpeed(p, ids[0], 0.5, 'push');
+    ok(find(p, ids[0])!.duration === 8 && starts() === '0,8,12', `speed push while touching: later clips move (starts ${starts()})`);
+    setClipSpeed(p, ids[0], 1, 'push');
+    ok(starts() === '0,4,8', `speed back up while touching: they follow back (starts ${starts()})`);
+  }
+  {
+    const { p, v1, ids } = base();
+    const starts = () => p.tracks.find((t) => t.id === v1.id)!.clips.map((c) => c.start).join(',');
+    trimClip(p, ids[0], 'end', 2); // gap 2..4
+    setClipSpeed(p, ids[0], 0.5, 'push'); // dur 2 -> 4, ends exactly at the next clip
+    ok(starts() === '0,4,8' && find(p, ids[0])!.duration === 4, `speed push over a gap: the gap goes first (starts ${starts()})`);
+    trimClip(p, ids[0], 'end', 3); // open a gap 3..4 again
+    setClipSpeed(p, ids[0], 1, 'push'); // dur 3*0.5 = 1.5: shrinking away from a gap moves nobody
+    ok(starts() === '0,4,8' && find(p, ids[0])!.duration === 1.5, `speed shrink behind a gap: others stay (starts ${starts()})`);
+  }
+  {
+    const { p, v1, ids } = base();
+    setClipSpeed(p, ids[0], 0.5, 'overwrite'); // ends at 8: covers the second clip exactly
+    const left = p.tracks.find((t) => t.id === v1.id)!.clips;
+    ok(left.length === 2 && !find(p, ids[1]) && find(p, ids[2])!.start === 8, `speed overwrite: the covered clip is gone (${left.length} clips)`);
+  }
 }
 console.log(fail ? `${fail} FAILED` : 'all passed');
 process.exit(fail ? 1 : 0);

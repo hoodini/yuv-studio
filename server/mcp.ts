@@ -161,8 +161,8 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   );
   tool(
     'set_speed',
-    'Change the speed of a video or audio clip: 0.5 is half speed (twice as long), 2 is double speed; 0.1 to 8. It keeps the same piece of the source, so the clip gets longer or shorter. Slower pushes the clips after it on its layer right so nothing overlaps; faster, with ripple (default), pulls them in. Keyframes stretch with the clip.',
-    { projectId: pid, clipId: z.string(), speed: z.number(), ripple: z.boolean().optional() },
+    "Change the speed of a video or audio clip: 0.5 is half speed (twice as long), 2 is double speed; 0.1 to 8. It keeps the same piece of the source, so the clip gets longer or shorter, and the end moves per mode — 'push' (recommended) first swallows any gap up to the next clip and only then moves the later clips (pulling them back when shrinking while touching); 'overwrite' eats into them. Without mode, the legacy behaviour: extending always pushes from the old end; shrinking follows back only with ripple (default true). Keyframes stretch with the clip.",
+    { projectId: pid, clipId: z.string(), speed: z.number(), mode: z.enum(['push', 'overwrite']).optional(), ripple: z.boolean().optional() },
     ({ projectId, ...rest }) => op(projectId, 'set_speed', rest),
   );
   tool(
@@ -241,7 +241,12 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
         ).id,
       ),
   );
-  tool('trim_clip',"Trim the start or the end of a clip to a timeline time (edge 'start' cuts the beginning, 'end' cuts the end).", { projectId: pid, clipId: z.string(), edge: z.enum(['start', 'end']), time: z.number() }, ({ projectId, ...rest }) => op(projectId, 'trim_clip', rest));
+  tool(
+    'trim_clip',
+    "Trim the start or the end of a clip to a timeline time (edge 'start' cuts the beginning, 'end' cuts the end). Extending the end past the next clip is blocked unless mode is given: 'push' moves the later clips along, 'overwrite' eats into them.",
+    { projectId: pid, clipId: z.string(), edge: z.enum(['start', 'end']), time: z.number(), mode: z.enum(['push', 'overwrite']).optional() },
+    ({ projectId, ...rest }) => op(projectId, 'trim_clip', rest),
+  );
   tool('split', 'Split clips at a timeline time. Without clipId every clip under that time is split.', { projectId: pid, time: z.number(), clipId: z.string().optional() }, ({ projectId, ...rest }) => op(projectId, 'split', rest));
   tool('delete_clips', 'Delete clips. With ripple (default) the clips after them move left to close the gap.', { projectId: pid, clipIds: z.array(z.string()), ripple: z.boolean().optional() }, ({ projectId, ...rest }) => op(projectId, 'delete_clips', rest));
   tool(
