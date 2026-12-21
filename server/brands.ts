@@ -177,10 +177,13 @@ async function backgroundAsset(projectId: string, p: Project, b: BrandStyle, ori
   return importAsset(projectId, out, name, origin);
 }
 
-/** Add the brand's intro card (at the start; the edit moves later) or outro card (at the end). */
-/** Only the default kit's logo, as the project's watermark (its colours and fonts are left alone). False without one. */
+/**
+ * Only a kit's logo, as the project's watermark (its colours and fonts are left alone). The kit is the project's own
+ * (set by applyBrand) or else the default one: a customer's video never gets another brand's logo. False without one.
+ */
 export async function brandWatermark(projectId: string, origin: string) {
-  const k = listBrands().find((b) => b.isDefault);
+  const own = loadProject(projectId).brand?.id;
+  const k = (own && listBrands().find((b) => b.id === own)) || listBrands().find((b) => b.isDefault);
   if (!k?.logo) return false;
   const logo = await logoAsset(projectId, k, origin);
   if (!logo) return false;
@@ -188,6 +191,7 @@ export async function brandWatermark(projectId: string, origin: string) {
   return true;
 }
 
+/** Add the brand's intro card (at the start; the edit moves later) or outro card (at the end). */
 export async function addBrandBumper(projectId: string, o: { kind: 'intro' | 'outro'; duration?: number; text?: string }, origin: string) {
   const p = loadProject(projectId);
   // cleaned: the colours go into an ffmpeg filter, and a saved project could hold anything

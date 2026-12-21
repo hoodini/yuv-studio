@@ -24,6 +24,8 @@ import { assetCache, buildThumbs, getPeaks, importAsset, mediaExt, thumbTime, ru
 import { createMcp } from './mcp';
 import { ensureSfx, sfxPath } from './sfx';
 import { DATA, DIRS, ROOT, bus, deleteProject, jobs, listProjects, loadProject, mutate, saveProject, startJob } from './store';
+import { assignments as abAssignments, experiments as listExperiments, forget as forgetEvents, ingest as ingestEvents, readEvents, saveExperiment } from './analytics';
+import { summarize as summarizeEvents } from './insights';
 import { loadSettings, publicSettings, saveSettings } from './settings';
 import { checkPython, transcribe, transcriptionStatus } from './transcribe';
 import type { Lang } from './transcribe';
@@ -133,10 +135,10 @@ try {
   if (TOKEN && saved.token === TOKEN_MARK) sessions = saved.sessions || {};
   else saveSessions();
 } catch {}
-function newSession() {
+function newSession(age = SESSION_AGE) {
   const id = crypto.randomBytes(32).toString('base64url');
   const live = Object.entries(sessions).filter(([, exp]) => exp > Date.now()).sort((x, y) => y[1] - x[1]).slice(0, 19);
-  sessions = Object.fromEntries([...live, [hash(id), Date.now() + SESSION_AGE]]);
+  sessions = Object.fromEntries([...live, [hash(id), Date.now() + Math.min(age, SESSION_AGE)]]);
   saveSessions();
   return id;
 }
@@ -221,7 +223,25 @@ const HAS_HOME = fs.existsSync(path.join(ROOT, DEV ? 'public' : 'dist', 'home', 
 // the code is 32 random bytes and the handler serves only the file it was made for, for an hour.
 const isPublic = (p: string) => /^\/(home|brand)(\/[\w-]+(\.[\w-]+)*)*\/?$/.test(p) || p === '/manifest.webmanifest' || p === '/sw.js' || /^\/share\/[\w-]{40,64}\.mp4$/.test(p);
 const sessionCookie = (req: express.Request) => /(?:^|;\s*)studio_session=([^;]+)/.exec(String(req.headers.cookie || ''))?.[1] || '';
-app.get('/login', (req, res) => ((req as any).remote && !validSession(sessionCookie(req)) ? res.send(loginPage()) : res.redirect('/')));
+app.get('/login', async (req, res) => {
+  if (!(req as any).remote || validSession(sessionCookie(req))) return res.redirect('/');
+  // Signed in by Cloudflare Access: open a studio session, so the pages Access lets through without its sign-in
+  // (the address itself, for the home page) know this browser too. Without it the visitor met the token form.
+  // The session ends when the Access sign-in does (its JWT's exp), never later: signing out of Access, or being
+  // taken off its policy, closes the studio too within that time.
+  if (await accessUser(req)) {
+    let exp = 0;
+    try {
+      exp = Number(JSON.parse(Buffer.from(String(req.headers['cf-access-jwt-assertion']).split('.')[1], 'base64url').toString()).exp) * 1000;
+    } catch {}
+    const age = exp - Date.now();
+    if (age > 60e3) {
+      res.setHeader('set-cookie', `studio_session=${newSession(age)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(Math.min(age, SESSION_AGE) / 1000)}; Secure`);
+      return res.redirect('/');
+    }
+  }
+  res.send(loginPage());
+});
 app.post('/login', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
   if (!TOKEN) return void res.status(403).send(loginPage('Remote access is not set up.'));
   if (lockedOut(req)) return void res.status(429).send(loginPage('Too many wrong attempts. Try again in a few minutes.'));
@@ -786,6 +806,29 @@ app.post(
 app.post('/api/fonts/google', wrap((req) => importGoogleFont(String(req.body?.family || ''))));
 app.delete('/api/fonts/:family', wrap((req) => removeFont(String(req.params.family))));
 app.use('/fonts', express.static(FONT_DIR, { fallthrough: false, dotfiles: 'deny' }));
+
+// ----- product analytics, self-hosted and anonymous (server/analytics.ts); the browser sends only after consent -----
+const deviceOf = (req: express.Request) => {
+  const ua = String(req.headers['user-agent'] || '');
+  return /iPad|Tablet/i.test(ua) ? 'tablet' : /Mobi|Android|iPhone/i.test(ua) ? 'mobile' : 'desktop';
+};
+app.post('/api/a/e', wrap((req) => ({ kept: ingestEvents(req.body, { device: deviceOf(req), lang: String(req.body?.lang || ''), country: String(req.headers['cf-ipcountry'] || '') }) })));
+app.get('/api/a/config', wrap((req) => ({ experiments: abAssignments(String(req.query.u || '')) })));
+app.post('/api/a/forget', wrap((req) => forgetEvents(String(req.body?.u || ''))));
+app.get(
+  '/api/admin/analytics',
+  wrap((req) => {
+    const days = Math.max(1, Math.min(365, Number(req.query.days) || 30));
+    const to = Date.now();
+    const from = to - days * 86_400_000;
+    // Who was seen before the range, so "new" means new.
+    const firstSeen = new Map<string, number>();
+    for (const e of readEvents(from - 180 * 86_400_000, from)) if (!firstSeen.has(e.u)) firstSeen.set(e.u, e.t);
+    return summarizeEvents(readEvents(from, to), from, to, firstSeen);
+  }),
+);
+app.get('/api/admin/experiments', wrap(() => listExperiments()));
+app.post('/api/admin/experiments', wrap((req) => saveExperiment(req.body || {})));
 
 app.get('/api/settings', wrap(() => ({ ...publicSettings(), status: transcriptionStatus() })));
 app.put('/api/settings', wrap((req) => (saveSettings(req.body || {}), { ...publicSettings(), status: transcriptionStatus() })));

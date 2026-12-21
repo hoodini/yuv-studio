@@ -5,6 +5,7 @@ import type { Job, Project } from '../shared/types';
 import { projectDuration } from '../shared/types';
 import { api, clientId } from './api';
 import { type Activity, agentFx } from './agentFx';
+import { track } from './analytics';
 import { playback } from './playback';
 
 /** One stroke drawn on the frame at a moment of the video, with the user's note on it (what to do there). */
@@ -187,6 +188,7 @@ export const useStore = create<State>((set, get) => ({
   undo: () => {
     const { past, project, future } = get();
     if (!past.length || !project) return;
+    track('undo');
     const prev: Project = { ...JSON.parse(past[past.length - 1]), assets: project.assets };
     set({ project: prev, past: past.slice(0, -1), future: [JSON.stringify(project), ...future] });
     afterChange(prev);
@@ -223,6 +225,9 @@ export function connectEvents() {
   });
   es.addEventListener('job', (e) => {
     const job: Job = JSON.parse((e as MessageEvent).data);
+    const before = useStore.getState().jobs[job.id];
+    // A finished export or automatic edit this tab saw running: a step on the way to a finished video.
+    if (before && before.status !== job.status && (job.status === 'done' || job.status === 'error')) track(job.kind === 'export' ? (job.status === 'done' ? 'export_done' : 'export_failed') : `job_${job.status}`, { kind: String(job.kind) });
     useStore.setState((s) => ({ jobs: { ...s.jobs, [job.id]: job } }));
   });
   return () => es.close();

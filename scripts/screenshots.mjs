@@ -116,6 +116,32 @@ await click('.topbar .cta');
 await shot('export.png');
 await click('.dialog .icon-btn');
 
+// 7b. "Edit it for me" (the second step), and a new customer's onboarding. The customers of this studio are real
+// people: their names and logos are swapped for made-up ones before the picture is taken.
+const neutral = () =>
+  page.evaluate(() => {
+    const names = ['YUV.AI', 'סטודיו נגה', 'Dana Levi'];
+    document.querySelectorAll('.efm-styles .chip-btn[role="radio"]').forEach((b, i) => {
+      b.querySelector('img')?.remove();
+      const s = b.querySelector('span');
+      if (s) s.textContent = names[i % names.length];
+      if (i >= names.length) b.remove();
+    });
+    document.querySelectorAll('.efm-outro img, .efm-outro video').forEach((e) => e.remove());
+  });
+await click('.steps .step', 1);
+await page.waitForSelector('.efm', { timeout: 8000 }).catch(() => {});
+await sleep(1500);
+await neutral();
+await shot('edit-for-me.png');
+await page.evaluate(() => [...document.querySelectorAll('.efm-styles .chip-btn')].pop()?.click());
+await page.waitForSelector('.onboarding', { timeout: 8000 }).catch(() => {});
+await sleep(1000);
+await shot('onboarding.png');
+await page.keyboard.press('Escape');
+await page.evaluate(() => document.querySelectorAll('[role="dialog"] header .icon-btn').forEach((b) => b.click()));
+await sleep(500);
+
 // 8. English interface.
 await open('en');
 await seek(3.4);

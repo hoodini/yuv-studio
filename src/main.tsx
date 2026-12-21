@@ -3,6 +3,9 @@ import { App } from './App';
 import { MobileApp } from './mobile/MobileApp';
 import { UpdateBanner } from './UpdateBanner';
 import { applyA11y, loadA11y } from './a11y';
+import { startAnalytics, track } from './analytics';
+import { ConsentBanner } from './ConsentBanner';
+import { RateEdit } from './RateEdit';
 import './fonts';
 import './styles.css';
 import './fx.css';
@@ -27,9 +30,14 @@ if (mobile) {
     if (new URLSearchParams(location.search).get('m') === '1') localStorage.removeItem('studio.ui');
   } catch {}
 }
+// Usage measurement: wired always, sends nothing until the person agreed in the banner.
+startAnalytics();
+track('view', { screen: new URLSearchParams(location.search).has('project') ? 'editor' : 'home', mode: mobile ? 'mobile' : 'desktop' });
 createRoot(document.getElementById('root')!).render(
   <>
     {mobile ? <MobileApp /> : <App />}
     <UpdateBanner />
+    <ConsentBanner />
+    <RateEdit />
   </>,
 );

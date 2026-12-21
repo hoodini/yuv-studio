@@ -10,7 +10,7 @@ Edit in the browser on your own machine. Or tell Claude, Codex or Cursor what yo
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-17BCCF?style=flat-square)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/hoodini/yuv-studio?style=flat-square&color=7A6BFF)](https://github.com/hoodini/yuv-studio/stargazers)
-[![MCP tools](https://img.shields.io/badge/MCP_tools-63-5DE1EE?style=flat-square)](docs/MCP.md)
+[![MCP tools](https://img.shields.io/badge/MCP_tools-99-5DE1EE?style=flat-square)](docs/MCP.md)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522-4645AA?style=flat-square)](https://nodejs.org)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-17BCCF?style=flat-square)](CONTRIBUTING.md)
 
@@ -34,11 +34,11 @@ Edit in the browser on your own machine. Or tell Claude, Codex or Cursor what yo
 
 Video editors were built for hands on a mouse. AI agents can write code, but they can't open Premiere.
 
-YUV.AI Studio makes **every edit an API call**. The same operations sit behind the editor, a REST API and 63 MCP tools, so an agent can do anything a person can do in the interface, and you see it happen on the timeline. When it's wrong, you undo it like any other edit.
+YUV.AI Studio makes **every edit an API call**. The same operations sit behind the editor, a REST API and 99 MCP tools, so an agent can do anything a person can do in the interface, and you see it happen on the timeline. When it's wrong, you undo it like any other edit.
 
 - **Yours.** It runs on `127.0.0.1`. Your footage never leaves your computer unless you choose a cloud service.
 - **Agent-native.** Not a chat bolted onto an editor: the editor *is* the API.
-- **Free.** AGPL-3.0, no watermark, no account, no export limits.
+- **Free, all of it.** Everything that runs on your computer is free: the editor, the automatic edits, customers and styles, all 99 MCP tools. AGPL-3.0, no watermark, no account, no credits, no export limits. Only what runs on our cloud is paid.
 - **Hebrew and English.** Right-to-left captions done right, word-by-word highlight, in both languages.
 
 I released it on my birthday, 23 November 2026, as a gift to everyone who makes videos. If it saves you an evening, [a ⭐ helps other people find it](https://github.com/hoodini/yuv-studio/stargazers).
@@ -97,7 +97,7 @@ No agent? The editor has its own AI chat: bring a key for Claude, OpenAI, Grok, 
 | 🎨 **Brand kits** | Your logo, colours and fonts once; every title, caption, intro and outro follows them, in every project. One kit per client. |
 | 🧩 **Ready-made templates** | YouTube video, Reel · Short · TikTok, Podcast clip, Tutorial, Feed post: the canvas, layout, captions and titles in place, in your brand. |
 | 🤖 **AI agent** | A chat inside the editor that edits while you watch. Its replies stream word by word, and a live line shows what it is doing (thinking, writing, running a tool), the seconds and the tokens. A glow around the frame and a guided cursor show each step. Plans to approve, changes to review. |
-| 🔌 **MCP + REST** | 63 MCP tools and a REST API over the same operations. Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI. |
+| 🔌 **MCP + REST** | 99 MCP tools and a REST API over the same operations. Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI. |
 | 💬 **Captions** | Hebrew and English, transcribed locally (faster-whisper) or in the cloud. Word-by-word highlight, 9 styles, an editor to fix mistakes. Captions follow your cuts. |
 | 🌍 **Translated captions** | Into Hebrew, English, Spanish, French, German, Italian, Portuguese or Russian, timing kept. Two languages at once: the translation sits just under the main captions, smaller and lighter (in capitals for Latin-script languages). Every caption layer can be picked and removed. |
 | 🎙️ **Voice** | Narration from text in Hebrew or English. A voice library, or clone your own from a clip you choose. |
@@ -107,9 +107,34 @@ No agent? The editor has its own AI chat: bring a key for Claude, OpenAI, Grok, 
 | 🖼️ **Free stock** | B-roll, photos, music and sound effects from Pexels, Pixabay and Openverse, with licences and credits kept. |
 | 📤 **Export** | MP4 (H.264 + AAC) up to 60 fps. Presets for YouTube, Shorts, Reels, TikTok, Instagram, X and LinkedIn, with fit-or-fill reframing and safe zones. Preview and export draw text with the same code, so they match. While it renders, a film strip of your video lights up frame by frame, with the stage and the time left. |
 
-### ✦ Coming in YUV.AI Studio Pro
+### 🪄 It edits for you, in your style (free)
 
-A paid edition built on this one adds: an **auto reel** from many clips and photos (with Google Photos), **clips ready to post** from a long talk, a **publishing center** with a Telegram bot, **saved editing concepts** that repeat your edit on the next video, **titles behind or in front of the speaker**, **voice-over recording with a teleprompter**, and a **credit watermark** with the networks' logos. Everything listed above stays free and open source.
+Upload, press **Edit it for me**, and get a finished video. What comes out is a normal project: every caption, zoom and cut is a layer you can change by hand.
+
+| | |
+|---|---|
+| 🪄 **Edit it for me** | One button looks at what you uploaded and makes the right thing: many clips and photos become one fast story video; a long talk becomes clips ready to post; a short talk becomes one polished clip. |
+| 🎤 **Clips from a long talk** | A class, a lecture, a podcast: it reads the whole text, keeps the point and the conclusion, opens on the strongest hook (a cold open from later in the talk), and makes clips with a cover and post text. Or one video of the whole talk. |
+| ⚡ **Fast or calm** | Fast: pauses cut, a little faster, something happens every second or two (a zoom, a sound on the cut). Calm: the speaker gets to breathe. The face stays in the middle either way. |
+| 👥 **Customers and house styles** | Onboard a customer once: logo and its corner, colours, caption style, the speaker's name and title, social handles, and a fixed end slide. Every video for them then comes out in that look. Or save the look of a video you loved and reuse it. |
+| ✅ **Captions spelled right** | A proofreading pass fixes what the transcription misheard; the names and terms you list are always spelled your way. |
+| 🎞️ **B-roll and motion** | It cuts to pictures of what is being talked about (free stock, official logos), draws short motion graphics in code, adds sounds on the cuts and a quiet music bed under the voice. |
+| 💬 **Reply to a comment** | The trend where a viewer's question opens the video: a comment card on screen, labelled as a question from the audience (never a made-up username). |
+| 📸 **Auto reel from many clips** | Dozens of clips and photos, from the computer or Google Photos (your own Google app), become one story video cut on the beat, narrated or with on-screen lines. |
+| 🧑‍🎤 **Text behind the speaker** | Titles between the person and the background, no green screen. |
+| 🎙️ **Voice-over with a teleprompter** | Record the narration in the studio while the script scrolls. |
+| 📤 **Publishing center** | Queue posts that wait for your approval, then go out now, at your weekly slots or when you choose; a Telegram bot to approve from the phone. Uses your own app keys for each network. |
+| 💡 **Taste** | Your standing rules ("open on a question", "no music under Torah classes") and pronunciation fixes hold in every automatic edit. |
+
+All of it is an MCP tool too: `edit_for_me`, `make_ready_clips`, `create_client`, `set_house_style`, `save_look_from_project`... Tell your agent *"make three clips from this class in Studio Noga's style"* and watch the editor fill up.
+
+### 💸 Free here, paid only on our cloud
+
+The rule is simple: **if it runs on your machine, it is free.** Use your own AI key (paid to the model directly, nothing on top), or let Claude, Copilot or Codex drive the studio over MCP. A hosted edition will charge only for what runs on our servers (no install, our GPUs and models, publishing while your computer is off), with one-click cancel and no credits that expire.
+
+### 📊 Measuring, with consent
+
+The studio can measure how it is used, to get simpler: screens, clicks (by a button's id, never its text), errors, the steps to a finished video, and a thumbs up or down after an automatic edit. It asks first, sends nothing before a yes, keeps it on your own computer in a local install, and never touches your videos, transcripts, prompts or names. "Delete everything measured about me" is one click. Details: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 <details>
 <summary><b>📸 Screenshots</b></summary>
@@ -124,6 +149,10 @@ A paid edition built on this one adds: an **auto reel** from many clips and phot
 | Titles and text styles | Sounds, looks and transitions |
 |---|---|
 | ![Title presets and the text inspector](docs/screenshots/titles.png) | ![Sound library and a clip's transitions](docs/screenshots/sounds-transitions.png) |
+
+| Edit it for me | A new customer, once |
+|---|---|
+| ![Edit it for me: the plan, the customer's style and what the video is about](docs/screenshots/edit-for-me.png) | ![Customer onboarding with a live 9:16 preview](docs/screenshots/onboarding.png) |
 
 </details>
 
@@ -146,7 +175,7 @@ flowchart LR
   end
 
   you -- "UI" --> gate
-  agent -- "/mcp · 63 tools" --> gate
+  agent -- "/mcp · 99 tools" --> gate
   script -- "/api" --> gate
 
   ops -- "live events" --> you
@@ -180,7 +209,7 @@ Projects, uploads, exports and settings live in `data/`, which is not committed.
 | [Transcription](docs/TRANSCRIPTION.md) | Local Whisper, cloud providers, fixing captions |
 | [Voice and AI clips](docs/VOICE.md) | Narration and voice cloning, importing generated clips by link |
 | [AI agent](docs/AGENT.md) | The chat in the editor, providers and keys, plans, reviewing its changes |
-| [MCP server](docs/MCP.md) | Connect an AI client; the 63 tools; example prompts |
+| [MCP server](docs/MCP.md) | Connect an AI client; the 99 tools; example prompts |
 | [REST API](docs/API.md) | Endpoints and edit operations |
 | [Use it from anywhere](docs/REMOTE.md) | A private address on your own domain through a Cloudflare Tunnel |
 | [Architecture](docs/ARCHITECTURE.md) | Diagrams of the logic and the infrastructure |

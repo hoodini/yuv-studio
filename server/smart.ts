@@ -80,8 +80,9 @@ export async function detectFaces(asset: Asset, from: number, to: number, update
  * keyframes that follow the face. Clips that are picture-in-picture or already animated are left alone.
  */
 export async function autoReframe(projectId: string, width: number, height: number, update: Update) {
-  let p = loadProject(projectId);
-  if (width !== p.width || height !== p.height) p = mutate(projectId, (d) => (reshapeProject(d, width, height, 'fill'), d));
+  // Always fill, also when the project already has this size: a landscape video placed whole in a vertical project
+  // (the upload made a vertical project, the video shown small over a blurred copy) is taken to cover the frame.
+  const p = mutate(projectId, (d) => (reshapeProject(d, width, height, 'fill'), d));
   const main = p.tracks.filter((t) => t.kind === 'video').pop();
   if (!main) throw Object.assign(new Error('There is no video on the timeline.'), { status: 400 });
   const clips = main.clips.filter((c) => c.type === 'video' && !c.keyframes?.length);

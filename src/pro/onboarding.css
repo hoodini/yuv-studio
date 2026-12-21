@@ -1,0 +1,275 @@
+/* PRO: a customer's onboarding (Neon Studio v5: studio black, cyan, violet; the preview in the customer's colours). */
+.dialog.wide.onboarding {
+  width: min(980px, calc(100vw - 32px));
+  max-width: none;
+}
+.ob-steps {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ob-steps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: calc(14px * var(--ts, 1));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ob-steps b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+}
+.ob-steps .on button {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--cyan);
+}
+.ob-steps .on b,
+.ob-steps .done b {
+  background: var(--cyan);
+  color: #08080c;
+}
+.ob-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 22px;
+  align-items: start;
+}
+.ob-form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.ob-field {
+  display: grid;
+  gap: 6px;
+  font-size: calc(14px * var(--ts, 1));
+  color: var(--ink-2);
+}
+.ob-field textarea {
+  resize: vertical;
+  border-radius: 16px;
+  padding: 10px 14px;
+  line-height: 1.5;
+}
+.ob-row {
+  display: flex;
+  gap: 18px;
+}
+.ob-field input[type='color'],
+.ob-swatches input[type='color'] {
+  width: 44px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+.ob-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ob-swatches button {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.ob-swatches button.on {
+  box-shadow: 0 0 0 2px #08080c, 0 0 0 4px var(--cyan);
+}
+.ob-drop {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 22px;
+  border-radius: 20px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.2);
+  color: var(--ink-2);
+  cursor: pointer;
+  text-align: center;
+}
+.ob-drop:hover {
+  border-color: var(--cyan);
+  color: var(--ink);
+}
+.ob-drop img,
+.ob-drop video {
+  max-width: 220px;
+  max-height: 140px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.ob-drop.tall img,
+.ob-drop.tall video {
+  max-height: 240px;
+}
+.ob-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ob-gap {
+  flex: 1;
+}
+
+/* The preview: a small 9:16 frame in the customer's colours. */
+.ob-preview {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+}
+.ob-phone {
+  position: relative;
+  width: 240px;
+  aspect-ratio: 9 / 16;
+  border-radius: 22px;
+  overflow: hidden;
+  background: radial-gradient(120% 70% at 50% 35%, #4a4f63 0%, #262a38 45%, #12141c 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  font-family: 'Assistant', sans-serif;
+}
+.ob-logo {
+  position: absolute;
+  width: 26%;
+  max-height: 16%;
+  object-fit: contain;
+  top: 4%;
+  left: 4%;
+}
+.ob-logo.tr {
+  left: auto;
+  right: 4%;
+}
+.ob-logo.bl {
+  top: auto;
+  bottom: 4%;
+}
+.ob-logo.br {
+  top: auto;
+  bottom: 4%;
+  left: auto;
+  right: 4%;
+}
+.ob-hook {
+  position: absolute;
+  top: 15%;
+  left: 8%;
+  right: 8%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--ob-primary);
+  color: var(--ob-dark);
+  font: 700 22px/1 'Karantina', sans-serif;
+  text-align: center;
+}
+.ob-bubble {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ob-dark) 82%, transparent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ob-cap {
+  position: absolute;
+  top: 64%;
+  left: 6%;
+  right: 6%;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.ob-cap b {
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--ob-hl);
+  color: var(--ob-hlt);
+  text-shadow: none;
+}
+.ob-cap.p-glass,
+.ob-cap.p-night {
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: rgba(10, 10, 20, 0.55);
+}
+.ob-cap.p-bold {
+  -webkit-text-stroke: 1px #000;
+}
+.ob-credit {
+  position: absolute;
+  bottom: 6%;
+  left: 6%;
+  right: 6%;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+.ob-credit b {
+  color: var(--ob-primary);
+  font-size: 18px;
+  font-weight: 800;
+}
+.ob-credit i {
+  width: 60%;
+  height: 2px;
+  background: var(--ob-primary);
+}
+.ob-credit small {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: pre-line;
+}
+
+@media (max-width: 760px) {
+  .ob-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ob-preview {
+    position: static;
+    order: -1;
+  }
+  .ob-phone {
+    width: 180px;
+  }
+}
+
+/* Phones: every step stays in sight; only the current one shows its name, the others their number. */
+@media (max-width: 560px) {
+  .ob-steps {
+    justify-content: space-between;
+  }
+  .ob-steps li:not(.on) button span {
+    display: none;
+  }
+  .ob-steps li:not(.on) button {
+    padding: 6px;
+  }
+}

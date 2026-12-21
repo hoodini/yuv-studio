@@ -2809,6 +2809,109 @@ html[lang='en'] .about-who strong {
     inset 0 0 0 1.5px rgba(93, 225, 238, 0.55),
     0 14px 40px rgba(0, 0, 0, 0.5);
 }
+/* The one-time question about usage measurement (ConsentBanner.tsx): a quiet card at the bottom, never blocking. */
+.consent {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  inset-inline-start: 14px;
+  z-index: 2900;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(460px, calc(100vw - 28px));
+  padding: 16px;
+  border-radius: 24px;
+  background: #14141d;
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(122, 107, 255, 0.45),
+    0 18px 50px rgba(0, 0, 0, 0.55);
+}
+.consent > svg {
+  color: var(--cyan-2);
+  flex: none;
+  margin-top: 2px;
+}
+.consent-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  font-size: calc(14px * var(--ts, 1));
+  line-height: 1.5;
+  color: #b9b9c9;
+}
+.consent-text b {
+  color: #fff;
+  font-size: calc(15px * var(--ts, 1));
+}
+.consent-text ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+.consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+.consent-actions .pill-white,
+.consent-actions .pill-ghost {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.consent-actions .link-btn {
+  margin-inline-end: auto;
+}
+/* The thumbs after an automatic edit (RateEdit.tsx). */
+.rate-edit {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2950;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 10px 8px 16px;
+  border-radius: 24px;
+  background: #14141d;
+  color: #fff;
+  font-weight: 600;
+  font-size: calc(14px * var(--ts, 1));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(93, 225, 238, 0.45),
+    0 14px 40px rgba(0, 0, 0, 0.5);
+}
+.rate-edit[dir='rtl'] {
+  padding: 8px 16px 8px 10px;
+}
+.rate-why {
+  display: grid;
+  gap: 8px;
+}
+.rate-why > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rate-why .chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-weight: 600;
+}
+.rate-why .chip:hover {
+  background: rgba(93, 225, 238, 0.2);
+}
 .update-banner[dir='rtl'] {
   padding: 8px 16px 8px 8px;
 }
@@ -4250,6 +4353,12 @@ input[type='search'] {
   border-color: var(--cyan);
   color: var(--ink);
 }
+.a11y-sub {
+  display: block;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
 .a11y-row {
   display: flex;
   align-items: center;
@@ -4955,5 +5064,157 @@ input[type='search'] {
   .insp-body {
     padding: 10px;
     gap: 8px;
+  }
+}
+
+/* ---------- phone width (the full editor opened on a phone) ----------
+   The side bar took a third of the width and, standing above the editor, covered every dialog.
+   Here it becomes a bottom tab bar that scrolls sideways, and it steps aside while a dialog is open. */
+@media (max-width: 760px) {
+  /* Anything wider than the phone widened the layout viewport, and every fixed layer (the dialog's veil, the sky)
+     grew with it: the export window opened half off the screen. */
+  html,
+  body {
+    overflow-x: clip;
+  }
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .shell > .app {
+    grid-row: 1;
+  }
+  .side,
+  .side.folded {
+    grid-row: 2;
+    width: 100%;
+    max-width: none;
+    flex-direction: row;
+    gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-inline-end: 0;
+    border-top: 1px solid var(--line);
+  }
+  .side::-webkit-scrollbar {
+    display: none;
+  }
+  /* The bar has no room for the brand, the spacer or the fold button. */
+  .side-brand,
+  .side-gap,
+  .side > .nav:last-child {
+    display: none;
+  }
+  .side .nav,
+  .side.folded .nav {
+    flex: 1 0 auto;
+    width: auto;
+    min-width: 68px;
+    min-height: 54px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 8px;
+    border-radius: 14px;
+    font-size: calc(11.5px * var(--ts, 1));
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .side .nav svg {
+    width: 20px;
+    height: 20px;
+  }
+  /* The editor: five side-by-side columns left the stage 0px wide on a phone. Here it is one scrolling column:
+     the picture first, then the timeline, then the tools and the settings of what is selected. */
+  .shell > .app {
+    height: auto;
+    min-height: 100%;
+    overflow-y: auto;
+    grid-template-rows: auto auto auto auto !important;
+    padding: 10px 10px 16px;
+    scrollbar-width: none;
+  }
+  .shell > .app::-webkit-scrollbar {
+    display: none;
+  }
+  .app > .splitter,
+  .workspace > .splitter {
+    display: none !important;
+  }
+  /* The workspace's parts join the page's own column, so the timeline can sit right under the picture. */
+  .shell > .app {
+    grid-template-columns: minmax(0, 1fr) !important;
+    row-gap: 10px !important;
+  }
+  .workspace {
+    display: contents !important;
+  }
+  .app > * {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+    min-height: auto;
+  }
+  .workspace > * {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+  .app > .topbar {
+    order: 0;
+    margin-bottom: 0 !important;
+  }
+  .workspace > .stage-panel {
+    order: 1;
+    height: min(58vh, 520px);
+  }
+  .app > .tl-slot,
+  .app > .scenes {
+    order: 2;
+  }
+  .workspace > .left-panel {
+    order: 3;
+  }
+  .workspace > .inspector {
+    order: 4;
+  }
+  /* The panels scroll inside themselves, so they need a height of their own. */
+  .workspace > .left-panel,
+  .workspace > .inspector {
+    height: 62vh;
+    max-height: none;
+  }
+  .tl-slot {
+    height: 320px;
+    min-height: 320px;
+  }
+  /* A dialog lives inside the editor's layer, under the bar: hide the bar while one is open. */
+  .shell:has(.scrim) > .side {
+    display: none;
+  }
+  .scrim {
+    padding: 12px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Rows of fields (width, height, fps…) wrap instead of pushing the dialog past the screen. */
+  .dialog .field-row {
+    flex-wrap: wrap;
+  }
+  .dialog .field-row > * {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .dialog,
+  .dialog.wide,
+  .dialog.about {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-height: calc(100dvh - 24px);
+    padding: 18px 16px 22px;
+    gap: 14px;
+  }
+  .dialog h2,
+  html[lang='en'] .dialog h2 {
+    font-size: calc(28px * var(--ts, 1));
   }
 }

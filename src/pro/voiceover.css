@@ -1,0 +1,489 @@
+/* PRO: record your own voice-over, with a teleprompter. Neon Studio v5: studio black, cyan and violet. */
+
+.vo-entry {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 14px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.vo-entry .hint {
+  font-size: calc(14px * var(--ts, 1));
+  margin: 0;
+}
+.vo-icon-btn.on {
+  color: var(--cyan-2);
+}
+
+/* ---------- the panel: under the stage (docked), in the full-screen stage, or a sheet on the phone ---------- */
+.vo-panel {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 16px;
+  margin-inline: auto;
+  width: min(920px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px 16px;
+  border-radius: 26px;
+  background: rgba(10, 10, 16, 0.92);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 60px rgba(0, 0, 0, 0.55);
+  color: var(--ink);
+  font-family: var(--ui);
+  font-size: calc(15px * var(--ts, 1));
+  overflow: auto;
+  animation: vo-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.vo-panel > * {
+  flex: none;
+}
+/* the teleprompter takes what room is left and scrolls inside; the controls always stay in view */
+.vo-panel > .vo-prompter {
+  flex: 0 1 auto;
+  min-height: 120px;
+  overflow: auto;
+}
+.vo-go-wrap {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.vo-panel.docked {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+}
+.vo-panel.ph-recording {
+  box-shadow: inset 0 0 0 1.5px rgba(93, 225, 238, 0.55), 0 0 0 4px rgba(23, 188, 207, 0.12), 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.vo-panel.ph-paused {
+  box-shadow: inset 0 0 0 1.5px rgba(122, 107, 255, 0.55), 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+@keyframes vo-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.vo-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+}
+.vo-head strong {
+  font-size: calc(16px * var(--ts, 1));
+}
+.vo-grow {
+  flex: 1;
+}
+.vo-time {
+  font: 600 calc(15px * var(--ts, 1))/1 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--cyan-2);
+  letter-spacing: 0.04em;
+}
+.vo-x {
+  flex: none;
+}
+
+/* the recording light: red and breathing while it records, violet and still while paused */
+.vo-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.vo-dot.countdown,
+.vo-dot.recording,
+.vo-dot.rec {
+  background: #ff453a;
+}
+.vo-dot.recording {
+  animation: vo-pulse 1.3s ease-out infinite;
+}
+.vo-dot.paused {
+  background: var(--violet-2);
+}
+.vo-dot.saved {
+  background: var(--cyan);
+}
+@keyframes vo-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 69, 58, 0.6);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(255, 69, 58, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 69, 58, 0);
+  }
+}
+
+/* level meter: segmented, cyan into violet, with a falling peak tick */
+.vo-meter {
+  --lvl: 0;
+  --peak: 0;
+  position: relative;
+  flex: none;
+  width: 132px;
+  height: 10px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+  mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+}
+.vo-meter::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--lvl) * 100%);
+  background: linear-gradient(90deg, var(--cyan) 0, var(--cyan-2) 55%, var(--violet-2) 100%);
+  background-size: 132px 100%;
+}
+.vo-meter::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--peak) * 100% - 2px);
+  width: 3px;
+  background: #fff;
+  opacity: calc(var(--peak) * 4);
+}
+
+.vo-error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(122, 107, 255, 0.14);
+  color: #fff;
+  font-size: calc(15px * var(--ts, 1));
+  line-height: 1.45;
+}
+
+/* ---------- teleprompter ---------- */
+.vo-prompter {
+  display: grid;
+  gap: 8px;
+  padding: 14px 18px 16px;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.vo-prompter.vo-empty {
+  color: var(--ink-2);
+  font: 600 calc(18px * var(--ts, 1))/1.45 'Assistant', sans-serif;
+  text-align: center;
+}
+.vo-src {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.vo-soon {
+  color: var(--cyan-2);
+}
+.vo-line {
+  margin: 0;
+  font: 700 clamp(28px, 1.2vw + 20px, 42px) / 1.32 'Assistant', sans-serif;
+  unicode-bidi: plaintext;
+}
+.vo-w {
+  color: rgba(255, 255, 255, 0.4);
+  transition: color 0.25s ease, text-shadow 0.25s ease;
+}
+.vo-w.done {
+  color: #fff;
+}
+.vo-w.now {
+  color: var(--cyan-2);
+  text-shadow: 0 0 22px rgba(93, 225, 238, 0.5);
+}
+.vo-line.waiting .vo-w {
+  color: rgba(255, 255, 255, 0.72);
+}
+.vo-bar {
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.vo-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), var(--violet-2));
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+.vo-bar[dir='rtl'] i {
+  transform-origin: right center;
+  background: linear-gradient(270deg, var(--cyan), var(--violet-2));
+}
+.vo-next {
+  margin: 0;
+  font: 600 clamp(18px, 0.6vw + 14px, 22px) / 1.4 'Assistant', sans-serif;
+  color: var(--muted);
+  unicode-bidi: plaintext;
+}
+
+/* ---------- options and actions ---------- */
+.vo-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.vo-options .seg {
+  flex: none;
+}
+.vo-options .seg button {
+  padding: 8px 16px;
+  font-size: calc(15px * var(--ts, 1));
+}
+.vo-panel .check-row {
+  align-items: center;
+  font-size: calc(15px * var(--ts, 1));
+  color: var(--ink);
+  cursor: pointer;
+}
+.vo-panel .hint {
+  margin: 0;
+  font-size: calc(14px * var(--ts, 1));
+}
+.vo-options .hint {
+  flex-basis: 100%;
+}
+.vo-mic {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  min-width: 0;
+}
+.vo-mic select,
+.vo-cap-row select {
+  width: auto;
+  max-width: 260px;
+  font-size: calc(15px * var(--ts, 1));
+}
+.vo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vo-actions .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(15px * var(--ts, 1));
+}
+.vo-go .vo-dot {
+  width: 11px;
+  height: 11px;
+}
+
+/* ---------- saving and saved ---------- */
+.vo-progress {
+  display: grid;
+  gap: 8px;
+  font-size: calc(15px * var(--ts, 1));
+  color: var(--ink-2);
+}
+.vo-track {
+  height: 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+.vo-track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--cyan), var(--violet-2));
+  transform-origin: left center;
+  transition: transform 0.2s linear;
+}
+[dir='rtl'] .vo-track i {
+  transform-origin: right center;
+}
+.vo-track i.busy {
+  width: 35%;
+  animation: vo-slide 1.1s ease-in-out infinite;
+}
+@keyframes vo-slide {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.vo-saved {
+  display: grid;
+  gap: 10px;
+}
+.vo-saved > p {
+  margin: 0;
+  font-size: calc(15px * var(--ts, 1));
+  line-height: 1.5;
+}
+.vo-saved > p svg {
+  color: var(--cyan-2);
+  vertical-align: -3px;
+}
+.vo-cap-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.vo-cap-row .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(15px * var(--ts, 1));
+}
+.vo-ok {
+  margin: 0;
+  color: var(--cyan-2);
+  font-weight: 700;
+}
+
+/* ---------- 3-2-1 ---------- */
+.vo-count {
+  position: absolute;
+  inset: 0;
+  z-index: 41;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(8, 8, 12, 0.55), rgba(8, 8, 12, 0.2) 70%);
+}
+.vo-count-ring {
+  position: relative;
+  width: 190px;
+  height: 190px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(8, 8, 12, 0.6);
+  box-shadow: 0 0 60px rgba(23, 188, 207, 0.35);
+  animation: vo-pop 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.vo-count-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 5px;
+  background: conic-gradient(var(--cyan-2) var(--sweep, 360deg), rgba(255, 255, 255, 0.1) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: vo-sweep 1s linear both;
+}
+.vo-count-ring span {
+  font: 700 calc(108px * var(--ts, 1))/1 'Assistant', sans-serif;
+  color: #fff;
+}
+@property --sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 360deg;
+}
+@keyframes vo-sweep {
+  from {
+    --sweep: 360deg;
+  }
+  to {
+    --sweep: 0deg;
+  }
+}
+@keyframes vo-pop {
+  0% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.94);
+    opacity: 1;
+  }
+}
+
+/* ---------- phone: a sheet at the bottom of the screen, over the tabs ---------- */
+html.m-mode .vo-panel {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: auto;
+  max-height: 64vh;
+  margin: 0;
+  border-radius: 26px 26px 0 0;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  z-index: 60;
+}
+html.m-mode .vo-line {
+  font-size: calc(26px * var(--ts, 1));
+}
+html.m-mode .vo-meter {
+  width: 96px;
+}
+html.m-mode .vo-count-ring {
+  width: 130px;
+  height: 130px;
+}
+html.m-mode .vo-count-ring span {
+  font-size: calc(72px * var(--ts, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vo-panel,
+  .vo-count-ring,
+  .vo-count-ring::before,
+  .vo-dot.recording,
+  .vo-track i.busy {
+    animation: none;
+  }
+  .vo-w,
+  .vo-track i {
+    transition: none;
+  }
+}
+.vo-actions:empty {
+  display: none;
+}
+
+/* the mic by the play button: red and pulsing while it records */
+.icon-btn.vo-transport.rec {
+  background: #e5484d;
+  color: #fff;
+  animation: vo-pulse 1.2s ease-in-out infinite;
+}
+.icon-btn.vo-transport.count {
+  background: rgba(229, 72, 77, 0.35);
+  color: #fff;
+}
+@keyframes vo-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgba(229, 72, 77, 0.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn.vo-transport.rec {
+    animation: none;
+  }
+}

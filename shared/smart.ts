@@ -150,7 +150,17 @@ export function followKeyframes(p: Project, asset: Pick<Asset, 'width' | 'height
   });
   const kf = (t: number, x: number, ease: Keyframe['ease']): Keyframe => ({ t: Math.max(0, Math.round(t * 1000) / 1000), x, y: 0.5, scale, rotation: 0, opacity, ease });
   if (!med.length) return [kf(0, 0.5, 'linear')];
-  const DEAD = 0.07; // the face may wander this far (fraction of the source width) before the camera moves
+  // A speaker who stays in place (a talk to the camera): the frame locks on the middle of where the face is, dead
+  // centre, and never drifts. Following every small move left the face far to one side between moves.
+  const us = med.map((s) => s.u).sort((a, b) => a - b);
+  const mid = us[Math.floor(us.length / 2)];
+  const spread = us[Math.floor(us.length * 0.9)] - us[Math.floor(us.length * 0.1)];
+  // "Stays in place" is measured on the screen: a spread of a tenth of the frame width (a share of the much wider
+  // source let the face sit 5-8% off centre).
+  if (spread * Math.max(1, over) < 0.1) return [kf(0, xFor(mid), 'linear')];
+  // The face may wander this far before the camera moves: 6% of the FRAME width (a share of the source width, which
+  // is much wider than the frame in a vertical crop, let it drift a fifth of the screen off centre).
+  const DEAD = 0.06 / Math.max(1, over);
   const GLIDE = 0.7;
   let cur = med[0].u;
   const out: Keyframe[] = [kf(0, xFor(cur), 'linear')];

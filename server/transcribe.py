@@ -97,7 +97,13 @@ def main():
             for w in seg.words or []:
                 text = w.word.strip()
                 if text:
-                    words.append({"t0": round(w.start, 3), "t1": round(w.end, 3), "text": text})
+                    # ns: how sure Whisper is that this stretch held no speech; the studio uses it to drop
+                    # phrases Whisper invents in silence or under music ("thank you", laughter).
+                    ns = getattr(seg, "no_speech_prob", None)
+                    word = {"t0": round(w.start, 3), "t1": round(w.end, 3), "text": text}
+                    if ns is not None:
+                        word["ns"] = round(float(ns), 3)
+                    words.append(word)
             if info.duration:
                 print(f"PROGRESS {min(1.0, seg.end / info.duration):.3f}", flush=True)
         return words, info

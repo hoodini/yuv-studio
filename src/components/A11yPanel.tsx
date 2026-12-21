@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Accessibility, X } from 'lucide-react';
 import { type A11y, TEXT_SIZES, loadA11y, saveA11y } from '../a11y';
+import { consent, forgetMe, setConsent } from '../analytics';
 import { useT } from '../i18n';
+import { useStore } from '../store';
 
 /** One on/off setting. Declared outside the panel so a change does not remount it (and lose the keyboard focus). */
 function Switch({ on, label, hint, onChange }: { on: boolean; label: string; hint: string; onChange: (v: boolean) => void }) {
@@ -23,6 +25,7 @@ export function A11yButton({ className = 'pill' }: { className?: string }) {
   const L = (he: string, en: string) => (isHe ? he : en);
   const [open, setOpen] = useState(false);
   const [a, setA] = useState<A11y>(loadA11y);
+  const [measured, setMeasured] = useState(() => consent() === 'yes');
   const first = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const set = (patch: Partial<A11y>) => {
@@ -32,6 +35,8 @@ export function A11yButton({ className = 'pill' }: { className?: string }) {
   };
   useEffect(() => {
     if (!open) return;
+    // The banner or another tab may have changed it since this panel was made.
+    setMeasured(consent() === 'yes');
     first.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (setOpen(false), opener.current?.focus());
     window.addEventListener('keydown', onKey);
@@ -72,6 +77,29 @@ export function A11yButton({ className = 'pill' }: { className?: string }) {
             <Switch on={a.calm} label={L('פחות תנועה', 'Less motion')} hint={L('בלי אנימציות ומעברים בממשק', 'No animations or transitions in the interface')} onChange={(v) => set({ calm: v })} />
             <Switch on={a.big} label={L('כפתורים גדולים', 'Larger buttons')} hint={L('קל יותר ללחוץ, בעכבר ובמגע', 'Easier to press, with a mouse or by touch')} onChange={(v) => set({ big: v })} />
             <p className="hint">{L('ההגדרות נשמרות בדפדפן הזה. הטקסט שבתוך הסרטון עצמו לא משתנה.', 'The settings are kept in this browser. The text inside the video itself does not change.')}</p>
+            <b className="a11y-sub">{L('פרטיות', 'Privacy')}</b>
+            <Switch
+              on={measured}
+              label={L('מדידת שימוש אנונימית', 'Anonymous usage measurement')}
+              hint={L('על מה לוחצים ואיפה נתקעים. אף פעם לא הסרטונים, הטקסטים או השמות שלכם.', 'What gets clicked and where people get stuck. Never your videos, text or names.')}
+              onChange={(v) => (setConsent(v ? 'yes' : 'no'), setMeasured(v))}
+            />
+            <button
+              type="button"
+              className="link-btn"
+              data-track="privacy.forget"
+              onClick={async () => {
+                setMeasured(false);
+                try {
+                  await forgetMe();
+                  useStore.getState().notify(L('נמחק כל מה שנמדד על הדפדפן הזה, והמדידה כבויה', 'Everything measured about this browser was deleted, and measuring is off'));
+                } catch {
+                  useStore.getState().notify(L('המדידה כבויה, אבל המחיקה לא הצליחה. נסו שוב בעוד רגע.', 'Measuring is off, but the deletion failed. Try again in a moment.'));
+                }
+              }}
+            >
+              {L('מחקו את כל מה שנמדד עליי', 'Delete everything measured about me')}
+            </button>
           </div>
         </div>
       )}

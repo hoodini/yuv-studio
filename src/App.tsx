@@ -536,8 +536,6 @@ export function App() {
         </>
       )}
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
-      {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
-      {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} />}
       {autoEdit && pro?.EditForMe && (
         <pro.EditForMe
           projectId={project.id}
@@ -556,15 +554,19 @@ export function App() {
       {review && pro?.ShortsWizard && <pro.ShortsWizard onClose={() => setReview(false)} />}
       <AgentFx />
       <UploadStatus />
-      {showApi && <ApiDialog onClose={() => setShowApi(false)} />}
-      {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
       {dragging && <div className="drop-veil">{t('dropHere')}</div>}
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
     </div>
+    {/* Windows the side bar opens live beside the editor, not in it: the editor is hidden on the home screen, and
+        they opened there invisible (the costs, publishing, agents and about windows did nothing from home). */}
+    {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
+    {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} />}
+    {showApi && <ApiDialog onClose={() => setShowApi(false)} />}
+    {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
+    {toast && (
+      <div className="toast" role="status">
+        {toast}
+      </div>
+    )}
    </div>
   );
 }

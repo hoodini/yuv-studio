@@ -1,0 +1,272 @@
+/* PRO: the publishing center and the approve box (Neon Studio v5: studio black, cyan, violet). */
+/* .dialog.wide.publish-center: ".dialog.wide" (720px) loads later and won over ".dialog.publish-center". */
+.dialog.wide.publish-center {
+  width: min(900px, calc(100vw - 32px));
+  max-width: none;
+}
+.publish-center h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pc-rule {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 6px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: rgba(23, 188, 207, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(93, 225, 238, 0.3);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 600;
+}
+.pc-rule svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--cyan-2);
+}
+.pc-nets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.pc-net {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--panel-2, #1d1d26);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  min-width: 0;
+}
+.pc-net.soon {
+  opacity: 0.7;
+}
+.pc-net-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pc-net-head b {
+  font-size: calc(16px * var(--ts, 1));
+}
+.pc-net-head button,
+.pc-bot button,
+.pc-slots button,
+.publish-center .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.pc-soon {
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 700;
+  color: var(--violet-2);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(122, 107, 255, 0.14);
+}
+.pc-net .hint {
+  margin: 0;
+  font-size: calc(13.5px * var(--ts, 1));
+}
+.pc-setup {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.pc-setup .pill {
+  justify-self: start;
+}
+.pc-acc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(23, 188, 207, 0.1);
+  font-weight: 600;
+}
+.pc-acc span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pc-acc.broken {
+  background: rgba(255, 199, 78, 0.1);
+}
+.pc-test {
+  margin-top: 10px;
+  font-size: calc(14px * var(--ts, 1));
+}
+.pc-test summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.pc-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.pc-slots {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.pc-slot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pc-slot select,
+.pc-slot input,
+.pc-defaults select,
+.ap-box select,
+.ap-box input {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--panel-2, #1d1d26);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  font: inherit;
+  font-size: calc(15px * var(--ts, 1));
+}
+.publish-center section > .pill.strong {
+  margin-top: 10px;
+}
+.pc-bot {
+  display: grid;
+  gap: 10px;
+}
+.pc-bot p {
+  margin: 0;
+}
+.pc-on {
+  color: #3ee6a2;
+}
+.pc-bot a {
+  color: var(--cyan-2);
+}
+.pc-pair {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.pc-pair code {
+  overflow-wrap: anywhere;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #08080c;
+  color: var(--cyan-2);
+  font: 600 calc(15px * var(--ts, 1)) 'JetBrains Mono', monospace;
+  user-select: all;
+}
+.pc-pair a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pc-defaults {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pc-queue {
+  display: grid;
+  gap: 8px;
+}
+.pc-post {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--panel-2, #1d1d26);
+}
+.pc-post img,
+.pc-noimg {
+  width: 54px;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #08080c;
+  flex: none;
+}
+.pc-post-body {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.pc-st {
+  font-size: calc(13.5px * var(--ts, 1));
+  color: var(--cyan-2);
+  font-weight: 600;
+}
+.s-failed .pc-st,
+.s-partly .pc-st {
+  color: #ffc74e;
+}
+.s-cancelled {
+  opacity: 0.55;
+}
+.pc-dlv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(13.5px * var(--ts, 1));
+}
+.pc-dlv a {
+  color: var(--cyan-2);
+  display: inline-flex;
+}
+.pc-dlv.d-failed {
+  color: #ffc74e;
+}
+.pc-dlv small {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* The approve box on a clip (ShortsWizard): approve; the defaults decide, or choose here */
+.ap-box {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(23, 188, 207, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(93, 225, 238, 0.25);
+  font-size: calc(14px * var(--ts, 1));
+}
+.ap-box .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+.ap-box .ok {
+  color: var(--cyan-2);
+  font-weight: 700;
+}
+.ap-box button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+}
+@media (max-width: 640px) {
+  .pc-nets {
+    grid-template-columns: 1fr;
+  }
+}

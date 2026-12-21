@@ -8,6 +8,7 @@ import { clamp, clipEnd, projectDuration } from './types';
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 const HEB = /[֐-׿]/;
 const LTR_WORD = /^[^֐-׿]*[A-Za-z0-9][^֐-׿]*$/;
+const BIDI_MARKS = /[‎‏‪-‮⁦-⁩﻿]/g;
 
 export interface Box {
   cx: number;
@@ -93,7 +94,8 @@ export function drawTextItem(ctx: Ctx, item: TextItem, W: number, H: number, loc
   const fontPx = Math.max(4, style.fontSize * k);
   const raw = clip.text || '';
   const rtl = HEB.test(raw);
-  const up = (s: string) => (style.uppercase ? s.toUpperCase() : s);
+  // Invisible direction marks are dropped: the layout below orders the words itself.
+  const up = (s: string) => (style.uppercase ? s.toUpperCase() : s).replace(BIDI_MARKS, '');
   const paragraphs: string[][] = clip.words?.length ? [clip.words.map((w) => up(w.text))] : raw.split('\n').map((l) => up(l).split(/\s+/).filter(Boolean));
 
   ctx.save();
@@ -228,6 +230,9 @@ export function drawTextItem(ctx: Ctx, item: TextItem, W: number, H: number, loc
       const y = -blockH / 2 + w.line * lineH + lineH / 2;
       const x = rtl ? w.x + w.w : w.x;
       const isActive = w.index === active && style.highlight !== 'none' && style.highlight !== 'reveal';
+      // An English word inside a Hebrew line is drawn left to right, so its own punctuation stays on its side
+      // ("Studio," and not ",Studio"). textAlign is 'right' or 'left', not start/end, so x does not move.
+      (ctx as any).direction = rtl && !LTR_WORD.test(text) ? 'rtl' : 'ltr';
       if (pass === 'box') {
         if (isActive && style.highlight === 'box') {
           ctx.fillStyle = style.highlightColor;

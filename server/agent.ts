@@ -204,7 +204,35 @@ export async function completeText(system: string, user: string, signal?: AbortS
  * has no way to pull in files or send data out. The user imports media themself; the agent uses what is in the project.
  */
 // save_brand changes the brand kits of every project (and can read an image from another project), so it stays with the user.
-const HIDDEN = new Set(['list_projects', 'create_project', 'list_templates', 'save_template', 'save_brand', 'clone_voice', 'import_media', 'import_media_url', 'search_stock', 'add_stock']);
+// The same for customers and house styles (they change every later edit of that customer, and read files from other
+// projects), deleting a project, making new projects, and installing fonts from the internet.
+const HIDDEN = new Set([
+  'list_projects',
+  'create_project',
+  'list_templates',
+  'save_template',
+  'save_brand',
+  'clone_voice',
+  'import_media',
+  'import_media_url',
+  'search_stock',
+  'add_stock',
+  'delete_project',
+  'add_google_font',
+  'list_clients',
+  'get_client',
+  'create_client',
+  'update_client',
+  'set_house_style',
+  'save_look_from_project',
+  'clear_look',
+  'set_style_outro',
+  'make_video',
+  'list_jobs',
+  // Standing rules for every future edit: the agent proposes one with remember_rule and the user approves it.
+  'set_taste',
+  'add_taste_note',
+]);
 interface ToolDef {
   name: string;
   description: string;

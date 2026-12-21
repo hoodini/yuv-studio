@@ -1,0 +1,170 @@
+.dialog.efm {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+}
+.efm h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.efm h2 svg {
+  color: #5de1ee;
+}
+.efm-plan {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(23, 188, 207, 0.1), rgba(122, 107, 255, 0.1));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.efm-plan strong {
+  font-size: calc(18px * var(--ts, 1));
+}
+.efm-plan p {
+  margin: 0;
+}
+.linkish {
+  all: unset;
+  cursor: pointer;
+  color: #5de1ee;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.linkish:focus-visible {
+  outline: 2px solid #5de1ee;
+  outline-offset: 2px;
+}
+.efm-context,
+.efm-field {
+  display: grid;
+  gap: 6px;
+}
+.efm-context span,
+.efm-field > span {
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 700;
+  color: #b9b9c9;
+}
+.efm-context textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 16px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font: inherit;
+  resize: vertical;
+}
+.efm-run {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 18px;
+  border-radius: 22px;
+  text-align: center;
+}
+.efm-run strong {
+  font-size: calc(28px * var(--ts, 1));
+}
+.efm-taste {
+  display: grid;
+  gap: 14px;
+}
+.efm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.efm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+.efm-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: calc(13px * var(--ts, 1));
+}
+.efm-list li span {
+  flex: 1;
+  min-width: 0;
+}
+.efm-add {
+  display: flex;
+  gap: 6px;
+}
+.efm-add .text-input {
+  flex: 1;
+  min-width: 0;
+}
+.efm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* The house style picker: each brand kit as a chip with its logo. */
+.efm-styles .chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.efm-styles img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+/* The style's fixed end slide: a thumbnail, a line, and a button to add or replace it. */
+.efm-outro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: calc(13px * var(--ts, 1));
+  color: var(--ink-2);
+}
+.efm-outro img,
+.efm-outro video {
+  width: 72px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
+}
+.efm-outro span {
+  flex: 1;
+  min-width: 0;
+}
+.efm-outro label {
+  cursor: pointer;
+  flex: none;
+}
+
+/* Phones: a long sentence next to a button gets the full width; the button goes under it. */
+@media (max-width: 560px) {
+  .efm-outro {
+    flex-wrap: wrap;
+  }
+  .efm-outro span {
+    flex: 1 1 60%;
+  }
+  .efm-outro > button {
+    flex: 1 1 100%;
+  }
+}

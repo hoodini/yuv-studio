@@ -1,0 +1,486 @@
+/* PRO: the dashboard: every project and the usage analytics (Neon Studio v5: studio black, cyan, violet). */
+/* .dialog.wide.dashboard: ".dialog.wide" (720px) loads later and won over ".dialog.dashboard", leaving it narrow. */
+.dialog.wide.dashboard {
+  width: min(1180px, calc(100vw - 32px));
+  max-width: none;
+  align-content: start;
+  min-height: min(720px, calc(100vh - 40px));
+}
+.dashboard h3 {
+  margin: 0;
+}
+.dashboard section {
+  display: grid;
+  gap: 10px;
+}
+.db-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.db-bar .seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.db-search {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+}
+.db-search .text-input {
+  flex: 1;
+  min-width: 0;
+}
+.db-sort {
+  margin: 0;
+}
+
+/* the grid of projects */
+.db-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+}
+.db-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 10px;
+  border-radius: 18px;
+  background: var(--panel-2, #1d1d26);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  min-width: 0;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+.db-card:hover {
+  box-shadow: inset 0 0 0 1px rgba(93, 225, 238, 0.45);
+  transform: translateY(-2px);
+}
+.db-card.current {
+  box-shadow: inset 0 0 0 2px var(--violet-2);
+}
+.db-open {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  min-width: 0;
+}
+.db-open:disabled {
+  cursor: progress;
+}
+.db-open:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+.db-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0d0d13;
+  color: var(--muted);
+}
+.db-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.db-chip {
+  position: absolute;
+  inset-block-end: 6px;
+  inset-inline-start: 6px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(8, 8, 12, 0.78);
+  color: #fff;
+  font: 600 calc(13px * var(--ts, 1))/1.2 'JetBrains Mono', monospace;
+}
+.db-chip.end {
+  inset-inline-start: auto;
+  inset-inline-end: 6px;
+}
+.db-busy {
+  position: absolute;
+  color: var(--cyan-2);
+}
+.db-open strong {
+  font-size: calc(15px * var(--ts, 1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.db-meta {
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+}
+.db-cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: calc(13px * var(--ts, 1));
+  color: var(--ink-2);
+}
+.db-cost b {
+  font-size: calc(17px * var(--ts, 1));
+  color: var(--cyan-2);
+  direction: ltr;
+}
+.db-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  font-size: calc(13px * var(--ts, 1));
+}
+.db-unknown {
+  color: var(--violet-2);
+  font-weight: 600;
+}
+.db-dim {
+  color: var(--muted);
+}
+.db-est {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 600;
+  color: var(--violet-2);
+  box-shadow: inset 0 0 0 1px rgba(122, 107, 255, 0.5);
+  white-space: nowrap;
+}
+
+/* analytics */
+.db-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.db-stat {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--panel-2, #1d1d26);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.db-stat span {
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 600;
+}
+.db-stat b {
+  font-size: calc(26px * var(--ts, 1));
+  line-height: 1.1;
+  text-align: start;
+}
+.db-stat:first-child b {
+  color: var(--cyan-2);
+}
+.db-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.db-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  height: 170px;
+  padding: 12px 12px 6px;
+  border-radius: 18px;
+  background: var(--panel-2, #1d1d26);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.db-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 1fr 16px;
+  gap: 4px;
+  justify-items: center;
+}
+.db-track {
+  width: 100%;
+  max-width: 34px;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 6px 6px 2px 2px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.db-fill {
+  width: 100%;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, var(--cyan-2), var(--violet-2));
+}
+.db-fill.unknown {
+  background: repeating-linear-gradient(45deg, rgba(122, 107, 255, 0.7) 0 4px, transparent 4px 8px);
+}
+.db-col:hover .db-fill {
+  filter: brightness(1.25);
+}
+.db-col span {
+  font: 500 calc(13px * var(--ts, 1))/1 'JetBrains Mono', monospace;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.db-table-wrap {
+  overflow-x: auto;
+  border-radius: 18px;
+  background: var(--panel-2, #1d1d26);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.db-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(13px * var(--ts, 1));
+}
+.db-table th,
+.db-table td {
+  padding: 9px 14px;
+  text-align: start;
+  white-space: nowrap;
+}
+.db-table th {
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 600;
+}
+.db-table tbody tr {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.db-table td:first-child {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.db-mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: calc(13px * var(--ts, 1));
+}
+.db-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cyan-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.db-link:hover {
+  text-decoration: underline;
+}
+.db-share {
+  display: block;
+  width: 90px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.db-share i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cyan), var(--violet-2));
+}
+
+/* the phone */
+.m-app .dialog.wide.dashboard {
+  width: 100%;
+  min-height: 0;
+}
+@media (max-width: 640px) {
+  .db-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .db-stat b {
+    font-size: calc(22px * var(--ts, 1));
+  }
+}
+
+/* Customers: a card each, with their logo, who speaks, how many projects, and their look. */
+.db-client {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  align-content: start;
+}
+.db-client-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.db-client-head img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  flex: none;
+}
+.db-client-dot {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  background: var(--c, var(--cyan));
+  flex: none;
+}
+.db-client-head > div {
+  display: grid;
+  min-width: 0;
+}
+.db-client-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ---------- Users and usage (UsageInsights.tsx) ---------- */
+.usage-insights {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.usage-insights section {
+  min-width: 0;
+}
+.usage-insights h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ui-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+}
+.ui-bars,
+.ui-funnel {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ui-bars li,
+.ui-funnel li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: calc(13px * var(--ts, 1));
+}
+.ui-bars li > span,
+.ui-funnel li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.ui-bars i,
+.ui-funnel i {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cyan, #17bccf), var(--violet-2, #7a6bff));
+}
+.ui-funnel li {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 3fr) auto;
+  font-size: calc(14px * var(--ts, 1));
+}
+.ui-funnel i {
+  height: 18px;
+}
+.ui-bars b,
+.ui-funnel b {
+  font-variant-numeric: tabular-nums;
+}
+.ui-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ui-form .text-input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.ui-form .hint {
+  width: 100%;
+}
+.db-table td.warn {
+  color: #ffb36b;
+}
+.db-table td.good {
+  color: var(--cyan-2, #5de1ee);
+  font-weight: 700;
+}
+@media (max-width: 560px) {
+  .ui-bars li,
+  .ui-funnel li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ui-bars i,
+  .ui-funnel i {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* Phones: the tab row and the range scroll sideways instead of breaking words; the day chart never pushes the page. */
+.db-bar .seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.db-bar .seg button,
+.usage-insights .seg button {
+  white-space: nowrap;
+  flex: none;
+}
+.db-chart {
+  min-width: 0;
+  overflow: hidden;
+}
+@media (max-width: 560px) {
+  .db-chart {
+    gap: 1px;
+    padding-inline: 8px;
+  }
+}
+.db-client,
+.db-client-head strong,
+.db-client .db-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.db-client-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 560px) {
+  .db-grid.db-clients {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

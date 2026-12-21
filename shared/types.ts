@@ -73,6 +73,8 @@ export interface Word {
   t0: number;
   t1: number;
   text: string;
+  /** Local transcription only: the no-speech probability of the stretch the word came from (0..1). */
+  ns?: number;
 }
 
 export type HighlightMode = 'none' | 'color' | 'box' | 'reveal';

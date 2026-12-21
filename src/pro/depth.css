@@ -1,0 +1,117 @@
+/* PRO: depth titles (TextDepth.tsx in the inspector, DepthTitles.tsx in the Smart tab). Neon Studio v5. */
+.depth-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #0e0e14;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+.depth-seg button {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: #b9b9c9;
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.depth-seg button:hover:not(:disabled):not(.on) {
+  color: #fff;
+  background: rgba(23, 188, 207, 0.1);
+}
+.depth-seg button.on {
+  color: #08080c;
+  background: #fff;
+}
+.depth-seg button:disabled:not(.on) {
+  cursor: default;
+  opacity: 0.5;
+}
+.depth-seg button:focus-visible {
+  outline: 2px solid #5de1ee;
+  outline-offset: 2px;
+}
+.depth-box .hint {
+  margin-top: 8px;
+}
+.depth-pro {
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 700 calc(13px * var(--ts, 1))/1.4 Inter, sans-serif;
+  letter-spacing: 0.06em;
+  color: #08080c;
+  background: linear-gradient(90deg, #17bccf, #7a6bff);
+}
+.depth-card h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.depth-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.depth-list button {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: #14141b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+  font-size: calc(15px * var(--ts, 1));
+}
+.depth-list button:hover {
+  box-shadow: inset 0 0 0 1px #5de1ee;
+}
+.depth-list button:focus-visible {
+  outline: 2px solid #5de1ee;
+  outline-offset: 2px;
+}
+.depth-list b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+}
+.depth-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.depth-tag.behind {
+  color: #5de1ee;
+  background: rgba(23, 188, 207, 0.14);
+}
+.depth-tag.front {
+  color: #b7aeff;
+  background: rgba(122, 107, 255, 0.16);
+}
+.depth-time {
+  color: #8f8fa6;
+  font: 600 calc(13px * var(--ts, 1))/1 Inter, sans-serif;
+}

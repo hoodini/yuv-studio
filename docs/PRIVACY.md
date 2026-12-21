@@ -1,0 +1,40 @@
+# Privacy: what the studio measures, and what it never does
+
+The studio learns how it is used so it can get simpler: which buttons people look for, where they get stuck, which automatic edits they like. It does this without a third party and without ever looking at what you make.
+
+## What is never collected
+
+- Your videos, photos, audio, transcripts, captions, prompts or the text you type.
+- File names, project names, customer names, brand names.
+- Your name, email, IP address or account.
+
+A click is recorded as the button's id (for example `sidebar.export`), never as the text on it, because a button can carry a project name.
+
+## What is collected, and only after you agree
+
+When you open the studio it asks once. If you say no, nothing is sent, ever. If you say yes:
+
+- **An anonymous id**, made at random in your browser. It is not linked to any account.
+- **Screens and clicks**: which window you opened, which button you pressed.
+- **Steps to a finished video**: uploaded, ran an automatic edit, got the result, exported, published. Times and counts only.
+- **Signs of trouble**: a button clicked three times in a second, an error in the page, an undo.
+- **Your thumbs** after an automatic edit, and the reason you chose if it was a thumbs down.
+- **Context**: phone, tablet or computer; the interface language; the country (from the network, never the address).
+- **A/B tests**: which version of a screen you saw, so we can keep the one that works better.
+
+## AI agents (MCP)
+
+When Claude, Codex, Copilot or another agent drives the studio, the studio counts which tool it called, how long it took, whether it worked, and the agent's name. Never the arguments, so never your content.
+
+## Where it goes
+
+- **On our cloud**: to our own server. No Google Analytics, no Meta pixel, no third party.
+- **On your own computer** (the free local edition): into `data/analytics/` on your computer, and nowhere else. It is sent to us only if you turn on "share anonymous usage" in the settings, and you can turn it off at any time.
+
+Events are kept for up to 180 days.
+
+## Your rights
+
+- **Change your mind**: the privacy link at the bottom of the settings turns measuring on or off.
+- **Be forgotten**: "Delete what was recorded about me" removes every event of your anonymous id from the server, at once.
+- **Ask**: open an issue on the studio's GitHub repository.

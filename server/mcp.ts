@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { readFileSync } from 'node:fs';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS, FX_PRESETS, LAYOUTS, SFX, TITLE_PRESETS, TRANSITIONS } from '../shared/presets';
 import { STARTERS } from '../shared/starters';
+import { serverEvent } from './analytics';
 
 const CAPTION_LANG_IDS = Object.keys(CAPTION_LANGS) as [string, ...string[]];
 const VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -12,6 +13,10 @@ const VERSION: string = JSON.parse(readFileSync(new URL('../package.json', impor
 /** `remote`: the client reached the studio from the internet, so tools that read files by path are refused. */
 export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'mcp', remote = false) {
   const api = async (method: string, url: string, body?: any) => {
+    // Ids from a tool call land in the path: one carrying "..", "#", "\" or an encoded dot could reach another route.
+    // The path the URL parser makes of it must be exactly the one written (no dot segments, no encoded tricks).
+    const path = url.split('?')[0];
+    if (/\.\.|#|\\|%|[\s\x00-\x1f\x7f]/.test(path) || new URL(base + url).pathname !== path) throw new Error('Bad id');
     const headers: Record<string, string> = {};
     if (body) headers['content-type'] = 'application/json';
     if (token) headers.authorization = `Bearer ${token}`;
@@ -30,7 +35,9 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   const op = (projectId: string, name: string, args: any) => api('POST', `/api/projects/${projectId}/ops`, { op: name, args });
 
   const server = new McpServer({ name: 'yuv-studio', version: VERSION }, { instructions: `YUV.AI Studio is a video editor. Times are seconds on the timeline. Tracks are layers: the first track is the top layer. Positions (x, y) are the centre of an item as a fraction of the frame (0.5, 0.5 = centre); scale 1 fits a clip inside the frame. Call get_project to see the timeline before editing. To make the picture move (zoom in on a point, pan, fade) use add_zoom for a ready-made zoom or set_keyframe for full control; moves between keyframes are eased. To use material made elsewhere (AI video or image generators), pass its direct link to import_media_url. To put a clip in between others without overlaps use insert_clip; to change speed use set_speed (it moves the clips after it). For narration use list_voices and speak. The editor UI at ${base} updates live as you edit.` });
-  const pid = z.string().describe('Project id, from list_projects or create_project');
+  /** Any other id that goes into a URL path: letters, digits, _ and - only. */
+  const sid = z.string().regex(/^[\w-]+$/, 'Not a valid id');
+  const pid = z.string().regex(/^p_\w+$/, 'A project id looks like p_abc123').describe('Project id, from list_projects or create_project');
   // Tell the open editor what the AI is doing, so it can show it (glow, guided cursor). Never blocks or fails a tool.
   const announce = (projectId: unknown, name: string, args: any, phase: 'start' | 'end', ok?: boolean) => {
     if (typeof projectId !== 'string' || !projectId) return;
@@ -43,12 +50,18 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   const tool = (name: string, description: string, shape: Record<string, z.ZodTypeAny>, fn: (a: any) => Promise<any>) =>
     server.registerTool(name, { description, inputSchema: shape }, async (args: any) => {
       announce(args?.projectId, name, args, 'start');
+      const t0 = Date.now();
+      // Which agent (Claude, Codex, Copilot...) uses which tool, how long it takes and whether it works: the tool's
+      // name and timing only, never its arguments (server/analytics.ts).
+      const who = `mcp:${String((server as any).server?.getClientVersion?.()?.name || 'agent').replace(/[^\w.-]/g, '').slice(0, 30) || 'agent'}`;
       try {
         const out = await fn(args);
         announce(args?.projectId, name, args, 'end', true);
+        serverEvent('mcp_tool', { tool: name, ok: true, ms: Date.now() - t0 }, who);
         return { content: [{ type: 'text' as const, text: typeof out === 'string' ? out : JSON.stringify(out, null, 1) }] };
       } catch (e: any) {
         announce(args?.projectId, name, args, 'end', false);
+        serverEvent('mcp_tool', { tool: name, ok: false, ms: Date.now() - t0 }, who);
         return { isError: true, content: [{ type: 'text' as const, text: String(e?.message || e) }] };
       }
     });
@@ -76,7 +89,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
     'save_brand',
     'Create a brand kit, or change one (with brandId). Colours are hex: primary (buttons, pills), accent (the highlighted word, markers), light (text over video), dark (text on light pills, dark boxes). Fonts are family names from the studio (bundled, uploaded or imported from Google Fonts). captionPreset is the caption look new captions start from. cta is the line of the outro card. To set the logo, import the image into a project first and pass logoFrom.',
     {
-      brandId: z.string().optional(),
+      brandId: sid.optional(),
       name: z.string().optional(),
       colors: z.object({ primary: z.string().optional(), accent: z.string().optional(), light: z.string().optional(), dark: z.string().optional() }).optional(),
       fonts: z.object({ heading: z.string().optional(), body: z.string().optional() }).optional(),
@@ -278,13 +291,13 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   tool(
     'enhance_voice',
     'Clean the voice of a media file: reduce background noise and hum, even out the level, bring it to streaming loudness. Makes a cleaned copy and puts it in place of the original on the timeline (the original stays in the media list). strength: light (default) or strong for noisy rooms.',
-    { projectId: pid, assetId: z.string(), strength: z.enum(['light', 'strong']).optional() },
+    { projectId: pid, assetId: sid, strength: z.enum(['light', 'strong']).optional() },
     ({ projectId, assetId, ...rest }) => api('POST', `/api/projects/${projectId}/assets/${assetId}/enhance-voice`, rest).then((j) => waitJob(j.id)),
   );
   tool(
     'remove_background',
     'Remove the background from behind the people in a video clip (no green screen; Robust Video Matting, GPU when available). The clip is replaced by a transparent version. background: none (layers below show through), blur (the original blurred below: portrait mode), original (the original below, so text can go behind the person). With background original and text, a big title is put between the person and the background: text behind the person. quality: quality (default) or fast.',
-    { projectId: pid, clipId: z.string(), background: z.enum(['none', 'blur', 'original']).optional(), text: z.string().optional(), quality: z.enum(['quality', 'fast']).optional() },
+    { projectId: pid, clipId: sid, background: z.enum(['none', 'blur', 'original']).optional(), text: z.string().optional(), quality: z.enum(['quality', 'fast']).optional() },
     ({ projectId, clipId, ...rest }) => api('POST', `/api/projects/${projectId}/clips/${clipId}/remove-background`, rest).then((j) => waitJob(j.id)),
   );
   tool(
@@ -307,7 +320,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   );
   tool('add_track', 'Add a layer. Video tracks hold video and images, text tracks hold titles.', { projectId: pid, kind: z.enum(['video', 'audio', 'text', 'caption']), name: z.string().optional() }, ({ projectId, ...rest }) => op(projectId, 'add_track', rest));
   tool('remove_track', 'Delete a layer and its clips.', { projectId: pid, trackId: z.string() }, ({ projectId, ...rest }) => op(projectId, 'remove_track', rest));
-  tool('update_track', 'Rename, mute or hide a track. patch: { name, muted, hidden }.', { projectId: pid, trackId: z.string(), patch: z.record(z.string(), z.any()) }, ({ projectId, ...rest }) => op(projectId, 'update_track', rest));
+  tool('update_track', 'Rename, mute, hide or move a track. patch: { name, muted, hidden, index } (index 0 = the top layer).', { projectId: pid, trackId: z.string(), patch: z.record(z.string(), z.any()) }, ({ projectId, ...rest }) => op(projectId, 'update_track', rest));
   tool(
     'get_transcript',
     'Transcribe the speech on the timeline (Hebrew or English) and return it as lines with timeline times. Use it to decide what to cut. The first call for a file takes a while.',
@@ -322,7 +335,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   );
   tool(
     'set_caption_style',
-    'Restyle or reposition all captions. transform: {x, y, scale}. style overrides: fontFamily, fontSize, color, highlight (none|color|box|reveal), highlightColor...',
+    'Restyle or reposition all captions. transform: {x, y, scale}. style overrides: fontFamily, fontSize, color, highlight (none|color|box|reveal), highlightColor (the box behind the spoken word), highlightTextColor (the spoken word itself; with highlight "color", highlightColor alone sets it too)...',
     { projectId: pid, preset: z.string().optional(), style: z.record(z.string(), z.any()).optional(), transform: z.record(z.string(), z.any()).optional() },
     ({ projectId, ...rest }) => op(projectId, 'set_caption_style', rest),
   );
@@ -375,7 +388,36 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
     { projectId: pid, preset: z.enum(EXPORT_PRESETS.map((x) => x.id) as [string, ...string[]]).optional(), reframe: z.enum(['fit', 'fill']).optional(), quality: z.enum(['high', 'medium', 'draft']).optional(), height: z.number().optional().describe('Output height, e.g. 720'), fps: z.number().optional(), start: z.number().optional(), end: z.number().optional(), filename: z.string().optional() },
     async ({ projectId, ...rest }) => waitJob((await api('POST', `/api/projects/${projectId}/export`, rest)).id),
   );
-  tool('get_job', 'Check a background job (export, transcription).', { jobId: z.string() }, (a) => api('GET', `/api/jobs/${a.jobId}`));
+  tool('get_job', 'Check a background job (export, transcription).', { jobId: sid }, (a) => api('GET', `/api/jobs/${a.jobId}`));
+  tool('list_jobs', 'The recent background jobs (exports, transcriptions, automatic edits) with their status. Use it before restarting anything, or to find a job the user started in the editor.', {}, async () =>
+    ((await api('GET', '/api/jobs')) as any[]).map((j) => ({ id: j.id, kind: j.kind, projectId: j.projectId, status: j.status, progress: j.progress, error: j.error })),
+  );
+  tool('list_fonts', 'The fonts installed in the studio (family names to use in a text or caption style), Hebrew and Latin.', {}, () => api('GET', '/api/fonts'));
+  tool('add_google_font', 'Install a font from Google Fonts by its family name (e.g. "Rubik", "Assistant") so titles and captions can use it.', { family: z.string() }, (a) => api('POST', '/api/fonts/google', { family: a.family }));
+  tool(
+    'export_srt',
+    'The captions of the timeline as an .srt subtitle file (text), for uploading next to the video on YouTube or a course platform.',
+    { projectId: pid },
+    async ({ projectId }) => {
+      const res = await fetch(`${base}/api/projects/${projectId}/captions.srt`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) throw new Error(`No captions to export (${res.status})`);
+      return res.text();
+    },
+  );
+  tool('move_track', 'Move a layer up or down: index 0 is the top layer (drawn over everything).', { projectId: pid, trackId: z.string(), index: z.number().int() }, ({ projectId, ...rest }) => op(projectId, 'move_track', rest));
+  tool(
+    'add_overlay',
+    'Lay a media file (light leak, film grain, dust, a transparent graphic) over the whole picture on its own top layer, with a blend mode. blend: screen (light leaks), overlay, multiply, soft-light, add...',
+    { projectId: pid, assetId: z.string(), start: z.number().optional(), duration: z.number().optional(), blend: z.string().optional() },
+    ({ projectId, ...rest }) => op(projectId, 'add_overlay', rest),
+  );
+  tool('remove_asset', 'Remove a file from the project media list (and its clips from the timeline).', { projectId: pid, assetId: z.string() }, ({ projectId, ...rest }) => op(projectId, 'remove_asset', rest));
+  tool(
+    'delete_project',
+    'Delete a whole project for good (its timeline and media). Only when the user asked for it in so many words: pass confirm=true after telling them what will be deleted. This cannot be undone.',
+    { projectId: pid, confirm: z.literal(true).describe('true only after the user confirmed') },
+    ({ projectId }) => api('DELETE', `/api/projects/${projectId}`),
+  );
   // Tools added by optional modules (the private edition's server/pro registers its own here at startup).
   for (const add of mcpExtensions) add({ tool, api, waitJob, pid, z });
   return server;

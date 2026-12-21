@@ -1,4 +1,5 @@
 import type { Asset, BrandStyle, Job, Project } from '../shared/types';
+import { track } from './analytics';
 
 /** A brand kit as the server keeps it (server/brands.ts). */
 export interface BrandKit extends BrandStyle {
@@ -153,7 +154,10 @@ export async function uploadChunked(projectId: string, file: File, onProgress: (
     }
     throw fatal;
   }
-  return req<Asset>('POST', `/api/uploads/${uploadId}/complete`);
+  const asset = await req<Asset>('POST', `/api/uploads/${uploadId}/complete`);
+  // The kind and rough size only, never the file's name.
+  track('upload', { kind: (file.type || 'file').split('/')[0], mb: Math.round(file.size / 1e6) });
+  return asset;
 }
 
 /** One piece over XHR, which (unlike fetch) reports how many bytes went up, so the bar moves during a slow piece. */

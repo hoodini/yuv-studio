@@ -276,7 +276,7 @@ A client that takes an address: give it `http://127.0.0.1:5177/mcp` (streamable 
 | `import_media` | Import a file by absolute path; optionally place it on the timeline or as B-roll |
 | `import_media_url` | Download a video, audio or image file from a public link (for example a clip generated with Higgsfield) and add it; optionally place it on the timeline or as B-roll |
 | `add_clip` | Put an asset on the timeline, whole or a part of it |
-| `add_track`, `remove_track`, `update_track` | Add, delete, rename, mute or hide a layer |
+| `add_track`, `remove_track`, `update_track` | Add, delete, rename, mute, hide or move a layer |
 | `apply_layout` | Arrange the video layers: `single`, `stack` (one above the other), `side` (side by side), `pip` (picture in picture) |
 | `set_watermark` | A logo from an image in the project on every frame: corner, size, opacity, margin; `remove` takes it off |
 | `add_text` | A title or text layer from a style preset |
@@ -345,6 +345,51 @@ Needs a Cartesia key, see [VOICE.md](VOICE.md).
 | `list_presets` | Caption styles, title styles, transitions, looks, sounds |
 | `export` | Render the MP4 and return its path |
 | `get_job` | State of a background job |
+| `list_jobs` | The recent jobs and their status |
+| `export_srt` | The captions as an `.srt` file |
+
+### More
+
+| Tool | What it does |
+|---|---|
+| `move_track` | Move a layer up or down (index 0 = top) |
+| `add_overlay` | A light leak, grain or graphic over the whole picture with a blend mode |
+| `remove_asset` | Remove a file from the media list |
+| `delete_project` | Delete a project for good; needs `confirm: true` after the user agreed |
+| `list_fonts`, `add_google_font` | The installed fonts; install one from Google Fonts |
+| `import_captions` | Put an existing `.srt` / `.vtt` on the video |
+
+### Automatic edits
+
+| Tool | What it does |
+|---|---|
+| `plan_edit_for_me` | What the automatic edit would make of a project, and which house style it would use. Read-only |
+| `edit_for_me` | The one-button edit: many clips become a story video, a long talk becomes clips, a short talk one polished clip; `style` picks the customer's look |
+| `make_ready_clips` | Clips ready to post from a long talk, with every option: count, length, style, `pace` (`fast` / `calm`), `whole` (one video of the whole talk), B-roll, effects, end slide, exact spellings |
+| `list_ready_clips` | The clips made last time from a talk |
+| `auto_edit` | The fast high-energy edit of many clips and photos, with music, captions and a hook |
+| `make_video` | A finished short video from a prompt alone, with no footage |
+| `get_taste`, `set_taste`, `add_taste_note` | The creator's taste for every automatic edit: pace, music, effects, narration, standing rules, pronunciation |
+
+### Customers and house styles
+
+| Tool | What it does |
+|---|---|
+| `list_clients`, `get_client` | The customers: credit, social, caption colours, calm or lively, logo, end slide, look, projects |
+| `create_client`, `update_client` | Onboard a customer once (logo and end slide from files in a project); change one |
+| `set_house_style` | How automatic edits treat a style: closing name, end slide, pace, effects, B-roll, spellings |
+| `save_look_from_project`, `clear_look` | Keep the look of an approved project for a style; forget it |
+| `set_style_outro` | The style's fixed end slide, from an image or video in a project |
+| `add_end_slide` | Put the end slide on a project now |
+
+### Publishing
+
+| Tool | What it does |
+|---|---|
+| `publishing_state` | Connected accounts, timing rules and the queue. Read-only |
+| `prepare_post` | Queue a post that waits for the creator's approval; it is never published by the tool |
+
+Every call is counted (tool name, time, success, which agent) in the studio's own anonymous usage log, never its arguments. See [PRIVACY.md](PRIVACY.md).
 
 ## Motion: zooms and keyframes
 

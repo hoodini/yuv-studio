@@ -776,13 +776,52 @@ export interface CaptionOpts {
   trackId?: string;
 }
 
+/** Invisible direction marks (LRM, RLM, embeddings, isolates, BOM). Transcription models sometimes emit them. */
+export const BIDI_MARKS = /[‎‏‪-‮⁦-⁩﻿]/g;
+
+/**
+ * Phrases Whisper is known to invent in silence or under music: the "thank you" and subtitle credits it learned
+ * from the end of YouTube videos, and laughter written as letters.
+ */
+const PHANTOM_PHRASES = new Set(['תודה', 'תודה רבה', 'תודה רבה לכם', 'תודה שצפיתם', 'תודה על הצפייה', 'כתוביות', 'תרגום', 'thank you', 'thanks', 'thank you for watching', 'thanks for watching', 'subtitles by the amaraorg community']);
+const LAUGH = /^(ח{3,}|(חה){2,}ח?|h?(ah){2,}h?|(ha){2,}h?)$/i;
+const norm = (s: string) => s.replace(BIDI_MARKS, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
+
+/**
+ * Drop words Whisper made up. A phrase from the list above, or laughter, is dropped only when it stands alone,
+ * with a pause of `gap` seconds before and after it; when the local engine says the stretch was likely not speech
+ * (`ns`, its no-speech probability), a real "thank you" said after a pause is kept.
+ */
+export function dropPhantoms(words: Word[], gap = 0.5): Word[] {
+  const runs: Word[][] = [];
+  for (const w of words) {
+    const run = runs[runs.length - 1];
+    if (run && w.t0 - run[run.length - 1].t1 < gap) run.push(w);
+    else runs.push([w]);
+  }
+  return runs
+    .filter((run) => {
+      const text = norm(run.map((w) => w.text).join(' '));
+      const laugh = text.split(' ').every((t) => LAUGH.test(t));
+      if (!laugh && !PHANTOM_PHRASES.has(text)) return true;
+      const ns = run.map((w) => w.ns).filter((n): n is number => typeof n === 'number');
+      return !laugh && ns.length > 0 && Math.max(...ns) < 0.2;
+    })
+    .flat();
+}
+
 /** Map the transcripts of the source files onto the timeline, following every cut and speed change. */
-export function timelineWords(p: Project, transcripts: Record<string, Word[]>): Word[] {
+export function timelineWords(p: Project, transcripts: Record<string, Word[]>, o: { skipBackground?: boolean } = {}): Word[] {
+  // A clip turned down to 40% or less is background (music, the sound of a generated shot under a narration):
+  // when the project has speech at full level too, the background is not captioned.
+  const level = (c: Clip) => (c.muted ? 0 : c.volume ?? 1);
+  const speechAt = (min: number) => p.tracks.some((t) => !t.muted && (t.kind === 'video' || t.kind === 'audio') && t.clips.some((c) => c.assetId && transcripts[c.assetId]?.length && level(c) > min));
+  const quietCut = o.skipBackground && speechAt(0.4) ? 0.4 : -1;
   const out: Word[] = [];
   for (const track of p.tracks) {
     if (track.muted || (track.kind !== 'video' && track.kind !== 'audio')) continue;
     for (const c of track.clips) {
-      const words = c.assetId && !c.muted ? transcripts[c.assetId] : undefined;
+      const words = c.assetId && !c.muted && level(c) > quietCut ? transcripts[c.assetId] : undefined;
       if (!words) continue;
       const srcEnd = c.in + c.duration * c.speed;
       for (const w of words) {
@@ -790,7 +829,7 @@ export function timelineWords(p: Project, transcripts: Record<string, Word[]>): 
         if (mid < c.in || mid >= srcEnd) continue;
         const t0 = c.start + (Math.max(w.t0, c.in) - c.in) / c.speed;
         const t1 = c.start + (Math.min(w.t1, srcEnd) - c.in) / c.speed;
-        out.push({ text: w.text.trim(), t0, t1: Math.max(t1, t0 + 0.04) });
+        out.push({ text: w.text.replace(BIDI_MARKS, '').trim(), t0, t1: Math.max(t1, t0 + 0.04) });
       }
     }
   }
@@ -799,7 +838,8 @@ export function timelineWords(p: Project, transcripts: Record<string, Word[]>): 
 
 /** Rebuild the caption track from transcripts. Returns the caption track. */
 export function buildCaptions(p: Project, transcripts: Record<string, Word[]>, o: CaptionOpts = {}): Track {
-  const words = timelineWords(p, transcripts);
+  const clean = Object.fromEntries(Object.entries(transcripts).map(([id, w]) => [id, dropPhantoms(w)]));
+  const words = timelineWords(p, clean, { skipBackground: true });
   const portrait = p.height > p.width;
   const maxWords = o.maxWords ?? (portrait ? 4 : 7);
   const maxChars = o.maxChars ?? (portrait ? 22 : 42);
@@ -1136,7 +1176,12 @@ export const OPS = {
     const track = a.trackId ? needTrack(p, a.trackId) : p.tracks.find((t) => t.kind === 'caption');
     if (!track) throw new Error('No caption track yet. Generate captions first.');
     if (a.preset) setCaptionPreset(p, track.id, a.preset);
-    updateTrack(p, track.id, { style: a.style, transform: a.transform } as any);
+    const style = a.style ? { ...a.style } : undefined;
+    // In the "word" highlight the spoken word is drawn in highlightTextColor and highlightColor is not used, so a
+    // caller that sets only highlightColor ("highlight in cyan") gets that colour on the word instead of nothing.
+    const mode = style?.highlight ?? track.style?.highlight;
+    if (style?.highlightColor && !style.highlightTextColor && mode === 'color') style.highlightTextColor = style.highlightColor;
+    updateTrack(p, track.id, { style, transform: a.transform } as any);
     return { trackId: track.id, preset: track.captionPreset };
   },
   remove_asset: (p: Project, a: any) => (removeAsset(p, a.assetId), { ok: true }),

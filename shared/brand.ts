@@ -230,6 +230,8 @@ export function addBumper(
   if (logo && parts.logoAssetId) {
     const mark = deps.addMediaClip(p, parts.logoAssetId, { trackId: logo.id, start: at + fr * 3, duration: d - fr * 3 });
     mark.name = 'Logo';
+    // The logo alone on the card: a logo file of another shape would otherwise get a blurred copy of itself behind it.
+    delete mark.backdrop;
     mark.transform = { ...mark.transform, x: 0.5, y: kind === 'intro' ? 0.42 : 0.38, scale: p.height > p.width ? 0.42 : 0.3 };
     mark.tin = { type: 'zoom', duration: 0.5 };
     mark.tout = { type: 'fade', duration: 0.35 };
