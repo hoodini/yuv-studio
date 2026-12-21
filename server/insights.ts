@@ -33,8 +33,10 @@ function homePage(events: AEvent[], from: number, to: number) {
     days.push({ day, visitors: new Set(views.filter((e) => new Date(e.t).toISOString().slice(0, 10) === day).map((e) => e.u)).size });
   }
   const joined = new Set(web.filter((e) => e.n === 'home_click' && String(e.p?.target || '').startsWith('join:')).map((e) => e.u));
-  const reachedBy = (id: string) => new Set(web.filter((e) => e.n === 'home_section' && e.p?.section === id).map((e) => e.u)).size;
-  const sections = [...new Set(web.filter((e) => e.n === 'home_section').map((e) => String(e.p?.section || '')))].map((id) => ({ id, n: reachedBy(id) })).sort((a, b) => b.n - a.n);
+  // One pass: each section with the visitors who reached it.
+  const reached = new Map<string, Set<string>>();
+  for (const e of web) if (e.n === 'home_section') reached.set(String(e.p?.section || ''), (reached.get(String(e.p?.section || '')) || new Set()).add(e.u));
+  const sections = [...reached.entries()].map(([id, us]) => ({ id, n: us.size })).sort((a, b) => b.n - a.n).slice(0, 20);
   // A campaign is its source / medium / name; a visit with none is "direct" or its referring site.
   const origin = (e: AEvent) => (e.p?.utm_source ? [e.p.utm_source, e.p.utm_medium, e.p.utm_campaign].filter(Boolean).join(' / ') : e.p?.ref ? `ref: ${e.p.ref}` : 'direct');
   const byOrigin = new Map<string, { visitors: Set<string>; joined: Set<string> }>();

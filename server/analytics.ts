@@ -107,16 +107,39 @@ const daySalt = () => {
 };
 const HOME_EVENTS = new Set(['home_view', 'home_section', 'home_click']);
 const HOME_PROPS = ['lang', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ref', 'section', 'target', 'device'];
+/** The home page's own section ids and button kinds: nothing else is stored (public/home/index.html). */
+const HOME_SECTIONS = new Set(['free', 'auto', 'film', 'features', 'agent', 'guide', 'plans', 'yuval']);
+const HOME_TARGET = /^(join:[a-z]{2,12}|github:[a-z]{2,12}|nav:[a-z]{2,12}|lang)$/;
 const hits = new Map<string, { n: number; at: number }>();
-/** Events from the home page: at most 8 a request and 120 a minute per address; anything else is dropped. */
+/** The whole server's ceiling for home events, on top of the one per address: a minute, and a day. */
+let globalMin = { at: 0, n: 0 };
+let globalDay = { day: '', n: 0 };
+const GLOBAL_PER_MIN = 3000;
+const GLOBAL_PER_DAY = 300_000;
+/** An address as a key: IPv6 by its /64 (one home network), IPv4 as it is. */
+const ipKey = (ip: string) => (ip.includes(':') && !ip.startsWith('::ffff:') ? ip.split(':').slice(0, 4).join(':') : ip.replace(/^::ffff:/, ''));
+/** Events from the home page: at most 8 a request and 120 a minute per address, with a server-wide ceiling. */
 export function ingestHome(body: any, ctx: { ip: string; ua: string; device: string; country: string }): number {
   const now = Date.now();
-  const h = hits.get(ctx.ip);
-  const cur = h && now - h.at < 60_000 ? h : { n: 0, at: now };
-  if (hits.size > 50_000) hits.clear();
+  const key = ipKey(ctx.ip);
   const list: any[] = Array.isArray(body?.events) ? body.events.slice(0, 8) : [];
+  if (!list.length) return 0;
+  // Server-wide first: past the ceiling nothing more is written this minute / day.
+  if (now - globalMin.at >= 60_000) globalMin = { at: now, n: 0 };
+  const today = new Date(now).toISOString().slice(0, 10);
+  if (globalDay.day !== today) globalDay = { day: today, n: 0 };
+  if (globalMin.n + list.length > GLOBAL_PER_MIN || globalDay.n + list.length > GLOBAL_PER_DAY) return 0;
+  // A full table drops only the windows that ended; if it is still full, new addresses wait.
+  if (hits.size >= 50_000 && !hits.has(key)) {
+    for (const [k, v] of hits) if (now - v.at >= 60_000) hits.delete(k);
+    if (hits.size >= 50_000) return 0;
+  }
+  const h = hits.get(key);
+  const cur = h && now - h.at < 60_000 ? h : { n: 0, at: now };
   if (cur.n + list.length > 120) return 0;
-  hits.set(ctx.ip, { n: cur.n + list.length, at: cur.at });
+  hits.set(key, { n: cur.n + list.length, at: cur.at });
+  globalMin.n += list.length;
+  globalDay.n += list.length;
   const u = `web_${crypto.createHash('sha256').update(`${daySalt()}|${ctx.ip}|${ctx.ua}`).digest('hex').slice(0, 16)}`;
   const out: AEvent[] = [];
   for (const e of list) {
@@ -125,6 +148,10 @@ export function ingestHome(body: any, ctx: { ip: string; ua: string; device: str
     const p: Record<string, string> = {};
     for (const k of HOME_PROPS) if (typeof e?.p?.[k] === 'string' && e.p[k]) p[k] = clean(e.p[k], 60).replace(/[^\w.\-:/ א-ת]/g, '');
     if (p.ref) p.ref = p.ref.replace(/^https?:\/\//, '').split('/')[0]; // the host only
+    if (n === 'home_section' && !HOME_SECTIONS.has(p.section || '')) continue;
+    if (n === 'home_click' && !HOME_TARGET.test(p.target || '')) continue;
+    if (n !== 'home_section') delete p.section;
+    if (n !== 'home_click') delete p.target;
     out.push({ n, t: now, u, p, c: { device: clean(ctx.device, 12), lang: clean(p.lang || '', 8), country: clean(ctx.country, 4) } });
   }
   write(out);
