@@ -384,8 +384,8 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   }));
   tool(
     'export',
-    `Render the timeline to an MP4 file (H.264 + AAC, at the project frame rate, up to 60 fps). Waits until the file is ready and returns its path. preset sizes it for a platform: ${EXPORT_PRESETS.map((x) => `${x.id} (${x.width}x${x.height})`).join(', ')}; a preset of another shape than the project reframes it: reframe 'fit' keeps the whole picture over a blurred copy, 'fill' crops the middle.`,
-    { projectId: pid, preset: z.enum(EXPORT_PRESETS.map((x) => x.id) as [string, ...string[]]).optional(), reframe: z.enum(['fit', 'fill']).optional(), quality: z.enum(['high', 'medium', 'draft']).optional(), height: z.number().optional().describe('Output height, e.g. 720'), fps: z.number().optional(), start: z.number().optional(), end: z.number().optional(), filename: z.string().optional() },
+    `Render the timeline to an MP4 file (H.264 + AAC, at the project frame rate, up to 60 fps). audio 'lossless' puts ALAC (source-quality) audio in the file instead of AAC; otherwise the AAC bitrate follows quality (high 320k, medium 192k, draft 128k). Waits until the file is ready and returns its path. preset sizes it for a platform: ${EXPORT_PRESETS.map((x) => `${x.id} (${x.width}x${x.height})`).join(', ')}; a preset of another shape than the project reframes it: reframe 'fit' keeps the whole picture over a blurred copy, 'fill' crops the middle.`,
+    { projectId: pid, preset: z.enum(EXPORT_PRESETS.map((x) => x.id) as [string, ...string[]]).optional(), reframe: z.enum(['fit', 'fill']).optional(), quality: z.enum(['high', 'medium', 'draft']).optional(), audio: z.enum(['aac', 'lossless']).optional(), height: z.number().optional().describe('Output height, e.g. 720'), fps: z.number().optional(), start: z.number().optional(), end: z.number().optional(), filename: z.string().optional() },
     async ({ projectId, ...rest }) => waitJob((await api('POST', `/api/projects/${projectId}/export`, rest)).id),
   );
   tool('get_job', 'Check a background job (export, transcription).', { jobId: sid }, (a) => api('GET', `/api/jobs/${a.jobId}`));

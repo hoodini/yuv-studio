@@ -29,6 +29,8 @@ export interface ExportOpts {
   /** Output size when it differs from the project's shape; `fit` keeps the whole picture, `fill` crops. */
   width?: number;
   reframe?: 'fit' | 'fill';
+  /** 'lossless' puts ALAC audio in the MP4 (source quality, bigger file); default AAC at a bitrate set by `quality`. */
+  audio?: 'aac' | 'lossless';
 }
 
 /** A number for an ffmpeg filter string. Whatever arrives, only digits (and a sign, a dot) come out: never text. */
@@ -476,10 +478,12 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
     ? ['-c:v', 'h264_nvenc', '-preset', q === 'draft' ? 'p3' : 'p6', '-rc', 'vbr', '-cq', { high: '18', medium: '23', draft: '29' }[q], '-b:v', '0']
     : ['-c:v', 'libx264', '-preset', q === 'draft' ? 'veryfast' : 'medium', '-crf', { high: '17', medium: '21', draft: '27' }[q]];
   if (preset) codec.push('-maxrate', `${preset.maxrate}M`, '-bufsize', `${preset.maxrate * 2}M`);
+  // Audio: AAC at a bitrate that follows the quality, or ALAC (lossless, source quality) on request.
+  const acodec = opts.audio === 'lossless' ? ['-c:a', 'alac'] : ['-c:a', 'aac', '-b:a', { high: '320k', medium: '192k', draft: '128k' }[q]];
   const a = Math.max(0, opts.start ?? 0);
   const b = Math.min(D, opts.end ?? D);
   const span = Math.max(1 / fps, b - a);
-  const args = ['-hide_banner', '-v', 'error', '-progress', 'pipe:1', ...inputs, '-/filter_complex', graph, '-map', '[vout]', '-map', '[aout]', ...(a > 0 ? ['-ss', n(a)] : []), '-t', n(span), '-r', String(fps), ...codec, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-y', outFile];
+  const args = ['-hide_banner', '-v', 'error', '-progress', 'pipe:1', ...inputs, '-/filter_complex', graph, '-map', '[vout]', '-map', '[aout]', ...(a > 0 ? ['-ss', n(a)] : []), '-t', n(span), '-r', String(fps), ...codec, '-pix_fmt', 'yuv420p', ...acodec, '-movflags', '+faststart', '-y', outFile];
   const base = textList ? 0.15 : 0;
   update(base, 'Encoding');
   try {
