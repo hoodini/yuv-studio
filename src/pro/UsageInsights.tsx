@@ -24,6 +24,7 @@ interface Insights {
   segments: { device: Row[]; lang: Row[]; country: Row[] };
   retention: { week: string; size: number; weeks: number[] }[];
   experiments: { id: string; name: string; goal: string; active: boolean; rows: { variant: string; users: number; converted: number; rate: number; p: number | null }[] }[];
+  home?: { visitors: number; joinClicks: number; days: { day: string; visitors: number }[]; sources: { id: string; visitors: number; joined: number }[]; sections: Row[]; clicks: Row[] };
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -236,6 +237,57 @@ export function UsageInsights() {
           <Bars rows={[...d.segments.device, ...d.segments.lang.map((r) => ({ ...r, id: `lang: ${r.id || '?'}` })), ...d.segments.country.slice(0, 8).map((r) => ({ ...r, id: `country: ${r.id || '?'}` }))]} empty={L('עוד אין', 'None yet')} />
         </section>
       </div>
+
+      {d.home && (
+        <section>
+          <h3>{L('דף הבית ציבורי: מבקרים וקמפיינים', 'The public home page: visitors and campaigns')}</h3>
+          <p className="hint">{L('נספר בלי עוגיות ובלי צד שלישי: מבקר הוא מזהה יומי שמתחלף כל יום. "הצטרפו" = לחצו על כפתור ההרשמה.', 'Counted without cookies or a third party: a visitor is an id that changes every day. "Joined" = pressed a sign-up button.')}</p>
+          <div className="db-stats">
+            <div className="db-stat">
+              <span>{L('מבקרים (ביום)', 'Visitors (per day)')}</span>
+              <b dir="ltr">{d.home.visitors}</b>
+            </div>
+            <div className="db-stat">
+              <span>{L('לחצו להצטרף', 'Pressed join')}</span>
+              <b dir="ltr">{d.home.visitors ? `${d.home.joinClicks} · ${pct(d.home.joinClicks / d.home.visitors)}` : d.home.joinClicks}</b>
+            </div>
+          </div>
+          {d.home.sources.length > 0 && (
+            <div className="db-table-wrap">
+              <table className="db-table">
+                <thead>
+                  <tr>
+                    <th>{L('מקור / קמפיין', 'Source / campaign')}</th>
+                    <th>{L('מבקרים', 'Visitors')}</th>
+                    <th>{L('לחצו להצטרף', 'Pressed join')}</th>
+                    <th>{L('אחוז', 'Rate')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.home.sources.map((s) => (
+                    <tr key={s.id}>
+                      <td dir="ltr">{s.id}</td>
+                      <td dir="ltr">{s.visitors}</td>
+                      <td dir="ltr">{s.joined}</td>
+                      <td dir="ltr">{pct(s.visitors ? s.joined / s.visitors : 0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="ui-grid">
+            <div>
+              <h3>{L('עד איפה קוראים', 'How far people read')}</h3>
+              <Bars rows={d.home.sections} empty={L('עוד אין', 'None yet')} />
+            </div>
+            <div>
+              <h3>{L('על מה לוחצים', 'What they press')}</h3>
+              <Bars rows={d.home.clicks} empty={L('עוד אין', 'None yet')} />
+            </div>
+          </div>
+        </section>
+      )}
 
       <section>
         <h3>{L('חוזרים (לפי שבוע הצטרפות)', 'Coming back (by week joined)')}</h3>

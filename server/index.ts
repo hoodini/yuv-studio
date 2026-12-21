@@ -24,7 +24,7 @@ import { assetCache, buildThumbs, getPeaks, importAsset, mediaExt, thumbTime, ru
 import { createMcp } from './mcp';
 import { ensureSfx, sfxPath } from './sfx';
 import { DATA, DIRS, ROOT, bus, deleteProject, jobs, listProjects, loadProject, mutate, saveProject, startJob } from './store';
-import { assignments as abAssignments, experiments as listExperiments, forget as forgetEvents, ingest as ingestEvents, readEvents, saveExperiment } from './analytics';
+import { assignments as abAssignments, experiments as listExperiments, forget as forgetEvents, ingest as ingestEvents, ingestHome as ingestHomeEvents, readEvents, saveExperiment } from './analytics';
 import { summarize as summarizeEvents } from './insights';
 import { loadSettings, publicSettings, saveSettings } from './settings';
 import { checkPython, transcribe, transcriptionStatus } from './transcribe';
@@ -261,6 +261,15 @@ app.post('/logout', (req, res) => {
   saveSessions();
   res.setHeader('set-cookie', 'studio_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
   res.json({ ok: true, signedOut: all ? 'all' : 'this browser' });
+});
+// The public home page counts its visits here (server/analytics.ts ingestHome): no cookie, no token, a small body,
+// rate-limited per address. It is the only POST a visitor without a token may send.
+app.post('/api/a/home', express.json({ limit: '4kb' }), (req, res) => {
+  try {
+    const ip = String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress || '');
+    ingestHomeEvents(req.body, { ip, ua: String(req.headers['user-agent'] || '').slice(0, 300), device: deviceOf(req), country: String(req.headers['cf-ipcountry'] || '') });
+  } catch {}
+  res.status(204).end();
 });
 app.use(async (req, res, next) => {
   if (!(req as any).remote) return next();

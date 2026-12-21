@@ -15,7 +15,45 @@ export const FUNNEL: { id: string; he: string; en: string; events: string[] }[] 
   { id: 'publish', he: 'פרסמו או תזמנו', en: 'Published or scheduled', events: ['publish_done'] },
 ];
 
-const isPerson = (e: AEvent) => e.u !== 'server' && !e.u.startsWith('mcp:');
+const isPerson = (e: AEvent) => e.u !== 'server' && !e.u.startsWith('mcp:') && !e.u.startsWith('web_');
+
+/** The public home page: visitors a day, where they came from, how far they read, what they pressed. */
+function homePage(events: AEvent[], from: number, to: number) {
+  const web = events.filter((e) => e.u.startsWith('web_'));
+  const views = web.filter((e) => e.n === 'home_view');
+  const visitors = new Set(views.map((e) => `${e.u}:${new Date(e.t).toISOString().slice(0, 10)}`));
+  const tally = (xs: string[]) => {
+    const m = new Map<string, number>();
+    for (const x of xs) m.set(x, (m.get(x) || 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([id, n]) => ({ id, n }));
+  };
+  const days: { day: string; visitors: number }[] = [];
+  for (let d = Math.floor(from / DAY) * DAY; d <= to; d += DAY) {
+    const day = new Date(d).toISOString().slice(0, 10);
+    days.push({ day, visitors: new Set(views.filter((e) => new Date(e.t).toISOString().slice(0, 10) === day).map((e) => e.u)).size });
+  }
+  const joined = new Set(web.filter((e) => e.n === 'home_click' && String(e.p?.target || '').startsWith('join:')).map((e) => e.u));
+  const reachedBy = (id: string) => new Set(web.filter((e) => e.n === 'home_section' && e.p?.section === id).map((e) => e.u)).size;
+  const sections = [...new Set(web.filter((e) => e.n === 'home_section').map((e) => String(e.p?.section || '')))].map((id) => ({ id, n: reachedBy(id) })).sort((a, b) => b.n - a.n);
+  // A campaign is its source / medium / name; a visit with none is "direct" or its referring site.
+  const origin = (e: AEvent) => (e.p?.utm_source ? [e.p.utm_source, e.p.utm_medium, e.p.utm_campaign].filter(Boolean).join(' / ') : e.p?.ref ? `ref: ${e.p.ref}` : 'direct');
+  const byOrigin = new Map<string, { visitors: Set<string>; joined: Set<string> }>();
+  for (const e of views) {
+    const k = String(origin(e));
+    const cur = byOrigin.get(k) || { visitors: new Set(), joined: new Set() };
+    cur.visitors.add(e.u);
+    if (joined.has(e.u)) cur.joined.add(e.u);
+    byOrigin.set(k, cur);
+  }
+  return {
+    visitors: visitors.size,
+    joinClicks: joined.size,
+    days,
+    sources: [...byOrigin.entries()].map(([id, v]) => ({ id, visitors: v.visitors.size, joined: v.joined.size })).sort((a, b) => b.visitors - a.visitors).slice(0, 20),
+    sections,
+    clicks: tally(web.filter((e) => e.n === 'home_click').map((e) => String(e.p?.target || '?'))),
+  };
+}
 
 /** A two-proportion z-test: how sure we are that variant B converts differently from A (two-sided p-value). */
 function pValue(c1: number, n1: number, c2: number, n2: number) {
@@ -156,5 +194,6 @@ export function summarize(events: AEvent[], from: number, to: number, firstSeen?
     segments: { device: seg('device'), lang: seg('lang'), country: seg('country') },
     retention,
     experiments: exps,
+    home: homePage(events, from, to),
   };
 }

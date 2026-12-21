@@ -94,6 +94,43 @@ export function ingest(body: any, ctx: { device: string; lang: string; country: 
   return out.length;
 }
 
+// ---------- the public home page: counted without cookies, without storage, without a third party ----------
+// A visitor is a hash of (a secret that changes every day + the address + the browser), made here and never stored
+// in a form that can be turned back: the same visitor counts once a day, and tomorrow they are someone new. Nothing
+// is kept in the browser, so there is nothing to agree to. Only page-level facts: which section was reached, which
+// button was pressed, where the visit came from (the campaign tags and the referring site's host, never its path).
+let salt = { day: '', value: '' };
+const daySalt = () => {
+  const day = new Date().toISOString().slice(0, 10);
+  if (salt.day !== day) salt = { day, value: crypto.randomBytes(24).toString('hex') };
+  return salt.value;
+};
+const HOME_EVENTS = new Set(['home_view', 'home_section', 'home_click']);
+const HOME_PROPS = ['lang', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ref', 'section', 'target', 'device'];
+const hits = new Map<string, { n: number; at: number }>();
+/** Events from the home page: at most 8 a request and 120 a minute per address; anything else is dropped. */
+export function ingestHome(body: any, ctx: { ip: string; ua: string; device: string; country: string }): number {
+  const now = Date.now();
+  const h = hits.get(ctx.ip);
+  const cur = h && now - h.at < 60_000 ? h : { n: 0, at: now };
+  if (hits.size > 50_000) hits.clear();
+  const list: any[] = Array.isArray(body?.events) ? body.events.slice(0, 8) : [];
+  if (cur.n + list.length > 120) return 0;
+  hits.set(ctx.ip, { n: cur.n + list.length, at: cur.at });
+  const u = `web_${crypto.createHash('sha256').update(`${daySalt()}|${ctx.ip}|${ctx.ua}`).digest('hex').slice(0, 16)}`;
+  const out: AEvent[] = [];
+  for (const e of list) {
+    const n = String(e?.n || '');
+    if (!HOME_EVENTS.has(n)) continue;
+    const p: Record<string, string> = {};
+    for (const k of HOME_PROPS) if (typeof e?.p?.[k] === 'string' && e.p[k]) p[k] = clean(e.p[k], 60).replace(/[^\w.\-:/ א-ת]/g, '');
+    if (p.ref) p.ref = p.ref.replace(/^https?:\/\//, '').split('/')[0]; // the host only
+    out.push({ n, t: now, u, p, c: { device: clean(ctx.device, 12), lang: clean(p.lang || '', 8), country: clean(ctx.country, 4) } });
+  }
+  write(out);
+  return out.length;
+}
+
 /** The studio's own events (an MCP tool call, a finished job). */
 export function serverEvent(n: string, p: Record<string, unknown> = {}, u = 'server') {
   if (!NAME.test(n)) return;

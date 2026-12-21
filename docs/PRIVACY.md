@@ -22,6 +22,10 @@ When you open the studio it asks once. If you say no, nothing is sent, ever. If 
 - **Context**: phone, tablet or computer; the interface language; the country (from the network, never the address).
 - **A/B tests**: which version of a screen you saw, so we can keep the one that works better.
 
+## The public home page
+
+The home page asks nothing, because it keeps nothing in your browser: no cookies, no local storage, no Google Analytics, no pixels. Our own server counts a visit by a code made from a secret that changes every day, your network address and your browser, and keeps only that code, never the address. So a visitor counts once a day and is someone new tomorrow. What is counted: which sections were reached, which buttons were pressed (sign up, GitHub, the menu), the language, and where the visit came from (the campaign tags in the link, and the host of the site that linked here, never its page). A browser with Do Not Track or Global Privacy Control turned on is not counted at all.
+
 ## AI agents (MCP)
 
 When Claude, Codex, Copilot or another agent drives the studio, the studio counts which tool it called, how long it took, whether it worked, and the agent's name. Never the arguments, so never your content.
