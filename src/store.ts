@@ -44,6 +44,8 @@ interface State {
   selection: string[];
   zoom: number;
   ripple: boolean;
+  /** What dragging a clip's right edge past the next clip does: push the later clips along, or overwrite them. */
+  trimMode: 'push' | 'overwrite';
   lang: 'he' | 'en';
   jobs: Record<string, Job>;
   past: string[];
@@ -116,6 +118,7 @@ export const useStore = create<State>((set, get) => ({
   selection: [],
   zoom: 80,
   ripple: true,
+  trimMode: 'push',
   lang: (localStorage.getItem('studio.lang') as any) || 'he',
   jobs: {},
   past: [],
