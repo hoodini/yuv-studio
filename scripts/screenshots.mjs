@@ -21,8 +21,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(lang) {
   await page.goto(`${base}/?project=${projectId}`, { waitUntil: 'networkidle2' });
-  await page.evaluate((l) => localStorage.setItem('studio.lang', l), lang);
+  // The language, and the measuring question already answered (no), so its card does not cover the pictures.
+  await page.evaluate((l) => (localStorage.setItem('studio.lang', l), localStorage.setItem('studio.consent', 'no')), lang);
   await page.goto(`${base}/?project=${projectId}`, { waitUntil: 'networkidle2' });
+  // A fresh browser opens the simple view (video, scenes, assistant): switch to the full editor with its timeline.
+  await sleep(800);
+  if (!(await page.$('.clip'))) await page.evaluate(() => [...document.querySelectorAll('button.pill[aria-pressed="false"]')].find((b) => b.querySelector('.lucide-layers'))?.click());
   await page.waitForSelector('.clip');
   await sleep(800);
 }
@@ -117,30 +121,57 @@ await shot('export.png');
 await click('.dialog .icon-btn');
 
 // 7b. "Edit it for me" (the second step), and a new customer's onboarding. The customers of this studio are real
-// people: their names and logos are swapped for made-up ones before the picture is taken.
-const neutral = () =>
-  page.evaluate(() => {
-    const names = ['YUV.AI', 'סטודיו נגה', 'Dana Levi'];
-    document.querySelectorAll('.efm-styles .chip-btn[role="radio"]').forEach((b, i) => {
-      b.querySelector('img')?.remove();
-      const s = b.querySelector('span');
-      if (s) s.textContent = names[i % names.length];
-      if (i >= names.length) b.remove();
-    });
-    document.querySelectorAll('.efm-outro img, .efm-outro video').forEach((e) => e.remove());
-  });
+// people, so the answers that carry their names, logos and end slides are replaced with made-up ones BEFORE they
+// reach the page, and the picture is not written if any real name is still on screen.
+const FAKE = ['YUV.AI', 'סטודיו נגה', 'Dana Levi'];
+const real = new Set();
+/** Every name a style carries, from the whole list, so the check below knows what must not appear. */
+const learn = (s) => {
+  for (const n of [s?.name, s?.follow, s?.house?.follow, s?.profile?.credit?.name, s?.profile?.credit?.title, ...(s?.house?.words || []), ...(s?.words || [])]) if (typeof n === 'string' && n.trim()) real.add(n.trim());
+};
+/** Made-up styles built from an allowlist of fields: nothing else of the real ones reaches the page. */
+const fakeStyles = (list) => {
+  for (const s of list || []) learn(s);
+  return (list || []).slice(0, FAKE.length).map((s, i) => ({ id: s.id, isDefault: !!s.isDefault, name: FAKE[i], colors: s.colors, house: { style: s.house?.style || 'auto', endCard: false, follow: '', words: [] } }));
+};
+await page.setRequestInterception(true);
+page.on('request', async (req) => {
+  const u = new URL(req.url());
+  const hit = req.method() === 'GET' && (/^\/api\/projects\/[^/]+\/pro\/auto$/.test(u.pathname) || u.pathname === '/api/pro/styles' || u.pathname === '/api/pro/clients');
+  if (!hit) return void req.continue();
+  const r = await fetch(req.url());
+  let j = await r.json();
+  if (Array.isArray(j)) j = fakeStyles(j);
+  else {
+    if (j.taste?.creator) real.add(j.taste.creator);
+    j = { ...j, styles: fakeStyles(j.styles), taste: { ...j.taste, creator: 'Dana Levi', notes: [] } };
+  }
+  let body = JSON.stringify(j);
+  for (const n of real) if (!FAKE.includes(n)) body = body.split(n).join(FAKE[2]);
+  req.respond({ status: 200, contentType: 'application/json', body });
+});
+/** Every real name gone from the text and the fields of the page, or no picture. */
+const assertNeutral = async () => {
+  const seen = await page.evaluate(() => document.body.innerText + ' ' + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join(' '));
+  // Short names are matched as whole words, so a two-letter name cannot hide inside another word, nor slip through.
+  const left = [...real].filter((n) => !FAKE.includes(n) && (n.length > 3 ? seen.includes(n) : new RegExp(`(^|[\\s,.:;!?()"'])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[\\s,.:;!?()"'])`).test(seen)));
+  if (left.length) throw new Error(`A real customer name is still on screen; no picture written (${left.length})`);
+};
 await click('.steps .step', 1);
-await page.waitForSelector('.efm', { timeout: 8000 }).catch(() => {});
-await sleep(1500);
-await neutral();
+await page.waitForSelector('.efm-styles .chip-btn[role="radio"]', { timeout: 15000 });
+await sleep(1200);
+await assertNeutral();
 await shot('edit-for-me.png');
 await page.evaluate(() => [...document.querySelectorAll('.efm-styles .chip-btn')].pop()?.click());
-await page.waitForSelector('.onboarding', { timeout: 8000 }).catch(() => {});
+await page.waitForSelector('.onboarding', { timeout: 15000 });
 await sleep(1000);
+await assertNeutral();
 await shot('onboarding.png');
 await page.keyboard.press('Escape');
 await page.evaluate(() => document.querySelectorAll('[role="dialog"] header .icon-btn').forEach((b) => b.click()));
 await sleep(500);
+page.removeAllListeners('request');
+await page.setRequestInterception(false);
 
 // 8. English interface.
 await open('en');
