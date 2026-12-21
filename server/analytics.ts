@@ -117,7 +117,27 @@ let globalDay = { day: '', n: 0 };
 const GLOBAL_PER_MIN = 3000;
 const GLOBAL_PER_DAY = 300_000;
 /** An address as a key: IPv6 by its /64 (one home network), IPv4 as it is. */
-const ipKey = (ip: string) => (ip.includes(':') && !ip.startsWith('::ffff:') ? ip.split(':').slice(0, 4).join(':') : ip.replace(/^::ffff:/, ''));
+export function ipKey(raw: string) {
+  const ip = raw.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  if (!ip.includes(':')) return ip; // IPv4
+  const mapped = /^(?:0*:)*:?ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip) || /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
+  if (mapped) return mapped[1];
+  // Expand "::" to the missing zero groups, so every spelling of one address gives the same eight groups.
+  const [head, tail = ''] = ip.split('::');
+  const a = head ? head.split(':') : [];
+  const b = ip.includes('::') ? (tail ? tail.split(':') : []) : [];
+  const groups = ip.includes('::') ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b] : a;
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return `bad:${ip.slice(0, 45)}`;
+  return groups
+    .slice(0, 4)
+    .map((g) => parseInt(g, 16).toString(16))
+    .join(':');
+}
+/** No address may use more than this share of a day's ceiling. */
+const PER_ADDRESS_DAY = 2000;
+const daily = new Map<string, number>();
+let dailyFor = '';
+let ceilingLogged = '';
 /** Events from the home page: at most 8 a request and 120 a minute per address, with a server-wide ceiling. */
 export function ingestHome(body: any, ctx: { ip: string; ua: string; device: string; country: string }): number {
   const now = Date.now();
@@ -128,18 +148,27 @@ export function ingestHome(body: any, ctx: { ip: string; ua: string; device: str
   if (now - globalMin.at >= 60_000) globalMin = { at: now, n: 0 };
   const today = new Date(now).toISOString().slice(0, 10);
   if (globalDay.day !== today) globalDay = { day: today, n: 0 };
-  if (globalMin.n + list.length > GLOBAL_PER_MIN || globalDay.n + list.length > GLOBAL_PER_DAY) return 0;
+  if (globalMin.n >= GLOBAL_PER_MIN || globalDay.n >= GLOBAL_PER_DAY) {
+    if (ceilingLogged !== `${today}:${globalDay.n >= GLOBAL_PER_DAY ? 'day' : Math.floor(now / 60_000)}`) {
+      ceilingLogged = `${today}:${globalDay.n >= GLOBAL_PER_DAY ? 'day' : Math.floor(now / 60_000)}`;
+      console.warn('[analytics] home page ceiling reached; events dropped');
+    }
+    return 0;
+  }
   // A full table drops only the windows that ended; if it is still full, new addresses wait.
   if (hits.size >= 50_000 && !hits.has(key)) {
     for (const [k, v] of hits) if (now - v.at >= 60_000) hits.delete(k);
     if (hits.size >= 50_000) return 0;
   }
+  // Per address: every event sent counts against its minute and its day, accepted or not.
+  if (dailyFor !== today) (daily.clear(), (dailyFor = today));
+  const day = daily.get(key) || 0;
+  if (day + list.length > PER_ADDRESS_DAY || (daily.size >= 200_000 && !daily.has(key))) return 0;
+  daily.set(key, day + list.length);
   const h = hits.get(key);
   const cur = h && now - h.at < 60_000 ? h : { n: 0, at: now };
   if (cur.n + list.length > 120) return 0;
   hits.set(key, { n: cur.n + list.length, at: cur.at });
-  globalMin.n += list.length;
-  globalDay.n += list.length;
   const u = `web_${crypto.createHash('sha256').update(`${daySalt()}|${ctx.ip}|${ctx.ua}`).digest('hex').slice(0, 16)}`;
   const out: AEvent[] = [];
   for (const e of list) {
@@ -154,6 +183,9 @@ export function ingestHome(body: any, ctx: { ip: string; ua: string; device: str
     if (n !== 'home_click') delete p.target;
     out.push({ n, t: now, u, p, c: { device: clean(ctx.device, 12), lang: clean(p.lang || '', 8), country: clean(ctx.country, 4) } });
   }
+  // The shared ceiling is charged only for what is really written, so junk cannot use it up for everyone.
+  globalMin.n += out.length;
+  globalDay.n += out.length;
   write(out);
   return out.length;
 }
