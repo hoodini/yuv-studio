@@ -46,6 +46,8 @@ function typewriterDuration(style: TextStyle, chars: number, duration: number) {
   return Math.min(duration * 0.7, Math.max(style.animDuration, chars * 0.045));
 }
 
+const animOutDuration = (style: TextStyle) => style.animOutDuration ?? style.animDuration;
+
 /** True while an entrance or exit animation is running, i.e. the item changes every frame. */
 export function isAnimating(item: TextItem, localT: number): boolean {
   const { style, clip } = item;
@@ -54,7 +56,7 @@ export function isAnimating(item: TextItem, localT: number): boolean {
   const chars = (clip.text || '').length;
   const inDur = style.animIn === 'typewriter' ? typewriterDuration(style, chars, clip.duration) : style.animDuration;
   if (style.animIn !== 'none' && localT < inDur) return true;
-  if (style.animOut !== 'none' && localT > clip.duration - style.animDuration) return true;
+  if (style.animOut !== 'none' && localT > clip.duration - animOutDuration(style)) return true;
   return false;
 }
 
@@ -158,6 +160,7 @@ export function drawTextItem(ctx: Ctx, item: TextItem, W: number, H: number, loc
   let dy = 0;
   let visibleChars = Infinity;
   const dur = Math.max(0.01, style.animDuration);
+  const durOut = Math.max(0.01, animOutDuration(style));
   if (style.animIn !== 'none') {
     const p = clamp(localT / dur, 0, 1);
     if (style.animIn === 'fade') alpha *= p;
@@ -172,7 +175,7 @@ export function drawTextItem(ctx: Ctx, item: TextItem, W: number, H: number, loc
     if (style.animIn === 'typewriter') visibleChars = Math.floor((localT / typewriterDuration(style, chars, clip.duration)) * chars + 1e-6);
   }
   if (style.animOut !== 'none') {
-    const p = clamp((clip.duration - localT) / dur, 0, 1);
+    const p = clamp((clip.duration - localT) / durOut, 0, 1);
     alpha *= p;
     if (style.animOut === 'pop') scale *= 0.6 + 0.4 * p;
     if (style.animOut === 'slide-up') dy -= (1 - easeOut(p)) * fontPx * 0.8;

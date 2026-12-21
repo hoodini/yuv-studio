@@ -143,7 +143,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   tool(
     'add_text',
     `Add a title or text layer. Presets: ${TITLE_PRESETS.map((p) => p.id).join(', ')}. Hebrew and English are both supported.`,
-    { projectId: pid, text: z.string(), preset: z.string().optional(), start: z.number(), duration: z.number().optional(), x: z.number().optional(), y: z.number().optional(), scale: z.number().optional(), style: z.record(z.string(), z.any()).optional().describe('Overrides: fontFamily, fontWeight, fontSize, color, bgColor, strokeColor, strokeWidth, animIn, animOut...') },
+    { projectId: pid, text: z.string(), preset: z.string().optional(), start: z.number(), duration: z.number().optional(), x: z.number().optional(), y: z.number().optional(), scale: z.number().optional(), style: z.record(z.string(), z.any()).optional().describe('Overrides: fontFamily, fontWeight, fontSize, color, bgColor, strokeColor, strokeWidth, animIn, animOut, animDuration / animOutDuration (seconds)...') },
     ({ projectId, x, y, scale, ...rest }) => op(projectId, 'add_text', { ...rest, transform: { ...(x != null && { x }), ...(y != null && { y }), ...(scale != null && { scale }) } }),
   );
   tool(
