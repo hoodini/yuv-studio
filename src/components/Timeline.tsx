@@ -11,6 +11,7 @@ import { useT } from '../i18n';
 import { playback } from '../playback';
 import { useReviewChanges } from '../review';
 import { useStore } from '../store';
+import { SpeedPercent } from './SpeedPercent';
 
 const ROW_H: Record<string, number> = {
   video: 64,
@@ -494,6 +495,7 @@ export function Timeline() {
                     {v}×
                   </button>
                 ))}
+                <SpeedPercent value={menuClip.speed} onApply={actions.setSpeed} />
               </div>
             </div>
           )}
@@ -555,6 +557,7 @@ export function Timeline() {
                         {v}×
                       </button>
                     ))}
+                    <SpeedPercent value={sel.speed} onApply={actions.setSpeed} />
                   </div>
                 )}
               </div>
