@@ -48,7 +48,7 @@ export const FEATURES: FeatureGroup[] = [
       f('talk', '0.8.0', 'setup', w('סרטון אחד שבו מדברים למצלמה', 'One video of someone talking'), w('בוחר את החלק החזק, פותח במשפט שתופס, חותך שתיקות, מוסיף כתוביות, איורים, צלילים, מוזיקה ושקף סיום.', 'Picks the strong part, opens on a line that hooks, cuts silences, adds captions, drawings, sounds, music and an end slide.'), w('למעלה: ערוך לי', 'Top bar: Edit for me'), { open: 'edit', needs: AI, ai: true }),
       f('story', '0.8.0', 'setup', w('סרטון אחד מהרבה קליפים ותמונות', 'One video from many clips and photos'), w('רואה את כל החומר, כותב סיפור, מקליט קריינות וחותך לקצב המוזיקה.', 'Watches all the footage, writes a story, records the narration and cuts to the music.'), w('למעלה: ערוך לי, ואז "סרטון אחד מהכול"', 'Top bar: Edit for me, then one video from everything'), { open: 'edit', needs: w('מודל AI. לקריינות: חשבון Cartesia עם קרדיטים, או הקלטה שלך', 'An AI model. For narration: a Cartesia account with credits, or your own recording') }),
       f('clips', '0.8.0', 'setup', w('קליפים קצרים מהרצאה או משיעור', 'Short clips from a talk'), w('קורא את כל הדיבור, בוחר רעיונות שלמים ומכין מכל אחד סרטון קצר עם כתוביות, קאבר וטקסט לפוסט.', 'Reads the whole talk, picks whole ideas, and makes each a short video with captions, a cover and a post text.'), w('כל הפרויקטים: קליפים מהרצאה', 'All projects: clips from a talk'), { open: 'home', needs: AI, ai: true }),
-      f('idea', '0.8.0', 'setup', w('סרטון מרעיון בלבד, בלי צילומים', 'A video from an idea alone'), w('כותבים על מה הסרטון, והסטודיו מביא צילומים רשמיים וחופשיים ובונה אותו.', 'Write what it is about; the studio brings official and free footage and builds it.'), w('כל הפרויקטים: רק רעיון', 'All projects: just an idea'), { open: 'home', needs: AI, ai: true }),
+      f('idea', '0.8.0', 'setup', w('סרטון מרעיון בלבד, בלי צילומים', 'A video from an idea alone'), w('כותבים על מה הסרטון. הסטודיו קורא מקורות, מביא צילומים רשמיים, כותב, מקריין ומשווה על המסך.', 'Write what it is about. The studio reads sources, brings official footage, writes, narrates and compares on screen.'), w('כל הפרויקטים: רק רעיון', 'All projects: just an idea'), { open: 'home', needs: AI, ai: true }),
       f('taste', '0.8.0', 'ready', w('הטעם שלי', 'My taste'), w('הכללים שכל עריכה אוטומטית קוראת: קצב, מוזיקה, אפקטים, סיום, ומה אף פעם לא לעשות.', 'The rules every automatic edit reads: pace, music, effects, ending, and what never to do.'), w('ערוך לי, ואז "הטעם שלי"', 'Edit for me, then My taste'), { open: 'edit' }),
       f('landing', '0.11.0', 'ready', w('מילים נוחתות', 'Words that land'), w('עד שש מילים נוחתות על המסך במתכת בדיוק כשהן נאמרות. העריכה האוטומטית מוסיפה את זה לבד כשיש רגע שמתאים.', 'Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
       f('concepts', '0.8.0', 'setup', w('קונספטים: לערוך את הבא כמו זה', 'Concepts: edit the next one like this'), w('שומר איך נערך סרטון שאהבת, ומחיל את זה על הבא.', 'Keeps how a video you liked was edited, and applies it to the next.'), w('לצד הסרטון: לבקש מה-AI, ואז "קונספטים"', 'Beside the video: Ask the AI, then Concepts'), { open: 'tool:agent', needs: w('מפתח API למודל', 'An API key for a model') }),
@@ -116,6 +116,21 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.13.0',
+    date: '2026-12-28',
+    title: w('סרטון סקירה אמיתי, מרעיון אחד', 'A real review video, from one idea'),
+    added: [
+      w('כותבים רעיון, והסטודיו קורא את האתרים הרשמיים וביקורות, ובונה סקירה מלאה עם קריינות.', 'Write an idea: the studio reads the official sites and reviews, and builds a full review with narration.'),
+      w('כרטיסי השוואה על המסך: מחיר, משקל, מי מנצח. כל מספר נלקח מהמקור שלו.', 'Comparison cards on screen: price, weight, who wins. Every number is taken from its source.'),
+      w('קריין מוכן נכנס לבד כשהקול שלך לא זמין.', 'A stock narrator steps in when your own voice is not available.'),
+    ],
+    better: [
+      w('כשאין מספיק חומר, הסטודיו עוצר ומסביר במקום להוציא סרטון קצר וריק.', 'With too little material, the studio stops and explains instead of making a short, empty video.'),
+      w('מסך כהה ותפריט רחב הם ברירת המחדל.', 'A dark screen and a wide menu are the default.'),
+      w('"מתקדם" נפתח ליד התפריט ולא מזיז אותו, וכפתורים לא נעלמים כשמרחפים עליהם.', '"Advanced" opens beside the menu without moving it, and buttons no longer vanish under the pointer.'),
+    ],
+  },
   {
     version: '0.12.1',
     date: '2026-12-28',

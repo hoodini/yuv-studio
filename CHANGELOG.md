@@ -1,5 +1,22 @@
 # What's new
 
+## 0.13.0 · 28 December 2026
+
+**A video from an idea is now a real review**
+
+- It researches first (`server/pro/research.ts`): the makers' own sites and published reviews. Facts, opinions and a comparison table come only from what those pages say; a number that is not on a page is dropped.
+- Official films and pictures from the product pages are the footage. They belong to their makers, and the result says so: check that your use is fine before publishing.
+- Comparison cards (`server/pro/cards.ts`): two products side by side, one big number, the good and the bad, the full table. Values come from the researched table, never from the script.
+- Two and a half to three minutes in 16:9 and a minute and a half in 9:16.
+- When your own voice cannot speak (no key, no credits), a stock ElevenLabs voice reads it, and the result says so. `STUDIO_NARRATOR_VOICE` picks another one.
+- Fixed: a brand's logo counted as footage, so a video whose footage could not be fetched came out as twelve seconds of logo. With too little footage or too few facts it now stops with an explanation, before music is paid for.
+
+**The editor**
+
+- Dark and a wide menu by default. "Advanced" opens beside the menu instead of pushing it.
+- Fixed: "Edit for me" and an active tool turned white on white under the pointer in the light look.
+- The top bar stays on one line with the wide menu.
+
 ## 0.12.1 · 28 December 2026
 
 - **Licensing:** docs/LICENSING.md says who owns the code and what each third-party part allows. The contributor agreement (version 2) also covers a sale or transfer of the project. `npm run test:rights` checks the authors and the packages before every publication.

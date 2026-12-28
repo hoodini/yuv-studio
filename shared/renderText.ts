@@ -89,6 +89,21 @@ function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
 }
 
 /** Draw one text item at clip-local time `localT`. Returns its box in frame pixels. */
+/**
+ * A full stop or a comma after a number or a Latin name in a Hebrew line belongs to the Hebrew sentence: it stands to
+ * the left of the whole name, not to its right.
+ */
+export function hangPunctuation<T extends { text: string; w: number }>(run: T[], width: (s: string) => number): T[] {
+  const last = run[run.length - 1];
+  const mark = last?.text.match(/^(.*[^.,:;!?…])([.,:;!?…]+)$/);
+  if (!mark) return run;
+  const out = run.map((w) => ({ ...w }));
+  out[out.length - 1].text = mark[1];
+  out[0].text = mark[2] + out[0].text;
+  for (const w of [out[0], out[out.length - 1]]) w.w = width(w.text);
+  return out;
+}
+
 export function drawTextItem(ctx: Ctx, item: TextItem, W: number, H: number, localT: number): Box {
   const { style, clip } = item;
   // a title can be animated with keyframes; captions share one fixed position per track
@@ -136,15 +151,18 @@ export function drawTextItem(ctx: Ctx, item: TextItem, W: number, H: number, loc
     if (rtl) {
       visual = [];
       let run: typeof line.words = [];
+      const flush = () => {
+        visual.unshift(...hangPunctuation(run, (s) => ctx.measureText(s).width));
+        run = [];
+      };
       for (const w of line.words) {
         if (LTR_WORD.test(w.text)) run.push(w);
         else {
-          if (run.length) visual.unshift(...run);
-          run = [];
+          flush();
           visual.unshift(w);
         }
       }
-      if (run.length) visual.unshift(...run);
+      flush();
     }
     const align = style.align;
     let x = align === 'center' ? -line.width / 2 : align === 'left' ? -blockW / 2 : blockW / 2 - line.width;

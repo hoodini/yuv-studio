@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.12.1. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.13.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -10,7 +10,7 @@ As of version 0.12.1. The same guide, with a button that opens each thing, is in
 | **One video of someone talking** | Picks the strong part, opens on a line that hooks, cuts silences, adds captions, drawings, sounds, music and an end slide. | Top bar: Edit for me | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
 | **One video from many clips and photos** | Watches all the footage, writes a story, records the narration and cuts to the music. | Top bar: Edit for me, then one video from everything | Needs connecting. Note: An AI model. For narration: a Cartesia account with credits, or your own recording | 0.8.0 |
 | **Short clips from a talk** | Reads the whole talk, picks whole ideas, and makes each a short video with captions, a cover and a post text. | All projects: clips from a talk | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
-| **A video from an idea alone** | Write what it is about; the studio brings official and free footage and builds it. | All projects: just an idea | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
+| **A video from an idea alone** | Write what it is about. The studio reads sources, brings official footage, writes, narrates and compares on screen. | All projects: just an idea | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
 | **My taste** | The rules every automatic edit reads: pace, music, effects, ending, and what never to do. | Edit for me, then My taste | Works | 0.8.0 |
 | **Words that land** | Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it. | Beside the video: Title | Works | 0.11.0 |
 | **Concepts: edit the next one like this** | Keeps how a video you liked was edited, and applies it to the next. | Beside the video: Ask the AI, then Concepts | Needs connecting. Note: An API key for a model | 0.8.0 |

@@ -868,7 +868,13 @@ export function buildCaptions(p: Project, transcripts: Record<string, Word[]>, o
     const chars = cur.reduce((n, x) => n + x.text.length + 1, 0);
     if (prev && (w.t0 - prev.t1 > gap || cur.length >= maxWords || chars + w.text.length > maxChars)) flush();
     cur.push(w);
-    if (/[.?!…]$/.test(w.text) && cur.length >= 2) flush();
+    if (/[.?!…]$/.test(w.text)) {
+      // The last word of a sentence, left alone by the length limit, takes one back from the piece before it: alone it
+      // would flash by, or open the next sentence's caption.
+      const before = groups[groups.length - 1];
+      if (cur.length === 1 && before?.length >= 3 && !/[.?!…]$/.test(before[before.length - 1].text) && w.t0 - before[before.length - 1].t1 <= gap && before[before.length - 1].text.length + 1 + w.text.length <= maxChars) cur.unshift(before.pop()!);
+      if (cur.length >= 2) flush();
+    }
   }
   flush();
   track.clips = groups.map((g, i) => {

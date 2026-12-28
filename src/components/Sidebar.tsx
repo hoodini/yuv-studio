@@ -1,7 +1,7 @@
 // The main navigation: a labelled side bar (on the right in Hebrew) with the places of the studio in the order of
 // the work: home and projects, the video being edited, raw media, publishing, costs. It folds to icons with the label
 // under each (never icons alone: unlabelled icons are not found), and remembers that in this browser.
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { BarChart3, BookOpen, ChevronDown, Clapperboard, Home, PanelRightClose, PanelRightOpen, Plug, Send, TrendingUp, Users, Wrench } from 'lucide-react';
 import { A11yButton } from './A11yPanel';
 import { useT } from '../i18n';
@@ -60,7 +60,27 @@ export function Sidebar({
 }) {
   const { isHe } = useT();
   const L = (he: string, en: string) => (isHe ? he : en);
-  const [more, setMore] = useState(false);
+  // The advanced tools open in a small window beside the button: opening inside the bar pushed every other button away
+  // from under the pointer. Where it stands: beside the bar, or above it when the bar is at the bottom (a phone).
+  const [more, setMore] = useState<React.CSSProperties | null>(null);
+  const group = useRef<HTMLDivElement>(null);
+  const toggle = () => {
+    const bar = group.current?.closest('.side')?.getBoundingClientRect();
+    const at = group.current?.getBoundingClientRect();
+    if (more || !bar || !at) return setMore(null);
+    if (bar.width > innerWidth * 0.9) return setMore({ bottom: innerHeight - bar.top + 8, insetInline: 12 });
+    setMore({ bottom: Math.max(8, innerHeight - at.bottom), ...(bar.left > innerWidth / 2 ? { right: innerWidth - bar.left + 8 } : { left: bar.right + 8 }) });
+  };
+  useEffect(() => {
+    if (!more) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key !== 'Escape' : e.type === 'pointerdown' && group.current?.contains(e.target as Node)) return;
+      setMore(null);
+      if (e instanceof KeyboardEvent) group.current?.querySelector('button')?.focus();
+    };
+    for (const k of ['pointerdown', 'keydown', 'resize']) window.addEventListener(k, close);
+    return () => ['pointerdown', 'keydown', 'resize'].forEach((k) => window.removeEventListener(k, close));
+  }, [more]);
   const navW = useLayout((s) => s.navW || 228);
   return (
     <nav style={mini ? undefined : { width: `calc(${navW}px * var(--ts, 1) / 1.1)` }} className={`side${mini ? ' folded' : ''}`} aria-label={L('ניווט ראשי', 'Main navigation')}>
@@ -80,10 +100,14 @@ export function Sidebar({
       <Item id="guide" icon={<BookOpen size={22} />} label={L('מדריך ומה חדש', "Guide and what's new")} onClick={onGuide} current={screen === 'guide'} fresh={news ? L('יש חדש', 'Something new') : undefined} />
       {onConnect && (
         // For developers and for agents: out of the way of everyone else.
-        <>
-          <Item id="more" icon={<Wrench size={22} />} label={L('מתקדם', 'Advanced')} onClick={() => setMore(!more)} open={more} />
-          {more && <Item id="connect" icon={<Plug size={22} />} label={L('חיבור לסוכני AI', 'Connect AI agents')} onClick={onConnect} />}
-        </>
+        <div ref={group} className="side-more">
+          <Item id="more" icon={<Wrench size={22} />} label={L('מתקדם', 'Advanced')} onClick={toggle} open={!!more} />
+          {more && (
+            <div className="side-pop" style={more} role="group" aria-label={L('מתקדם', 'Advanced')}>
+              <Item id="connect" icon={<Plug size={22} />} label={L('חיבור לסוכני AI', 'Connect AI agents')} onClick={() => (setMore(null), onConnect())} />
+            </div>
+          )}
+        </div>
       )}
       <A11yButton className="nav" />
       <button className="nav" data-track="side.lang" onClick={() => useStore.setState({ lang: isHe ? 'en' : 'he' })} aria-label={L('מעבר לאנגלית (Switch to English)', 'Switch to Hebrew (מעבר לעברית)')}>

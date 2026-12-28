@@ -64,7 +64,7 @@ export const DEFAULT_PRICES: Prices = {
     'gpt-4o': { input: 2.5, output: 10 },
     'gpt-4o-mini': { input: 0.15, output: 0.6 },
   },
-  services: { cartesia: null, 'elevenlabs-music': null },
+  services: { cartesia: null, 'elevenlabs-music': null, 'elevenlabs-tts': null },
 };
 /** Models that run on this computer cost nothing. */
 const FREE = new Set(['ollama', 'lmstudio']);
@@ -220,7 +220,7 @@ export function recordUsage(u: UsageReport): UsageLine | null {
       ts: new Date().toISOString(),
       projectId: String(u.projectId ?? ctx.projectId ?? ''),
       jobId: String(u.jobId ?? ctx.jobId ?? ''),
-      kind: String(u.kind ?? ctx.kind ?? (metered ? (service === 'cartesia' ? 'voice' : service === 'elevenlabs-music' ? 'music' : service) : 'text')),
+      kind: String(u.kind ?? ctx.kind ?? (metered ? (service === 'cartesia' || service === 'elevenlabs-tts' ? 'voice' : service === 'elevenlabs-music' ? 'music' : service) : 'text')),
       service,
       model: String(u.model || ''),
       input: int(u.input),

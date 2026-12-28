@@ -373,7 +373,7 @@ export function App() {
   // Where we are: the home screen (what to make, the projects) or the editor of the open video. A link to a
   // project opens the editor; otherwise the studio opens at home.
   const [view, setView] = useState<View>(() => (new URLSearchParams(location.search).has('project') ? 'editor' : 'home'));
-  const [sideMini, setSideMini] = useState(() => (localStorage.getItem('studio.side') ?? (innerWidth < 1360 ? 'mini' : 'wide')) === 'mini');
+  const [sideMini, setSideMini] = useState(() => (localStorage.getItem('studio.side.2') ?? (innerWidth < 1000 ? 'mini' : 'wide')) === 'mini');
   // The editor's two faces: simple (the video, its scenes, the assistant beside it) and full (every track and tool).
   const [simple, setSimpleState] = useState(() => (localStorage.getItem('studio.mode') || 'simple') === 'simple');
   const setSimple = (v: boolean) => (setSimpleState(v), localStorage.setItem('studio.mode', v ? 'simple' : 'full'));
@@ -502,7 +502,7 @@ export function App() {
       })
       .catch((e) => useStore.getState().notify(String(e.message || e)));
   return (
-   <div className="shell">
+   <div className={sideMini ? 'shell' : 'shell side-wide'}>
     {/* First Tab stop: past the side bar and the top bar (it took 34 presses to reach the first tool). */}
     <a className="skip-link" href="#stage-panel" onClick={(e) => (e.preventDefault(), view !== 'editor' ? (document.querySelector('.home textarea, .home button') as HTMLElement | null)?.focus() : (document.querySelector('.play-btn') as HTMLElement | null)?.focus())}>
       {isHe ? 'דילוג לתוכן' : 'Skip to content'}
@@ -510,7 +510,7 @@ export function App() {
     <Sidebar
       view={view}
       mini={sideMini}
-      onMini={(v) => (setSideMini(v), localStorage.setItem('studio.side', v ? 'mini' : 'wide'))}
+      onMini={(v) => (setSideMini(v), localStorage.setItem('studio.side.2', v ? 'mini' : 'wide'))}
       onHome={() => go('home')}
       onEditor={() => go('editor')}
       screen={guide ? 'guide' : publishing ? 'publish' : results ? 'results' : dashboard === 'clients' || customers ? 'clients' : dashboard ? 'costs' : ''}

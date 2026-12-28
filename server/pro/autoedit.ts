@@ -14,6 +14,7 @@ import { cleanReelOptions } from './reel';
 import { cleanShortsOptions } from './shorts';
 import { getHouse } from './house';
 import { getTaste } from './taste';
+import { narratorReady } from './narrator';
 
 export type AutoKind = 'reel' | 'clips' | 'polish' | 'prompt';
 export interface AutoPlan {
@@ -25,7 +26,7 @@ export interface AutoPlan {
   why: { he: string; en: string };
 }
 
-const studioMade = (a: Asset) => /^(VO|SFX|FX|Music|Credit) · /.test(a.name);
+const studioMade = (a: Asset) => /^(VO|SFX|FX|Music|Credit|Logo|Card) · /.test(a.name);
 /** At least this long, one talk becomes several clips; shorter, it is polished as one. */
 const LONG_TALK = 150;
 /** Under this, there is only one clip in it, whatever was asked. */
@@ -84,7 +85,7 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
         // A story as long as the material can carry: 90 s from a few minutes of footage, up to 180 from more.
         length: plan.kind === 'prompt' || plan.media.seconds + plan.media.images * 2 < 240 ? 90 : 180,
         // Without a voice that works the story is told in text on the screen: it used to fail after all the work.
-        narration: { on: taste.narration === 'record' || (taste.narration === 'mine' && voiceReady()), voice: taste.narration === 'record' ? 'record' : 'mine', lang: ui },
+        narration: { on: taste.narration === 'record' || (taste.narration === 'mine' && (voiceReady() || (plan.kind === 'prompt' && narratorReady()))), voice: taste.narration === 'record' ? 'record' : 'mine', lang: ui },
         captions: true,
         cta: { on: false },
         context: b.context || '',

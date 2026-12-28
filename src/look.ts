@@ -19,7 +19,9 @@ export const ACCENTS: { id: string; he: string; en: string; a: string; b: string
   { id: 'silver', he: 'כסף', en: 'Silver', a: '#c9cfda', b: '#7d879c' },
 ];
 const PAGE: Record<Look['bg'], string> = { black: '#08080c', graphite: '#17171c', night: '#0b1026', light: '#ffffff' };
-const KEY = 'studio.look';
+// Version 2 of the key: the studio is dark unless light is chosen again. A light page saved before it is not carried over.
+const KEY = 'studio.look.2';
+const OLD = 'studio.look';
 
 type RGB = [number, number, number];
 const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
@@ -45,7 +47,9 @@ export function legible(color: string, page: string, min: number) {
 
 export function loadLook(): Look {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || '{}');
+    const now = localStorage.getItem(KEY);
+    const v = JSON.parse(now || localStorage.getItem(OLD) || '{}');
+    if (!now) v.bg = v.bg === 'light' ? 'black' : v.bg;
     const ok = (c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
     return {
       a: ok(v.a) ? v.a : DEFAULT_LOOK.a,

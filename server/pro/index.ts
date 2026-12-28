@@ -13,6 +13,7 @@ import { mountGooglePhotos } from './gphotos';
 import { mountPublish } from './publish/routes';
 import { mountResults } from './results';
 import { resultsTools } from './results/mcp';
+import { narratorReady } from './narrator';
 import { buildReel, checkNarration, cleanReelOptions, type ReelOptions } from './reel';
 import { autoPlan, autoRequest, voiceReady } from './autoedit';
 import { raw as expressRaw } from 'express';
@@ -136,7 +137,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
       // The style to offer first: the project's own brand, else the one last used for an automatic edit, else the default.
       const styles = listStyles();
       const own = styles.find((s) => s.id === p.brand?.id)?.id || styles.find((s) => s.id === lastStyle())?.id || styles.find((s) => s.isDefault)?.id || null;
-      return { plan: autoPlan(p, String(req.query.want || '')), taste: getTaste(), voiceReady: voiceReady(), styles, styleId: own };
+      return { plan: autoPlan(p, String(req.query.want || '')), taste: getTaste(), voiceReady: voiceReady(), narrator: narratorReady(), styles, styleId: own };
     }),
   );
   /** Run it: the auto reel, or clips from the talk, with the creator's taste, in the chosen house style. */

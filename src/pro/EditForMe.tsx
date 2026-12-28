@@ -78,6 +78,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   /** What to make, when the person chooses it rather than taking the suggestion. */
   const [want, setWant] = useState<'reel' | 'clips' | undefined>(asked);
   const [voiceReady, setVoiceReady] = useState(false);
+  const [narrator, setNarrator] = useState(false);
   const owner = useMe((s) => s.owner);
   const ready = useReady((s) => s.ready);
   const [tasteOpen, setTasteOpen] = useState(false);
@@ -88,7 +89,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   useEffect(() => {
     live.current = true;
     req('GET', `/api/projects/${projectId}/pro/auto${want ? `?want=${want}` : ''}`)
-      .then((r) => (setPlan(r.plan), setTaste(r.taste), setVoiceReady(!!r.voiceReady), setStyles(r.styles || []), setStyleId((x) => x || r.styleId || null)))
+      .then((r) => (setPlan(r.plan), setTaste(r.taste), setVoiceReady(!!r.voiceReady), setNarrator(!!r.narrator), setStyles(r.styles || []), setStyleId((x) => x || r.styleId || null)))
       .catch((e) => setError(String(e.message || e)));
     return () => void (live.current = false);
   }, [projectId, want]);
@@ -191,7 +192,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
               {taste && (
                 <p className="hint">
                   {[
-                    (plan.kind === 'reel' || fromPrompt) && (taste.narration === 'mine' && voiceReady ? L('בקול שלך', 'in your voice') : taste.narration === 'record' ? L('תסריט להקלטה שלך', 'a script for you to record') : L('בלי קריינות', 'no narration')),
+                    (plan.kind === 'reel' || fromPrompt) && (taste.narration === 'mine' && voiceReady ? L('בקול שלך', 'in your voice') : taste.narration === 'record' ? L('תסריט להקלטה שלך', 'a script for you to record') : taste.narration === 'mine' && fromPrompt && narrator ? L('עם קריין מוכן', 'with a stock narrator') : L('בלי קריינות', 'no narration')),
                     taste.music === 'compose' ? L('מוזיקה מולחנת', 'composed music') : taste.music === 'beat' ? L('ביט', 'a beat') : L('בלי מוזיקה', 'no music'),
                     (style?.house.fx || taste.fx) === 'full' ? L('אפקטים מלאים', 'full effects') : (style?.house.fx || taste.fx) === 'light' ? L('אפקטים עדינים', 'light effects') : L('בלי אפקטים', 'no effects'),
                     style ? L(`הלוגו והעיצוב של ${style.name}`, `${style.name}'s logo and look`) : taste.logo && L('לוגו', 'logo'),
