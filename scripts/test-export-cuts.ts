@@ -30,7 +30,8 @@ const cases: Case[] = [
   { name: 'keyframed zoom on every clip', fps: 30, rate: 30, clip: () => ({ keyframes: [{ t: 0, x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1 }, { t: 0.5, x: 0.5, y: 0.5, scale: 1.15, rotation: 0, opacity: 1, ease: 'inout' }] }) },
   { name: 'blend mode (screen)', fps: 30, rate: 30, clip: () => ({ blend: 'screen' }) },
 ];
-for (const c of cases) {
+// One case only: npx tsx scripts/test-export-cuts.ts blend
+for (const c of cases.filter((x) => !process.argv[2] || x.name.includes(process.argv[2]))) {
   const p: any = newProject('cuts', 640, 360, c.fps);
   p.assets = [{ id: 'a1', name: 's', kind: 'video', path: source(c.rate, c.size || '640x360'), duration: 30, width: Number((c.size || '640').split('x')[0]), height: Number((c.size || '640x360').split('x')[1]), fps: c.rate, hasAudio: true }];
   const clips: any[] = [];

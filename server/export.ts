@@ -170,6 +170,9 @@ function keyExpr(kfs: Keyframe[], get: (k: Keyframe) => number, v: string): stri
 }
 const varies = (kfs: Keyframe[] | null, get: (k: Keyframe) => number) => !!kfs && kfs.some((k) => Math.abs(get(k) - get(kfs[0])) > 1e-6);
 
+/** How long an encode may show no progress at all before it counts as frozen. */
+const STALL_MS = Number(process.env.STUDIO_STALL_MS) || 90_000;
+
 /**
  * Pictures of the finished video at the given times (seconds), as JPEG: what an export shows there, with captions,
  * titles, zooms and logo, because the export's own graph draws them. Each picture reads only its own moment, so it
@@ -589,12 +592,45 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const base = textList ? 0.15 : 0;
   update(base, 'Encoding');
   try {
-    await run(FFMPEG, args, {
-      onStdout: (s) => {
-        const m = /out_time_ms=(\d+)/.exec(s);
-        if (m) update(base + (1 - base) * Math.min(1, Number(m[1]) / 1e6 / span), 'Encoding');
-      },
-    });
+    // ffmpeg can lock itself with many layers on a busy computer (measured: about one export in six, six at once, 24
+    // blended cuts; fewer threads made it worse). An encode that stands still is stopped and run again, instead of leaving the export at the same percent
+    // for ever. The clock alone is not enough: the sound can reach the end while the picture is stuck, so the frames
+    // count too, and the file (its index is moved to the start after the last frame).
+    for (let go = 1; ; go++) {
+      const halt = new AbortController();
+      let at = -1;
+      let sign = '';
+      let seen = '';
+      let moved = Date.now();
+      const watch = setInterval(() => {
+        const now = `${sign} ${fs.existsSync(outFile) ? fs.statSync(outFile).size : 0}`;
+        if (now !== seen) moved = Date.now();
+        seen = now;
+        // A part from later in the video first reads its way there, with nothing to show.
+        if ((a === 0 || at > 0) && Date.now() - moved > STALL_MS) halt.abort();
+      }, 2000);
+      try {
+        await run(FFMPEG, args, {
+          signal: halt.signal,
+          onStdout: (s) => {
+            const m = [...s.matchAll(/out_time_ms=(\d+)/g)].pop();
+            if (!m) return;
+            const t = Number(m[1]) / 1e6;
+            at = t;
+            sign = `${t} ${[...s.matchAll(/frame=\s*(\d+)/g)].pop()?.[1]}`;
+            update(base + (1 - base) * Math.min(1, t / span), 'Encoding');
+          },
+        });
+        break;
+      } catch (e) {
+        if (!halt.signal.aborted) throw e;
+        console.warn(`[export] no progress for ${Math.round(STALL_MS / 1000)} s at ${at.toFixed(1)} s, attempt ${go}`);
+        if (go >= 3) throw Object.assign(new Error('The export stopped moving three times. Close other heavy programs and try again.'), { status: 500 });
+        await new Promise((r) => setTimeout(r, 1000)); // the stopped encoder lets go of the file
+      } finally {
+        clearInterval(watch);
+      }
+    }
   } finally {
     if (!process.env.STUDIO_KEEP_TMP) fs.rmSync(work, { recursive: true, force: true });
   }

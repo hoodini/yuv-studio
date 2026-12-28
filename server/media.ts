@@ -10,9 +10,9 @@ export const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 export const FFPROBE = process.env.FFPROBE || 'ffprobe';
 
 /** Run a process and collect its output. Rejects on a non-zero exit code. */
-export function run(cmd: string, args: string[], opts: { onStdout?: (s: string) => void; onStderr?: (s: string) => void; binary?: boolean } = {}): Promise<{ stdout: Buffer; stderr: string }> {
+export function run(cmd: string, args: string[], opts: { onStdout?: (s: string) => void; onStderr?: (s: string) => void; binary?: boolean; signal?: AbortSignal } = {}): Promise<{ stdout: Buffer; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { windowsHide: true });
+    const child = spawn(cmd, args, { windowsHide: true, signal: opts.signal, killSignal: 'SIGKILL' });
     const out: Buffer[] = [];
     let err = '';
     child.stdout.on('data', (d: Buffer) => {

@@ -9,6 +9,10 @@
 - For agents: `add_word_effect` and `remove_word_effect`.
 - **The automatic edit places it by itself**, on the strongest build-up of the video, only when there is one, clear of the hook, the graphics and the end card. A switch in "My taste" turns it off.
 
+**Exports that do not freeze**
+
+- With many blended layers on a busy computer the encoder could lock itself, and the export stayed at the same percent for ever. It is now noticed, stopped and run again by itself.
+
 **Automatic edits without an API key**
 
 - **AI agent tab → "Who thinks in automatic edits":** the automatic edit, clips, translation and checks can think with your own GitHub Copilot or Codex, signed in on this computer, instead of a key. Off until you choose one. They can only answer: every tool is switched off.
