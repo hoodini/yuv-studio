@@ -35,6 +35,8 @@ ok('refused: nothing, too many, too far apart, too long', !!fails(() => planWord
 ok('gershayim stay, punctuation goes', cleanWord('"צה״ל,"') === 'צה״ל' && cleanWord('50%') === '50%', [cleanWord('"צה״ל,"'), cleanWord('50%')]);
 ok('a brand colour makes metal, black makes silver', metal('#7A6BFF').bright !== metal('gold').bright && metal('#000000').mid === metal('silver').mid && /^#[0-9a-f]{6}$/.test(metal('#7A6BFF').ink));
 
+ok('a flat brand gold shines like gold, a yellow stays yellow', metal('#C9A04A').bright === metal('gold').bright && metal('#FFD600').bright !== metal('gold').bright);
+
 const { newProject, addMediaClip, importCaptions } = await import('../shared/ops');
 const store = await import('../server/store');
 const { importAsset, run, FFMPEG } = await import('../server/media');

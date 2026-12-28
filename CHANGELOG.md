@@ -7,6 +7,11 @@
 - **Title → Words that land:** press up to six words of what is being said, and they land in sculpted metal exactly as they are said; the last one bursts out big. Gold, silver, the brand's colours or any colour. It plays in the panel before you add it, keeps clear of the logo, and takes a few seconds, with no AI and no cost.
 - **The captions that say the same words step aside** and come back exactly when the effect is removed there. Words, colour and place can be changed later.
 - For agents: `add_word_effect` and `remove_word_effect`.
+- **The automatic edit places it by itself**, on the strongest build-up of the video, only when there is one, clear of the hook, the graphics and the end card. A switch in "My taste" turns it off.
+
+**Automatic edits without an API key**
+
+- **AI agent tab → "Automatic edits through Codex on this computer":** the automatic edit, clips, translation and checks think with your own ChatGPT subscription instead of a key. Off until you turn it on.
 
 **An editor you can find your way in**
 

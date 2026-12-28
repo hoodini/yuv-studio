@@ -64,6 +64,8 @@ export function metal(color: string): Ramp {
   const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
   if (d < 0.1) return SILVER;
   const h = (hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4) / 6;
+  // A brand's flat gold (#C9A04A) means gold: it gets the real one, which a mix of its shades only dulls.
+  if (h > 0.095 && h < 0.145 && s > 0.35 && s < 0.85 && l > 0.38 && l < 0.65) return GOLD;
   // The brand's own colour is the lit face; its shades are mixed from it, so a violet stays violet and not blue. A colour
   // too dark or too light to read as metal is first brought to the middle.
   const base = l < 0.38 ? hex(h, s, 0.42) : l > 0.78 ? hex(h, s, 0.7) : `#${m[1].toLowerCase()}`;

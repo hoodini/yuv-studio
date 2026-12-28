@@ -21,6 +21,8 @@ export interface Taste {
   music: 'compose' | 'beat' | 'none';
   /** Flash cuts, animated stickers, swishes and clicks: all of it, a light touch (calm content), or none. */
   fx: 'full' | 'light' | 'off';
+  /** Words that land (server/pro/landing.ts) on the strongest build-up of a video, when it has one. */
+  landing: boolean;
   /** The default brand kit's logo on every edit. */
   logo: boolean;
   /** Short rules the creator gave about their edits, read by every planner (newest last). */
@@ -41,6 +43,7 @@ export const DEFAULT_TASTE: Taste = {
   tempo: 1.18,
   music: 'compose',
   fx: 'full',
+  landing: true,
   logo: true,
   notes: [
     'The hook hits people in the gut: a pattern interrupt, a real feeling (missing out, being left behind, disbelief, money, status), a true number, one line on why it hurts, and an open loop closed near the end. Never open by announcing a topic ("X announced Y", "I was at Z").',
@@ -80,6 +83,7 @@ export function cleanTaste(b: any): Taste {
     tempo: Math.max(1, Math.min(1.4, Number(b?.tempo) || DEFAULT_TASTE.tempo)),
     music: pick(b?.music, ['compose', 'beat', 'none'] as const, DEFAULT_TASTE.music),
     fx: pick(b?.fx, ['full', 'light', 'off'] as const, DEFAULT_TASTE.fx),
+    landing: b?.landing !== false,
     logo: b?.logo !== false,
     notes: (Array.isArray(b?.notes) ? b.notes : DEFAULT_TASTE.notes).map((x: any) => str(x, 400)).filter(Boolean).slice(-40),
     pronounce: (Array.isArray(b?.pronounce) ? b.pronounce : DEFAULT_TASTE.pronounce)

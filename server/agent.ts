@@ -15,6 +15,8 @@ import { type Project, projectDuration } from '../shared/types';
 import { createMcp } from './mcp';
 import { FFMPEG, run } from './media';
 import { DATA, bus, loadProject } from './store';
+import { askCodex, codexPath } from './viaCodex';
+import { currentMember } from './who';
 
 export type ProviderId = 'anthropic' | 'openai' | 'xai' | 'groq' | 'openrouter' | 'together' | 'ollama' | 'lmstudio' | 'custom';
 export const PROVIDERS: Record<ProviderId, { label: string; baseUrl: string; local?: boolean; keyless?: boolean; defaultModel?: string; keyUrl?: string }> = {
@@ -41,6 +43,8 @@ interface AgentSettings {
   planMode: PlanMode;
   /** Standing rules the agent follows in every turn and project ("never use the same sound effect twice"). */
   rules: string[];
+  /** The automatic edits, translation and checks think with the owner's Codex on this computer (server/viaCodex.ts). */
+  viaCodex: boolean;
 }
 const cleanRules = (list: unknown) =>
   (Array.isArray(list) ? list : [])
@@ -50,7 +54,7 @@ const cleanRules = (list: unknown) =>
     .slice(0, 30);
 const ENV: Partial<Record<ProviderId, string>> = { anthropic: 'ANTHROPIC_API_KEY', openai: 'OPENAI_API_KEY', xai: 'XAI_API_KEY', groq: 'GROQ_API_KEY', openrouter: 'OPENROUTER_API_KEY', together: 'TOGETHER_API_KEY' };
 export function loadAgentSettings(): AgentSettings {
-  const s: AgentSettings = { provider: 'anthropic', model: '', keys: {}, baseUrl: '', planMode: 'big', rules: [] };
+  const s: AgentSettings = { provider: 'anthropic', model: '', keys: {}, baseUrl: '', planMode: 'big', rules: [], viaCodex: false };
   try {
     Object.assign(s, JSON.parse(fs.readFileSync(FILE, 'utf8')));
   } catch {}
@@ -75,6 +79,7 @@ export function saveAgentSettings(patch: Partial<AgentSettings> & { key?: string
   }
   if (patch.planMode && ['big', 'always', 'off'].includes(patch.planMode)) s.planMode = patch.planMode;
   if (typeof patch.key === 'string') s.keys = { ...s.keys, [s.provider]: patch.key.trim() };
+  if (typeof patch.viaCodex === 'boolean') s.viaCodex = patch.viaCodex;
   if (patch.rules !== undefined) s.rules = cleanRules(patch.rules);
   // The file holds API keys: owner-only where the OS supports it (Windows ignores the mode bits).
   fs.writeFileSync(FILE, JSON.stringify(s, null, 2), { mode: 0o600 });
@@ -93,6 +98,8 @@ export function publicAgentSettings() {
     baseUrl: s.baseUrl,
     planMode: s.planMode,
     rules: s.rules,
+    viaCodex: s.viaCodex,
+    codexHere: !!codexPath(),
     providers: Object.entries(PROVIDERS).map(([id, p]) => {
       const k = keyFor(s, id as ProviderId);
       return { id, label: p.label, local: !!p.local, keyless: !!p.keyless, defaultModel: p.defaultModel || '', keyUrl: p.keyUrl || '', hasKey: !!k, keyHint: k ? `…${k.slice(-4)}` : '' };
@@ -120,7 +127,11 @@ export async function listModels(): Promise<string[]> {
 }
 
 /** The model set in the AI tab, ready for a plain text request, or a message saying what is missing. */
+/** The owner's choice, for the owner's own work only: a customer's videos never run on a personal subscription. */
+const onCodex = () => (loadAgentSettings().viaCodex || process.env.STUDIO_THINK === 'codex') && !currentMember();
+
 export function textModel(): { ok: true; label: string; model: string } | { ok: false; error: string } {
+  if (onCodex()) return codexPath() ? { ok: true, label: 'Codex', model: 'codex' } : { ok: false, error: 'Codex is not installed on this computer. Install it, or turn off "Automatic edits through Codex" in the AI agent tab.' };
   const s = loadAgentSettings();
   const info = PROVIDERS[s.provider];
   if (!info.keyless && !keyFor(s, s.provider)) return { ok: false, error: `Translation uses the model from the AI agent tab. Add your ${info.label} API key there (or pick a local model such as Ollama).` };
@@ -131,7 +142,7 @@ export function textModel(): { ok: true; label: string; model: string } | { ok: 
 }
 
 /** Whether the AI tab's provider can read images (frames of a video). */
-export const modelSeesImages = () => SEES_IMAGES.has(loadAgentSettings().provider);
+export const modelSeesImages = () => onCodex() || SEES_IMAGES.has(loadAgentSettings().provider);
 
 export interface CompleteOpts {
   /** JPEG images (base64, no data: prefix) shown to the model before the text. Needs a provider that sees images. */
@@ -154,6 +165,7 @@ function meter(provider: string, model: string, u: any, chars: { in: number; out
 export async function completeText(system: string, user: string, signal?: AbortSignal, opts: CompleteOpts = {}): Promise<string> {
   const ready = textModel();
   if (!ready.ok) throw Object.assign(new Error(ready.error), { status: 400 });
+  if (onCodex()) return askCodex(system, user, { images: opts.images, effort: opts.effort, signal });
   const s = loadAgentSettings();
   const info = PROVIDERS[s.provider];
   const key = keyFor(s, s.provider);
@@ -168,7 +180,7 @@ export async function completeText(system: string, user: string, signal?: AbortS
       if (res.stop_reason === 'refusal') throw new Error('The model declined to translate this text.');
       return res.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
     } catch (e) {
-      if (e instanceof Anthropic.AuthenticationError) throw Object.assign(new Error('Anthropic rejected the API key (AI agent tab)'), { status: 401 });
+      if (e instanceof Anthropic.AuthenticationError) throw Object.assign(new Error(`Anthropic rejected the API key (AI agent tab)${codexPath() && !currentMember() ? '. Without a key: turn on "Automatic edits through Codex" there' : ''}`), { status: 401 });
       if (e instanceof Anthropic.APIError) throw Object.assign(new Error(`Anthropic: ${e.message}`), { status: 502 });
       throw e;
     }

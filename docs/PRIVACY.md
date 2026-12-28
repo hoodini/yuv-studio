@@ -48,3 +48,7 @@ Events are kept for up to 180 days.
 - **Change your mind**: the privacy link at the bottom of the settings turns measuring on or off.
 - **Be forgotten**: "Delete what was recorded about me" removes every event of your anonymous id from the server, at once.
 - **Ask**: open an issue on the studio's GitHub repository.
+
+## Automatic edits through Codex
+
+Off by default. When the owner turns it on in the AI agent tab, the automatic edits, translation and checks send the transcript, and pictures from the video where a step looks at it, to OpenAI through the Codex program signed in on this computer, under the owner's own ChatGPT plan and its data settings. Codex runs in an empty temporary folder, without its command tool, the user's settings or their connections. A customer who signs in to the studio is never served through it.

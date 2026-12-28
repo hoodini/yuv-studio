@@ -6133,3 +6133,33 @@ details.path summary {
     gap: 8px;
   }
 }
+
+/* a switch with a line that says what it does */
+.engine-box .check-line,
+.check-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 600;
+}
+.check-line input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  padding: 0;
+}
+.check-line > span {
+  flex: 1;
+  min-width: 0;
+}
+.agent-settings-sheet {
+  grid-template-columns: minmax(0, 1fr);
+}
+.check-line small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--muted);
+}

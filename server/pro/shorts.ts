@@ -35,6 +35,7 @@ import { beatLabels } from './beats';
 import { gatherBroll, type BrollOut } from './broll';
 import { placeCutaways } from './cutaways';
 import { addOutroSlide } from './house';
+import { addLandings, findLandings } from './landing';
 import { getLook } from './look';
 import { storyCut } from './story';
 import { makeCommentCard, makeMotion, motionIdeas } from './motion';
@@ -940,6 +941,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
 async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[], toClip: (t: number) => number, keep: [number, number][], o: ShortsOptions, music: string, portrait: boolean, bro: BrollOut | null = null, hookDur = 0) {
   const taste = getTaste();
   const calm = o.style !== 'energetic';
+  const followName = o.follow !== undefined ? o.follow : taste.follow ? taste.creator : '';
   const level = o.fx || taste.fx;
   const fx = level === 'off' ? 'off' : calm ? 'light' : level;
   const imp = async (file: string, name: string) => loadProject(projectId).assets.find((a) => a.path === file) || (await importAsset(projectId, file, name, 'shorts'));
@@ -959,6 +961,11 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
   const freeAt = (t: number, d: number, gap = 0.6) => busy.every(([a, b]) => t + d + gap <= a || t >= b + gap);
   const sources = loadProject(projectId).tracks.filter((t) => t.name === 'Sources').flatMap((t) => t.clips.map((c) => [c.start, c.start + c.duration] as [number, number]));
   busy.push(...sources);
+  // Words that land (server/pro/landing.ts): the strongest build-up of the talk, chosen first so the graphics and
+  // bubbles leave it alone; drawn at the end, when the logo it steps around is in its place. The point of a talk is
+  // often its last words: only the closing "follow" card, when there is one, keeps them from it.
+  const landings = fx !== 'off' && taste.landing ? await findLandings(loadProject(projectId), { calm, busy: [[0, 6.5], ...sources, [after - (followName ? 2.7 : 0), after + 30]] }) : [];
+  for (const l of landings) busy.push([l.from, l.to]);
   // The beats of the talk (server/pro/beats.ts): labels for the turns, used by the motion graphics and the bubbles.
   const fastPace = o.pace !== 'calm';
   const labels = fx !== 'off' ? await beatLabels(clipLines, { calm, lang, ...(fastPace ? { max: Math.round(clipLines.length / 2.5) } : {}) }) : [];
@@ -1008,7 +1015,7 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
       try {
         const f = await makeSticker('emoji', e.emoji);
         const t = at(e.line);
-        if (t > 2.8 && t < after - 3) stickers.push({ at: t, asset: (await imp(f, `FX · ${e.emoji}`)).id });
+        if (t > 2.8 && t < after - 3 && !landings.some((l) => t < l.to && t + 1.4 > l.from)) stickers.push({ at: t, asset: (await imp(f, `FX · ${e.emoji}`)).id });
       } catch (err: any) {
         console.error('[shorts sticker]', err?.message || err);
       }
@@ -1119,7 +1126,6 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
       d.tracks.splice(d.tracks.findIndex((t) => t.kind === 'video'), 0, tFx);
     }
     // The closing line over the last words: follow the creator for more.
-    const followName = o.follow !== undefined ? o.follow : taste.follow ? taste.creator : '';
     if (followName && end > 8) {
       const t0 = Math.max(0, end - 2.6);
       const tEnd = addTrack(d, 'text', 'Follow');
@@ -1143,6 +1149,7 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
     mutate(projectId, (d) => {
       if (d.watermark) d.watermark = { ...d.watermark, corner: look.logo!.corner, size: look.logo!.size, opacity: look.logo!.opacity, ...(look.logo!.margin != null ? { margin: look.logo!.margin } : {}) };
     }, 'shorts');
+  await addLandings(projectId, landings, 'shorts');
 }
 
 /** A cover: one frame of the clip with its title big over a soft dark fade, as a JPEG in the exports folder. */

@@ -21,6 +21,7 @@ interface Taste {
   tempo: number;
   music: 'compose' | 'beat' | 'none';
   fx: 'full' | 'light' | 'off';
+  landing?: boolean;
   logo: boolean;
   notes: string[];
   pronounce: { word: string; say: string; why?: string }[];
@@ -371,6 +372,9 @@ export function TasteEditor({ taste, onSaved, onCancel }: { taste: Taste; onSave
           ['off', L('בלי', 'None')],
         ])}
       </div>
+      <label className="efm-check">
+        <input type="checkbox" checked={t.landing !== false} disabled={t.fx === 'off'} onChange={(e) => set({ landing: e.target.checked })} /> {L('מילים שנוחתות: ברגע הכי חזק, אם יש כזה', 'Words that land, on the strongest moment, when there is one')}
+      </label>
       <div className="efm-field">
         <span>{L('הכללים שלי (כל עריכה קוראת אותם)', 'My rules (every edit reads them)')}</span>
         <ul className="efm-list">

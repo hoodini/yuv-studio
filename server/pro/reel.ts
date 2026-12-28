@@ -12,7 +12,7 @@ import path from 'node:path';
 import { addCaption, addMediaClip, addTextClip, addTrack, buildCaptions, setCaptionPreset } from '../../shared/ops';
 import { coverScale } from '../../shared/geometry';
 import type { Asset, Keyframe, Project, Transform, Word } from '../../shared/types';
-import { clipEnd, uid } from '../../shared/types';
+import { clipEnd, projectDuration, uid } from '../../shared/types';
 import { completeText, modelSeesImages, textModel } from '../agent';
 import { FFMPEG, assetCache, importAsset, run } from '../media';
 import { voiceConfig } from '../settings';
@@ -21,6 +21,7 @@ import { brandWatermark } from '../brands';
 import { BEAT, ensureBeat } from './beat';
 import { type BrollOut, gatherBroll } from './broll';
 import { MUSIC_BPM, makeMusic, musicKey } from './music';
+import { addLandings, findLandings } from './landing';
 import { makeSticker } from './stickers';
 import { getTaste, sayable, tasteRules } from './taste';
 import { checkNarration as hearNarration, checkTimeline, qaNotes, type LineCheck } from './qa';
@@ -1204,6 +1205,14 @@ export async function buildReel(projectId: string, o: ReelOptions, update: Updat
     'reel',
   );
   if (o.logo !== false) await brandWatermark(projectId, 'reel').catch((e) => console.error('[reel logo]', e?.message || e));
+  // Words that land on the story's strongest build-up (server/pro/landing.ts), clear of the hook, the end card and any
+  // title. Not while the narration still waits to be recorded: its words have no times yet.
+  if (o.fx !== false && getTaste().landing && !recordMode) {
+    const p = loadProject(projectId);
+    const end = projectDuration(p);
+    const busy: [number, number][] = [[0, HOOK + 0.5], [end - 3, end + 1], ...p.tracks.filter((x) => x.kind === 'text').flatMap((x) => x.clips.map((c) => [c.start, clipEnd(c)] as [number, number]))];
+    await addLandings(projectId, await findLandings(p, { calm: false, busy }), 'reel');
+  }
   // The check of the finished timeline (nothing past the picture, no holes), and the takes the check replaced go away.
   const tl = checkTimeline(projectId, 'reel');
   mutate(projectId, (d) => {

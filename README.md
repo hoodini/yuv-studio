@@ -79,7 +79,7 @@ Import ~/Videos/launch.mp4, cut the silences, add Hebrew captions with word high
 put a big title at the start, punch in on the demo at 0:42, and export for Reels.
 ```
 
-No agent? The editor has its own AI chat: bring a key for Claude, OpenAI, Grok, Groq, OpenRouter or Together, or run a local model with Ollama or LM Studio. Big edits wait for your approval of the plan, and every change comes back as a review you can keep or take back one by one.
+No agent? The editor has its own AI chat: bring a key for Claude, OpenAI, Grok, Groq, OpenRouter or Together, or run a local model with Ollama or LM Studio. No key? The automatic edits can think with your own Codex (ChatGPT plan) on this computer. Big edits wait for your approval of the plan, and every change comes back as a review you can keep or take back one by one.
 
 ## 🎬 What it does
 
