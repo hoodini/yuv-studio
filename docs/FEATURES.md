@@ -1,0 +1,69 @@
+<!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
+# Everything the studio can do
+
+As of version 0.11.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+
+## The studio edits for you
+
+| What | What it does | Where | State | Since |
+|---|---|---|---|---|
+| **One video of someone talking** | Picks the strong part, opens on a line that hooks, cuts silences, adds captions, drawings, sounds, music and an end slide. | Top bar: Edit for me | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
+| **One video from many clips and photos** | Watches all the footage, writes a story, records the narration and cuts to the music. | Top bar: Edit for me, then one video from everything | Needs connecting. Note: An AI model. For narration: a Cartesia account with credits, or your own recording | 0.8.0 |
+| **Short clips from a talk** | Reads the whole talk, picks whole ideas, and makes each a short video with captions, a cover and a post text. | All projects: clips from a talk | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
+| **A video from an idea alone** | Write what it is about; the studio brings official and free footage and builds it. | All projects: just an idea | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
+| **My taste** | The rules every automatic edit reads: pace, music, effects, ending, and what never to do. | Edit for me, then My taste | Works | 0.8.0 |
+| **Words that land** | Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it. | Beside the video: Title | Works | 0.11.0 |
+| **Concepts: edit the next one like this** | Keeps how a video you liked was edited, and applies it to the next. | Beside the video: Ask the AI, then Concepts | Needs connecting. Note: An API key for a model | 0.8.0 |
+
+## Editing by hand
+
+| What | What it does | Where | State | Since |
+|---|---|---|---|---|
+| **Cut** | Remove the beginning, the end, a part from the middle, or all the silences. | Beside the video: Cut | Works | 0.11.0 |
+| **Captions** | Transcription in Hebrew and English, nine looks, fixing words, translation, and subtitle files. | Beside the video: Captions | Works. Note: Translation needs an AI model | 0.1.0 |
+| **Titles and fonts** | Ready title looks, any Google font, and your own font files. | Beside the video: Title | Works | 0.1.0 |
+| **Music and sound effects** | A song from the computer, free music, and short effects. | Beside the video: Music | Works | 0.11.0 |
+| **My files** | Upload video, photos and songs from the computer, a link or Google Photos. | Beside the video: My files | Works. Note: Google Photos needs a one-time connection | 0.1.0 |
+| **Narration** | Text read in your own voice or one from the library, or record yourself with a teleprompter. | Beside the video: Narration | Needs connecting. Note: A Cartesia account with credits. Recording yourself needs nothing | 0.1.0 |
+| **Free footage** | Search photos and music you may use. Video through Pexels or Pixabay. | Beside the video: Free footage | Works. Note: For video: a free Pexels or Pixabay key | 0.4.0 |
+| **Logo and brand** | Logo, colours, fonts, intro and outro, for each brand. | Beside the video: Logo and brand | Works | 0.7.0 |
+| **Auto fixes** | Edit by text, remove "um", clean the voice, remove the background with no green screen, follow the face, and titles behind the speaker. | Beside the video: Auto fixes | Works | 0.7.0 |
+| **Full editor** | A timeline with every layer, motion, transitions, colour and speed. The button switches between simple and full. | Top bar: Full editor | Works | 0.9.0 |
+
+## Working with AI
+
+| What | What it does | Where | State | Since |
+|---|---|---|---|---|
+| **Ask the AI** | Write or say what to change, draw on the picture, and the agent edits while you watch. | Beside the video: Ask the AI | Needs connecting. Note: An API key, or a model on this computer. Copilot works for automatic edits only, not in this chat | 0.4.0 |
+| **Automatic edits on your own plan** | GitHub Copilot or Codex think instead of an API key. | Ask the AI, then settings: Who thinks in automatic edits | Needs connecting. Note: Copilot or Codex signed in on the computer. The words and pictures are sent to them | 0.11.0 |
+| **Send to another agent** | Sends the open video to Codex, Claude, Copilot, Grok or Muse; they edit and send it back. | Beside the video: Ask the AI, then Send | Works, with a limit. Note: Tested from end to end with Codex only | 0.11.0 |
+| **Connect AI agents** | Every action in the studio is open to outside agents (MCP), including seeing the video. | Side menu: Advanced, then Connect AI agents | Works | 0.1.0 |
+
+## Save, publish and measure
+
+| What | What it does | Where | State | Since |
+|---|---|---|---|---|
+| **Save and share** | A file ready for Reels, TikTok, YouTube and more, several at once. | Top bar: Save & share | Works | 0.1.0 |
+| **Post to networks** | Publish and schedule to Instagram, YouTube and X. Nothing goes up without your approval. | Side menu: Post to networks | Needs connecting. Note: Connecting each account | 0.8.0 |
+| **Telegram bot** | Send a video in Telegram and get clips to approve. | Post to networks, then the Telegram bot | Needs connecting. Note: A bot of your own | 0.8.0 |
+| **Results** | What happened to every published video: views, saves, when people left, and what worked for you. | Side menu: Results | Needs connecting. Note: A connected Instagram or YouTube account | 0.11.0 |
+| **Costs and usage** | What each project and AI run cost, and where people press in the studio. | Side menu: Costs and usage | Works | 0.8.0 |
+
+## Customers and the studio itself
+
+| What | What it does | Where | State | Since |
+|---|---|---|---|---|
+| **Customers** | Each customer has a logo, colours, captions and an end slide, and a private entrance that shows only their videos. | Side menu: Customers | Works. Note: Entering from outside needs an internet address for the studio | 0.10.0 |
+| **All projects** | The home screen: start a video, search and open one. | Side menu: All projects | Works | 0.9.0 |
+| **On the phone** | Upload, captions, style and save from the phone. | Open the studio's address on a phone | Works. Note: The studio's computer has to be on | 0.5.0 |
+| **Personalise and accessibility** | Colours, text size, font, language, contrast and less motion. | Side menu: Personalise | Works | 0.11.0 |
+| **Guide and what's new** | This screen: everything there is, where it is, and what changed in each version. | Side menu: Guide and what's new | Works | 0.11.0 |
+
+## Not built yet
+
+| What | What it does | Where | State | Since |
+|---|---|---|---|---|
+| **Publishing to Facebook, TikTok and LinkedIn** | For now, save the video and upload it yourself. | Marked "Coming" in the publishing screen | Not built yet | - |
+| **An automatic message to whoever comments** | Someone comments a word and gets a private message. | No screen yet | Not built yet | - |
+| **A weekly growth plan** | What to film, how to edit and when to post, from your own results. Needs 20 to 30 measured videos first. | No screen yet | Not built yet | - |
+| **The studio in the cloud, paid** | Use it with nothing installed. Today the studio runs on your computer, for free. | No sign-up or payment in the studio yet | Not built yet | - |

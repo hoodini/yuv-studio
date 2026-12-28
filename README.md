@@ -206,7 +206,8 @@ Projects, uploads, exports and settings live in `data/`, which is not committed.
 
 | | |
 |---|---|
-| [What's new](CHANGELOG.md) | What changed in each version |
+| [Everything the studio can do](docs/FEATURES.md) · [עברית](docs/FEATURES.he.md) | Each feature, where it is, and whether it needs connecting |
+| [What's new](CHANGELOG.md) · [עברית](docs/RELEASE_NOTES.he.md) | What changed in each version |
 | [Using the editor](docs/USER_GUIDE.md) | Cutting, layers, captions, shortcuts |
 | [Transcription](docs/TRANSCRIPTION.md) | Local Whisper, cloud providers, fixing captions |
 | [Voice and AI clips](docs/VOICE.md) | Narration and voice cloning, importing generated clips by link |

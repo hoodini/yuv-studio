@@ -2,7 +2,7 @@
 // the work: home and projects, the video being edited, raw media, publishing, costs. It folds to icons with the label
 // under each (never icons alone: unlabelled icons are not found), and remembers that in this browser.
 import { type ReactNode, useState } from 'react';
-import { BarChart3, ChevronDown, Clapperboard, Home, PanelRightClose, PanelRightOpen, Plug, Send, TrendingUp, Users, Wrench } from 'lucide-react';
+import { BarChart3, BookOpen, ChevronDown, Clapperboard, Home, PanelRightClose, PanelRightOpen, Plug, Send, TrendingUp, Users, Wrench } from 'lucide-react';
 import { A11yButton } from './A11yPanel';
 import { useT } from '../i18n';
 import { useLayout } from '../layout';
@@ -12,11 +12,12 @@ import { NavSplitter } from './Splitter';
 export type View = 'home' | 'editor';
 
 /** One destination. Declared outside the bar so a re-render does not remount it (and drop the keyboard focus). */
-function Item({ id, icon, label, onClick, current, open }: { id: string; icon: ReactNode; label: string; onClick: () => void; current?: boolean; /** For the one that opens a group. */ open?: boolean }) {
+function Item({ id, icon, label, onClick, current, open, fresh }: { /** A dot: something new to read. */ fresh?: string; id: string; icon: ReactNode; label: string; onClick: () => void; current?: boolean; /** For the one that opens a group. */ open?: boolean }) {
   return (
     <button className="nav" data-track={`side.${id}`} onClick={onClick} aria-current={current ? 'page' : undefined} aria-expanded={open}>
       {icon}
       <span>{label}</span>
+      {fresh && <i className="nav-new" role="img" aria-label={fresh} />}
       {open !== undefined && <ChevronDown size={16} className={`nav-more${open ? ' open' : ''}`} aria-hidden="true" />}
     </button>
   );
@@ -35,6 +36,8 @@ export function Sidebar({
   onCosts,
   onConnect,
   onAbout,
+  onGuide,
+  news,
 }: {
   view: View;
   /** The window that is open over the page, so the menu shows where one is. */
@@ -51,6 +54,9 @@ export function Sidebar({
   onCosts?: () => void;
   onConnect?: () => void;
   onAbout: () => void;
+  onGuide: () => void;
+  /** A version whose news was not read yet. */
+  news?: boolean;
 }) {
   const { isHe } = useT();
   const L = (he: string, en: string) => (isHe ? he : en);
@@ -71,6 +77,7 @@ export function Sidebar({
       {onResults && <Item id="results" icon={<TrendingUp size={22} />} label={L('תוצאות', 'Results')} onClick={onResults} current={screen === 'results'} />}
       {onCosts && <Item id="costs" icon={<BarChart3 size={22} />} label={L('עלויות ושימוש', 'Costs and usage')} onClick={onCosts} current={screen === 'costs'} />}
       <div className="side-gap" />
+      <Item id="guide" icon={<BookOpen size={22} />} label={L('מדריך ומה חדש', "Guide and what's new")} onClick={onGuide} current={screen === 'guide'} fresh={news ? L('יש חדש', 'Something new') : undefined} />
       {onConnect && (
         // For developers and for agents: out of the way of everyone else.
         <>

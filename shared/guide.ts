@@ -1,0 +1,226 @@
+// The one list of what the studio can do and what changed in each version, in Hebrew and English.
+// The "Guide and what's new" window reads it, and scripts/guide-docs.ts writes docs/FEATURES.md, docs/FEATURES.he.md
+// and docs/RELEASE_NOTES.he.md from it. scripts/test-guide.ts fails when a menu has no entry here, when the version
+// does not match package.json and CHANGELOG.md, or when the documents were not written again.
+// How a version is made: docs/RELEASING.md.
+type Words = { he: string; en: string };
+
+/** ready: works. setup: works after connecting something of your own (`needs`). limited: works, with a limit said in `needs`. planned: not built. */
+export type FeatureState = 'ready' | 'setup' | 'limited' | 'planned';
+export interface Feature {
+  id: string;
+  name: Words;
+  what: Words;
+  where: Words;
+  state: FeatureState;
+  needs?: Words;
+  /** Only a thinking model is missing: the window asks the studio, and says "connected" when there is one. */
+  ai?: boolean;
+  /** The version it came in. */
+  since: string;
+  /** What the "Open" button opens: a tool beside the video (tool:<id>) or a window. */
+  open?: string;
+}
+export interface FeatureGroup {
+  id: string;
+  name: Words;
+  items: Feature[];
+}
+export interface Release {
+  version: string;
+  date: string;
+  title: Words;
+  added: Words[];
+  better?: Words[];
+  fixed?: Words[];
+}
+
+const w = (he: string, en: string): Words => ({ he, en });
+const f = (id: string, since: string, state: FeatureState, name: Words, what: Words, where: Words, more: Partial<Feature> = {}): Feature => ({ id, since, state, name, what, where, ...more });
+
+const AI = w('מודל AI: מפתח, או GitHub Copilot / Codex שמחוברים במחשב', 'An AI model: a key, or GitHub Copilot / Codex signed in on the computer');
+
+export const FEATURES: FeatureGroup[] = [
+  {
+    id: 'auto',
+    name: w('הסטודיו עורך בשבילך', 'The studio edits for you'),
+    items: [
+      f('talk', '0.8.0', 'setup', w('סרטון אחד שבו מדברים למצלמה', 'One video of someone talking'), w('בוחר את החלק החזק, פותח במשפט שתופס, חותך שתיקות, מוסיף כתוביות, איורים, צלילים, מוזיקה ושקף סיום.', 'Picks the strong part, opens on a line that hooks, cuts silences, adds captions, drawings, sounds, music and an end slide.'), w('למעלה: ערוך לי', 'Top bar: Edit for me'), { open: 'edit', needs: AI, ai: true }),
+      f('story', '0.8.0', 'setup', w('סרטון אחד מהרבה קליפים ותמונות', 'One video from many clips and photos'), w('רואה את כל החומר, כותב סיפור, מקליט קריינות וחותך לקצב המוזיקה.', 'Watches all the footage, writes a story, records the narration and cuts to the music.'), w('למעלה: ערוך לי, ואז "סרטון אחד מהכול"', 'Top bar: Edit for me, then one video from everything'), { open: 'edit', needs: w('מודל AI. לקריינות: חשבון Cartesia עם קרדיטים, או הקלטה שלך', 'An AI model. For narration: a Cartesia account with credits, or your own recording') }),
+      f('clips', '0.8.0', 'setup', w('קליפים קצרים מהרצאה או משיעור', 'Short clips from a talk'), w('קורא את כל הדיבור, בוחר רעיונות שלמים ומכין מכל אחד סרטון קצר עם כתוביות, קאבר וטקסט לפוסט.', 'Reads the whole talk, picks whole ideas, and makes each a short video with captions, a cover and a post text.'), w('כל הפרויקטים: קליפים מהרצאה', 'All projects: clips from a talk'), { open: 'home', needs: AI, ai: true }),
+      f('idea', '0.8.0', 'setup', w('סרטון מרעיון בלבד, בלי צילומים', 'A video from an idea alone'), w('כותבים על מה הסרטון, והסטודיו מביא צילומים רשמיים וחופשיים ובונה אותו.', 'Write what it is about; the studio brings official and free footage and builds it.'), w('כל הפרויקטים: רק רעיון', 'All projects: just an idea'), { open: 'home', needs: AI, ai: true }),
+      f('taste', '0.8.0', 'ready', w('הטעם שלי', 'My taste'), w('הכללים שכל עריכה אוטומטית קוראת: קצב, מוזיקה, אפקטים, סיום, ומה אף פעם לא לעשות.', 'The rules every automatic edit reads: pace, music, effects, ending, and what never to do.'), w('ערוך לי, ואז "הטעם שלי"', 'Edit for me, then My taste'), { open: 'edit' }),
+      f('landing', '0.11.0', 'ready', w('מילים נוחתות', 'Words that land'), w('עד שש מילים נוחתות על המסך במתכת בדיוק כשהן נאמרות. העריכה האוטומטית מוסיפה את זה לבד כשיש רגע שמתאים.', 'Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
+      f('concepts', '0.8.0', 'setup', w('קונספטים: לערוך את הבא כמו זה', 'Concepts: edit the next one like this'), w('שומר איך נערך סרטון שאהבת, ומחיל את זה על הבא.', 'Keeps how a video you liked was edited, and applies it to the next.'), w('לצד הסרטון: לבקש מה-AI, ואז "קונספטים"', 'Beside the video: Ask the AI, then Concepts'), { open: 'tool:agent', needs: w('מפתח API למודל', 'An API key for a model') }),
+    ],
+  },
+  {
+    id: 'hand',
+    name: w('עורכים ביד', 'Editing by hand'),
+    items: [
+      f('cut', '0.11.0', 'ready', w('לחתוך', 'Cut'), w('להוריד התחלה, סוף, קטע מהאמצע או את כל השתיקות.', 'Remove the beginning, the end, a part from the middle, or all the silences.'), w('לצד הסרטון: לחתוך', 'Beside the video: Cut'), { open: 'tool:cut' }),
+      f('captions', '0.1.0', 'ready', w('כתוביות', 'Captions'), w('תמלול בעברית ובאנגלית, תשעה סגנונות, תיקון מילים, תרגום, והעלאה של קובץ כתוביות.', 'Transcription in Hebrew and English, nine looks, fixing words, translation, and subtitle files.'), w('לצד הסרטון: כתוביות', 'Beside the video: Captions'), { open: 'tool:captions', needs: w('תרגום צריך מודל AI', 'Translation needs an AI model') }),
+      f('titles', '0.1.0', 'ready', w('כותרות וגופנים', 'Titles and fonts'), w('סגנונות כותרת מוכנים, כל גופן של Google, והעלאת גופן משלך.', 'Ready title looks, any Google font, and your own font files.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
+      f('music', '0.11.0', 'ready', w('מוזיקה ואפקטים קוליים', 'Music and sound effects'), w('שיר מהמחשב, מוזיקה חינם, ואפקטים קצרים.', 'A song from the computer, free music, and short effects.'), w('לצד הסרטון: מוזיקה', 'Beside the video: Music'), { open: 'tool:sounds' }),
+      f('media', '0.1.0', 'ready', w('הקבצים שלי', 'My files'), w('העלאת וידאו, תמונות ושירים, מהמחשב, מקישור או מ-Google Photos.', 'Upload video, photos and songs from the computer, a link or Google Photos.'), w('לצד הסרטון: הקבצים שלי', 'Beside the video: My files'), { open: 'tool:media', needs: w('Google Photos צריך חיבור חד-פעמי', 'Google Photos needs a one-time connection') }),
+      f('voice', '0.1.0', 'setup', w('קריינות', 'Narration'), w('הקראה של טקסט בקול שלך או בקול מהספרייה, או הקלטה עצמית עם טלפרומפטר.', 'Text read in your own voice or one from the library, or record yourself with a teleprompter.'), w('לצד הסרטון: קריינות', 'Beside the video: Narration'), { open: 'tool:voice', needs: w('חשבון Cartesia עם קרדיטים. הקלטה עצמית לא צריכה כלום', 'A Cartesia account with credits. Recording yourself needs nothing') }),
+      f('stock', '0.4.0', 'ready', w('צילומים חינם', 'Free footage'), w('חיפוש תמונות ומוזיקה שמותר להשתמש בהם. וידאו דרך Pexels או Pixabay.', 'Search photos and music you may use. Video through Pexels or Pixabay.'), w('לצד הסרטון: צילומים חינם', 'Beside the video: Free footage'), { open: 'tool:stock', needs: w('לווידאו: מפתח חינמי של Pexels או Pixabay', 'For video: a free Pexels or Pixabay key') }),
+      f('brand', '0.7.0', 'ready', w('לוגו ומיתוג', 'Logo and brand'), w('לוגו, צבעים, גופנים, פתיח וסגיר, לכל מותג בנפרד.', 'Logo, colours, fonts, intro and outro, for each brand.'), w('לצד הסרטון: לוגו ומיתוג', 'Beside the video: Logo and brand'), { open: 'tool:brand' }),
+      f('smart', '0.7.0', 'ready', w('שיפורים', 'Auto fixes'), w('עריכה דרך הטקסט, הסרת "אה" ו"אממ", ניקוי קול, הסרת רקע בלי מסך ירוק, מעקב אחרי הפנים, וכותרות מאחורי הדובר.', 'Edit by text, remove "um", clean the voice, remove the background with no green screen, follow the face, and titles behind the speaker.'), w('לצד הסרטון: שיפורים', 'Beside the video: Auto fixes'), { open: 'tool:smart' }),
+      f('full', '0.9.0', 'ready', w('עורך מלא', 'Full editor'), w('ציר זמן עם כל השכבות, תנועה, מעברים, צבע ומהירות. הכפתור מחליף בין פשוט למלא.', 'A timeline with every layer, motion, transitions, colour and speed. The button switches between simple and full.'), w('למעלה: עורך מלא', 'Top bar: Full editor'), { open: 'full' }),
+    ],
+  },
+  {
+    id: 'agents',
+    name: w('עבודה עם AI', 'Working with AI'),
+    items: [
+      f('agent', '0.4.0', 'setup', w('לבקש מה-AI', 'Ask the AI'), w('כותבים או אומרים מה לשנות, מציירים על התמונה, והסוכן עורך מול העיניים.', 'Write or say what to change, draw on the picture, and the agent edits while you watch.'), w('לצד הסרטון: לבקש מה-AI', 'Beside the video: Ask the AI'), { open: 'tool:agent', needs: w('מפתח API, או מודל שרץ במחשב. Copilot עובד רק בעריכה האוטומטית, לא בצ\'אט הזה', 'An API key, or a model on this computer. Copilot works for automatic edits only, not in this chat') }),
+      f('think', '0.11.0', 'setup', w('עריכה אוטומטית דרך המנוי שלך', 'Automatic edits on your own plan'), w('GitHub Copilot או Codex חושבים במקום מפתח API.', 'GitHub Copilot or Codex think instead of an API key.'), w('לבקש מה-AI, ואז הגדרות: "מי חושב בעריכה האוטומטית"', 'Ask the AI, then settings: Who thinks in automatic edits'), { open: 'tool:agent', needs: w('Copilot או Codex מחוברים במחשב. הטקסט והתמונות נשלחים אליהם', 'Copilot or Codex signed in on the computer. The words and pictures are sent to them') }),
+      f('send', '0.11.0', 'limited', w('שליחה לסוכן אחר', 'Send to another agent'), w('שולח את הסרטון הפתוח ל-Codex, Claude, Copilot, Grok או Muse, והם עורכים ומחזירים.', 'Sends the open video to Codex, Claude, Copilot, Grok or Muse; they edit and send it back.'), w('לצד הסרטון: לבקש מה-AI, ואז "שליחה לסוכן"', 'Beside the video: Ask the AI, then Send'), { open: 'tool:agent', needs: w('נבדק מקצה לקצה רק עם Codex', 'Tested from end to end with Codex only') }),
+      f('mcp', '0.1.0', 'ready', w('חיבור לסוכני AI', 'Connect AI agents'), w('כל פעולה בסטודיו זמינה לסוכנים מבחוץ (MCP), כולל לראות את הסרטון.', 'Every action in the studio is open to outside agents (MCP), including seeing the video.'), w('תפריט הצד: מתקדם, ואז "חיבור לסוכני AI"', 'Side menu: Advanced, then Connect AI agents'), { open: 'connect' }),
+    ],
+  },
+  {
+    id: 'out',
+    name: w('שומרים, מפרסמים ומודדים', 'Save, publish and measure'),
+    items: [
+      f('export', '0.1.0', 'ready', w('שמירה ושיתוף', 'Save and share'), w('קובץ מוכן לרילס, טיקטוק, יוטיוב ועוד, גם כמה יחד.', 'A file ready for Reels, TikTok, YouTube and more, several at once.'), w('למעלה: שמירה ושיתוף', 'Top bar: Save & share'), { open: 'export' }),
+      f('publish', '0.8.0', 'setup', w('פרסום ברשתות', 'Post to networks'), w('פרסום ותזמון לאינסטגרם, יוטיוב ו-X. שום דבר לא עולה בלי אישור שלך.', 'Publish and schedule to Instagram, YouTube and X. Nothing goes up without your approval.'), w('תפריט הצד: פרסום ברשתות', 'Side menu: Post to networks'), { open: 'publish', needs: w('חיבור של כל חשבון', 'Connecting each account') }),
+      f('telegram', '0.8.0', 'setup', w('בוט טלגרם', 'Telegram bot'), w('שולחים סרטון בטלגרם ומקבלים קליפים לאישור.', 'Send a video in Telegram and get clips to approve.'), w('פרסום ברשתות, ואז "הבוט בטלגרם"', 'Post to networks, then the Telegram bot'), { open: 'publish', needs: w('בוט משלך', 'A bot of your own') }),
+      f('results', '0.11.0', 'setup', w('תוצאות', 'Results'), w('מה קרה לכל סרטון שפורסם: צפיות, שמירות, מתי הפסיקו לצפות, ומה עבד אצלך.', 'What happened to every published video: views, saves, when people left, and what worked for you.'), w('תפריט הצד: תוצאות', 'Side menu: Results'), { open: 'results', needs: w('חשבון אינסטגרם או יוטיוב מחובר', 'A connected Instagram or YouTube account') }),
+      f('costs', '0.8.0', 'ready', w('עלויות ושימוש', 'Costs and usage'), w('כמה עלה כל פרויקט וכל הרצת AI, ואיפה אנשים לוחצים בסטודיו.', 'What each project and AI run cost, and where people press in the studio.'), w('תפריט הצד: עלויות ושימוש', 'Side menu: Costs and usage'), { open: 'costs' }),
+    ],
+  },
+  {
+    id: 'people',
+    name: w('לקוחות והסטודיו עצמו', 'Customers and the studio itself'),
+    items: [
+      f('clients', '0.10.0', 'ready', w('לקוחות', 'Customers'), w('לכל לקוח לוגו, צבעים, כתוביות ושקף סיום, וגם כניסה פרטית שמראה רק את הסרטונים שלו.', 'Each customer has a logo, colours, captions and an end slide, and a private entrance that shows only their videos.'), w('תפריט הצד: לקוחות', 'Side menu: Customers'), { open: 'clients', needs: w('כניסה מבחוץ צריכה כתובת אינטרנט לסטודיו', 'Entering from outside needs an internet address for the studio') }),
+      f('projects', '0.9.0', 'ready', w('כל הפרויקטים', 'All projects'), w('מסך הבית: להתחיל סרטון, לחפש ולפתוח קיים.', 'The home screen: start a video, search and open one.'), w('תפריט הצד: כל הפרויקטים', 'Side menu: All projects'), { open: 'home' }),
+      f('phone', '0.5.0', 'ready', w('בטלפון', 'On the phone'), w('העלאה, כתוביות, עיצוב ושמירה מהטלפון.', 'Upload, captions, style and save from the phone.'), w('פותחים את כתובת הסטודיו בטלפון', "Open the studio's address on a phone"), { needs: w('המחשב של הסטודיו צריך להיות דלוק', "The studio's computer has to be on") }),
+      f('look', '0.11.0', 'ready', w('התאמה אישית ונגישות', 'Personalise and accessibility'), w('צבעים, גודל טקסט, גופן, שפה, ניגודיות ופחות תנועה.', 'Colours, text size, font, language, contrast and less motion.'), w('תפריט הצד: התאמה אישית', 'Side menu: Personalise')),
+      f('guide', '0.11.0', 'ready', w('מדריך ומה חדש', "Guide and what's new"), w('המסך הזה: כל מה שיש, איפה זה, ומה השתנה בכל גרסה.', 'This screen: everything there is, where it is, and what changed in each version.'), w('תפריט הצד: מדריך ומה חדש', "Side menu: Guide and what's new")),
+    ],
+  },
+  {
+    id: 'planned',
+    name: w('עוד לא קיים', 'Not built yet'),
+    items: [
+      f('networks', '', 'planned', w('פרסום לפייסבוק, טיקטוק ולינקדאין', 'Publishing to Facebook, TikTok and LinkedIn'), w('בינתיים שומרים את הסרטון ומעלים ידנית.', 'For now, save the video and upload it yourself.'), w('מסומן "בקרוב" במסך הפרסום', 'Marked "Coming" in the publishing screen')),
+      f('dm', '', 'planned', w('הודעה אוטומטית למי שמגיב', 'An automatic message to whoever comments'), w('מישהו כותב מילה בתגובה ומקבל הודעה פרטית.', 'Someone comments a word and gets a private message.'), w('אין עדיין מסך', 'No screen yet')),
+      f('growth', '', 'planned', w('תוכנית צמיחה שבועית', 'A weekly growth plan'), w('מה לצלם, איך לערוך ומתי לפרסם, לפי התוצאות שלך. דורש קודם 20 עד 30 סרטונים שנמדדו.', 'What to film, how to edit and when to post, from your own results. Needs 20 to 30 measured videos first.'), w('אין עדיין מסך', 'No screen yet')),
+      f('cloud', '', 'planned', w('הסטודיו בענן, בתשלום', 'The studio in the cloud, paid'), w('להשתמש בלי להתקין. היום הסטודיו רץ על המחשב שלך, בחינם.', 'Use it with nothing installed. Today the studio runs on your computer, for free.'), w('אין עדיין הרשמה או תשלום בסטודיו', 'No sign-up or payment in the studio yet')),
+    ],
+  },
+];
+
+/** Newest first. The first one is the version that runs. */
+export const RELEASES: Release[] = [
+  {
+    version: '0.11.0',
+    date: '2026-12-28',
+    title: w('תוצאות, מילים נוחתות, ועורך שמוצאים בו הכול', 'Results, words that land, and an editor you can find your way in'),
+    added: [
+      w('מסך תוצאות: מה קרה לכל סרטון אחרי שפורסם, ומה עבד אצלך.', 'Results: what happened to every video after it was published, and what worked for you.'),
+      w('מילים נוחתות: בכפתור, וגם לבד בעריכה האוטומטית.', 'Words that land: with a button, and by itself in the automatic edit.'),
+      w('עריכה אוטומטית דרך GitHub Copilot או Codex, בלי מפתח API.', 'Automatic edits through GitHub Copilot or Codex, with no API key.'),
+      w('שליחת סרטון לסוכן אחר וחזרה, וסוכנים שרואים את התמונה.', 'Sending a video to another agent and back, and agents that see the picture.'),
+      w('כניסה פרטית לכל לקוח, שמראה רק את הסרטונים שלו.', 'A private entrance for each customer, showing only their videos.'),
+      w('התאמה אישית: צבעים, גודל טקסט, גופן ושפה.', 'Personalise: colours, text size, font and language.'),
+      w('מדריך ומה חדש: המסך הזה.', "Guide and what's new: this screen."),
+    ],
+    better: [
+      w('כל הכלים היומיומיים לצד הסרטון, בשמות פשוטים: לחתוך, כתוביות, כותרת, מוזיקה.', 'Every everyday tool beside the video, by a plain name: cut, captions, title, music.'),
+      w('סרטון גדול יותר, ואפשר לגרור כל חלק במסך לגודל שנוח.', 'A larger video, and every part of the screen can be pulled to size.'),
+      w('שגיאות במילים פשוטות, עם כפתור שמתקן.', 'Errors in plain words, with a button that fixes them.'),
+    ],
+    fixed: [
+      w('הבזקים שחורים בין חיתוכים.', 'Black flashes at cuts.'),
+      w('שמירה שנתקעה באותו אחוז: מזוהה ומתחילה מחדש לבד.', 'An export stuck at the same percent: noticed and run again by itself.'),
+      w('סרטון מהרבה קליפים לא מערבב יותר חומר שלא קשור לסיפור.', 'A story from many clips no longer mixes in footage that is not part of it.'),
+      w('כותרות בלי סימני ניקוד.', 'Titles without vowel marks.'),
+      w('הסטודיו חוזר לעבוד לבד אם נפל.', 'The studio starts again by itself if it goes down.'),
+    ],
+  },
+  {
+    version: '0.10.0',
+    date: '2026-12-21',
+    title: w('לקוחות, סיפור עם הוק, והכול חינם במחשב שלך', 'Customers, a story with a hook, and everything free on your computer'),
+    added: [
+      w('לקוחות: פעם אחת מגדירים לוגו, צבעים, כתוביות ושקף סיום, וכל סרטון יוצא כך.', 'Customers: set a logo, colours, captions and an end slide once, and every video comes out that way.'),
+      w('איורים בתנועה שמראים את מה שנאמר.', 'Moving drawings that show what is said.'),
+      w('פתיחה במשפט החזק ביותר, וכרטיס "תשובה לשאלה".', 'Opening on the strongest line, and a "reply to a question" card.'),
+      w('הגהה של התמלול לפני הכתוביות.', 'Proofreading of the transcript before the captions.'),
+      w('מדידת שימוש אנונימית, רק אחרי הסכמה, על השרת שלך.', 'Anonymous usage measurement, only after a yes, on your own server.'),
+    ],
+    better: [
+      w('כל מה שרץ במחשב שלך חינמי ופתוח, גם העריכה האוטומטית.', 'Everything that runs on your computer is free and open, automatic edits included.'),
+      w('כל יכולת בסטודיו זמינה גם לסוכני AI.', 'Every feature of the studio is open to AI agents too.'),
+      w('פנים במרכז, חיתוכים חלקים ומוזיקה שקטה יותר.', 'The face in the centre, smooth cuts and quieter music.'),
+    ],
+    fixed: [w('העורך המלא והחלונות מתאימים לטלפון.', 'The full editor and the windows fit a phone.')],
+  },
+  {
+    version: '0.9.0',
+    date: '2026-12-20',
+    title: w('מסך בית ותצוגה פשוטה', 'A home screen and a simple view'),
+    added: [
+      w('מסך בית ותפריט צד לפי סדר העבודה.', 'A home screen and a side menu in the order of the work.'),
+      w('תצוגה פשוטה: הסרטון, הסצנות שלו והעוזר לידו.', 'A simple view: the video, its scenes, and the assistant beside it.'),
+      w('ארבעת השלבים למעלה: להעלות, לערוך, לצפות ולתקן, לשמור ולשתף.', 'Four steps at the top: upload, edit, watch and fix, save and share.'),
+      w('הגדרות נגישות.', 'Accessibility settings.'),
+      w('כתוביות מקובץ מוכן (srt, vtt).', 'Captions from a subtitle file (srt, vtt).'),
+    ],
+    fixed: [
+      w('מילים באנגלית בתוך כתוביות בעברית נכתבות בכיוון הנכון.', 'English words inside Hebrew captions run in the right direction.'),
+      w('מילים שהתמלול המציא יורדות.', 'Words the transcription invented are dropped.'),
+    ],
+  },
+  {
+    version: '0.8.0',
+    date: '2026-12-17',
+    title: w('הסטודיו עורך ומפרסם', 'The studio edits and publishes'),
+    added: [
+      w('ערוך לי: כפתור אחד שהופך צילומים לסרטון מוכן, בטעם שלך.', 'Edit for me: one button that turns footage into a finished video, in your taste.'),
+      w('קליפים קצרים מהרצאה, מוכנים לפרסום.', 'Short clips from a talk, ready to post.'),
+      w('סרטון מרעיון בלבד, עם צילומים רשמיים.', 'A video from an idea alone, with official footage.'),
+      w('מרכז פרסום לאינסטגרם, יוטיוב ו-X, ובוט טלגרם.', 'A publishing center for Instagram, YouTube and X, and a Telegram bot.'),
+      w('הקלטת קריינות עם טלפרומפטר.', 'Recording a narration with a teleprompter.'),
+      w('כותרות מאחורי הדובר, קונספטים, Google Photos וחותמת עם שם החשבון.', 'Titles behind the speaker, concepts, Google Photos and a mark with your handle.'),
+      w('מסך עלויות לכל פרויקט.', 'Costs of each project.'),
+    ],
+    better: [
+      w('תמלול מהיר בהרבה: 31 דקות ב-53 שניות.', 'Much faster transcription: 31 minutes in 53 seconds.'),
+      w('סרטון רחב במסגרת אנכית מקבל רקע מטושטש במקום פסים שחורים.', 'A wide video in a tall frame gets a blurred background, not black bars.'),
+      w('העלאה מהטלפון מהירה יותר, וחלון שמירה שלא קופא.', 'Faster uploads from the phone, and an export window that never freezes.'),
+    ],
+  },
+  {
+    version: '0.7.0',
+    date: '2026-11-23',
+    title: w('קוד פתוח, שיפורים אוטומטיים ומיתוג', 'Open source, auto fixes and brand kits'),
+    added: [
+      w('הסטודיו יצא כקוד פתוח.', 'The studio became open source.'),
+      w('עריכה דרך הטקסט, הסרת "אה" ו"אממ", ניקוי קול ומעקב אחרי הפנים.', 'Edit by text, remove "um", clean the voice and follow the face.'),
+      w('הסרת רקע בלי מסך ירוק, וטקסט מאחורי הדובר.', 'Background removal with no green screen, and text behind the speaker.'),
+      w('ערכות מותג ותבניות מוכנות.', 'Brand kits and ready templates.'),
+      w('לצייר לסוכן על התמונה, הודעות קוליות וכללים קבועים.', 'Draw on the picture for the agent, voice notes and standing rules.'),
+    ],
+  },
+  { version: '0.6.0', date: '2026-11-22', title: w('רואים את ה-AI עורך', 'Watch the AI edit'), added: [w('סמן וזוהר שמראים מה הסוכן משנה, עוצמת קול על התמונה, והעלאות עם אחוזים.', 'A cursor and a glow that show what the agent changes, volume on the picture, and uploads with a percent.')] },
+];
+
+export const VERSION = RELEASES[0].version;
+export const STATE_NAMES: Record<FeatureState, Words> = {
+  ready: w('עובד', 'Works'),
+  setup: w('צריך חיבור', 'Needs connecting'),
+  limited: w('עובד, עם מגבלה', 'Works, with a limit'),
+  planned: w('עוד לא קיים', 'Not built yet'),
+};
+/** True when `a` is a later version than `b`. */
+export const newer = (a: string, b: string) => {
+  const x = a.split('.').map(Number);
+  const y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};

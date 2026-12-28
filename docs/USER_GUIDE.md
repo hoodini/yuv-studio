@@ -2,6 +2,20 @@
 
 ![The editor in English](screenshots/editor-en.png)
 
+For a list of everything there is and where to press, see [FEATURES.md](FEATURES.md), or **Guide and what's new** in the studio's side menu.
+
+## Finding your way
+
+- **All projects** (side menu) is the home screen: start from your footage, from a talk, or from an idea alone, and open what you already made.
+- **The open video** has two faces, and one button at the top switches between them. **Simple view** shows the video, its scenes, and the everyday tools beside it: ask the AI, cut, captions, title, music, my files, narration, free footage, logo and brand, auto fixes. **Full editor** adds the timeline with every layer.
+- **Four steps** at the top show where the video stands: upload, edit, watch and fix, save and share.
+- **Edit for me** (top bar) makes the whole edit by itself. **Save & share** gives you the file.
+- **Side menu:** customers, post to networks, results, costs and usage, the guide, and, under Advanced, connecting AI agents.
+
+The rest of this page describes the full editor in detail.
+
+## The full editor
+
 The screen has four parts: the library on one side (Media, Text, Captions, Sounds), the preview in the middle, the inspector for the selected clip on the other side, and the timeline at the bottom. The language toggle in the top bar switches between Hebrew and English.
 
 ## On your phone
@@ -230,6 +244,4 @@ Shortcuts follow the physical keys, so they work with a Hebrew keyboard layout t
 
 - A layout fits each video inside its slot whole; there is no cropping of a clip yet, so a 9:16 video in a half-frame slot gets bars at its sides.
 
-- Titles and captions are always drawn above every video layer.
-- There is no music library, only short synthesised effects.
 - Preview volume stops at 100%; values above that are applied in the export.

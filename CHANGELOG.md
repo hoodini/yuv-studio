@@ -1,6 +1,12 @@
 # What's new
 
-## Unreleased
+## 0.11.0 · 28 December 2026
+
+**A guide and versions**
+
+- **Side menu → "Guide and what's new":** every feature, where it is, whether it needs connecting, a button that opens it, and what changed in each version. A dot marks a version you have not read about.
+- The same list is written to docs/FEATURES.md (and in Hebrew), and a test fails when something in the menus is missing from it. How versions are made: docs/RELEASING.md.
+- Versions 0.7.0 to 0.10.0 were given their numbers afterwards, by the date of the work.
 
 **Words that land**
 
@@ -48,6 +54,102 @@
 - **Send to Codex, Claude, GitHub Copilot, Grok or Muse** from the AI tab: the agent opens with your request, edits the open video on your own plan with it, and reports back next to the video with its changes to review.
 - **The way back:** `send_to_studio` turns files or links an agent made into a project on the timeline, in one step.
 
+**Results** (see docs/PRO.md)
+
+- What happened to every published video, read from Instagram and YouTube: views, saves, watch time, when people left, how it was edited, and what worked for you. X is off by default because it charges for reading.
+
+**Fixed**
+
+- Black flashes at cuts.
+- The studio starts again by itself when it goes down (Windows).
+
+## 0.10.0 · 21 December 2026
+
+**Customers and styles** (see docs/PRO.md)
+
+- A customer's logo, colours, captions and end slide are set once; every video comes out in their look. A project's design can be saved as a style.
+- Proofreading of the transcript before the captions, with the customer's own words.
+
+**A story, not only a cut**
+
+- The strongest line opens the video, then the talk's essence in order; a fast pace by default; a "reply to a question" card.
+- Motion graphics made in code for what is said, and B-roll under the lines that name it.
+- The face in the centre, smooth cuts, quieter music.
+
+**Free on your computer**
+
+- Everything that runs locally is free and open source, automatic edits included.
+- Every feature is an MCP tool.
+- Self-hosted, anonymous product analytics, only after consent. See docs/PRIVACY.md.
+
+**Fixed**
+
+- The full editor and the windows fit a phone.
+
+## 0.9.0 · 20 December 2026
+
+**A home screen and a simple view**
+
+- A home screen that starts a video and finds one, and a side menu in the order of the work.
+- The simple view: the video, its scenes, and the assistant beside it. One button switches to the full editor.
+- The four steps of the work at the top: upload, edit, watch and fix, save and share.
+- Accessibility settings: text size, high contrast, less motion, larger buttons.
+- Captions from a subtitle file (.srt or .vtt).
+
+**Fixed**
+
+- English words inside Hebrew captions run left to right, and words the transcription invented are dropped.
+- Signing in through Cloudflare Access no longer lands on the token form.
+- Project values can no longer inject ffmpeg filters.
+
+## 0.8.0 · 17 December 2026
+
+**Edit for me** (see docs/PRO.md)
+
+- One button for any upload: many clips become one story, a talk becomes clips, and a video of someone talking becomes a finished one, in the creator's taste. "My taste" keeps the rules every automatic edit reads.
+- A video from an idea alone, with official footage and logos brought by the studio.
+- Usage and costs of every project and every AI run.
+- Transcription on the GPU in batches: a 31-minute talk in 53 seconds.
+
+**Pro: the publishing center, and the studio's own Telegram bot** (see docs/PRO.md)
+
+- **Your own connections, no middleman:** connect YouTube and X directly, with your own developer apps (keys from Infisical or saved encrypted on your computer). Reels go to Instagram too. Facebook, TikTok and LinkedIn are not built yet.
+- **Nothing is published without your approval.** After you approve a clip, your saved defaults decide where and when (right away, or the next free weekly slot); without defaults you are asked. Approve from the clips screen ("Approve to post"), from the center, or from Telegram.
+- **A queue built to scale:** every post and every delivery is a row in a database (SQLite today, the same interface for Postgres later); workers claim deliveries with a lease, render each clip once, and retry with growing waits; account tokens are encrypted (AES-256-GCM); every row belongs to a user, ready for the online studio.
+- **The Telegram bot:** pair your chat with a one-time code, send it a video (or a link), and get clips ready to post back, each with Approve / Fix / Drop. "Fix" takes your words or a voice note, and the AI agent edits the clip and sends the new version. Approving publishes by your defaults, or the bot asks where and when. It tells you when each post went out, with the link. Files up to 20 MB, or up to 2 GB with a local Bot API server.
+- **The style is chosen from the content:** a Torah class or a lecture gets the calm, faithful style; a podcast or a coach the energetic one.
+
+**Pro: depth titles** (see docs/PRO.md)
+
+- **Behind or in front of the speaker:** any title can go behind the person (the head covers part of the words) or in front, from a "Depth" switch in the inspector. If the clip under it has no background removal yet, it runs first, with progress.
+- **Auto depth titles:** one button in the Smart tab. The model picks 4-8 strong key phrases of the talk, and each pops up as a big animated title exactly when it is said, alternating behind and in front of the speaker: behind big in the upper third, in front low so the face stays clear. The agent can do both too ("put this title behind me", "add depth titles").
+
+**Pro: clips ready to post** (see docs/PRO.md)
+
+- **A long talk in, finished short clips out:** a Torah class, a lecture or a podcast becomes short clips that are ready to publish, from the projects menu or the Smart tab. Choose how many (any number from 1, or "as many good ones as there are"), the longest length (30/45/60/90 s), 9:16, 16:9 or 1:1, and a calm or an energetic style.
+- **Chosen like an editor would:** the whole talk is read first (its topic, main ideas, best story), then each clip is one whole idea from a hook to its payoff, starting and ending on sentences. A second pass reads each clip as a stranger would and widens it by a sentence or two, or drops it, when it starts mid-thought or misses its point. Faithful mode (default in the calm style) keeps every clip one continuous stretch, so nothing is taken out of context; otherwise a core message may be joined from 2-3 places.
+- **Finished automatically:** fillers and long pauses cut; the speaker followed into the new shape (or the whole picture over a blurred copy of itself); a smooth zoom that changes on every cut with a slow push inside; captions with the spoken word lit; a hook title; the sources it quotes on screen when they are said ("Taanit 23a"); optionally the brand's intro and outro.
+- **Ready to post:** a cover image per clip (a frame with its title), a post text with hashtags to copy, export one or all, and every clip is an ordinary project to keep editing by hand or with the AI agent. The last run comes back when the window opens again.
+
+**Pro: saved editing concepts** (see docs/PRO.md)
+
+- **Edit the next video like this one, by itself:** after an edit you like, "Concepts → Save this video's editing as a concept" in the agent tab. The studio learns it from what you asked the agent, what it did and how the video looks, and shows it to you in plain words (steps and rules) to fix and save.
+- **Apply:** on a new video, "Concepts → Apply". The look goes on at once (frame and blurred background, caption style and position, brand kit, watermark), then the agent carries out the steps start to finish with no plan to approve, in the chat with the live progress.
+- **It keeps learning:** a correction you give after a concept ran is offered back to the concept ("Update the concept?"), so the next video gets it right the first time. Concepts can be renamed, edited and deleted, and the agent knows them too ("apply my Torah talk concept", "save this as a concept").
+
+**Pro: auto reel** (see docs/PRO.md)
+
+- **Clips and photos in, one fast social edit out:** in the projects menu (and on the phone's home screen). Choose 90 s, 180 s or longer, 9:16 or 16:9, narration in your own voice (or a male or female one, in Hebrew or English), captions, your brand kit, an optional "comment the word X" call to action, and a few words of context.
+- The studio watches every clip and photo, picks the strong moments, writes a story with a hook, records the narration, and builds an ordinary, editable project: shots of 1-2 s cropped around the subject with eased zooms, captions, a hook title, whooshes on the beats and the music you uploaded under it all.
+- When there is not enough strong material for the length you chose, it makes a shorter video and tells you, instead of repeating shots.
+- **Pick straight from Google Photos:** a button in the auto reel opens Google's own picker. What you pick downloads from Google directly to the studio's computer, so nothing has to upload from the phone. It needs a one-time OAuth client from Google Cloud (see docs/PRO.md). On a computer, Google's picker opens as a window over the studio and closes itself when you finish.
+- **See what you picked:** every clip, photo and song shows as a sharp tile the moment you pick it, and starts uploading (or downloading from Google) right away. Each tile has its own state: queued, a progress ring with %, a tick when it is in, or tap to retry when it failed. Tap a tile to see it big, or remove it with the x. "Make the video" starts the edit straight away, because the media is already there.
+- **Record the narration yourself, with a teleprompter:** "Record voice-over" (the narration tab, or the mic on the phone) plays the video while you speak, with the script big on screen, the words lighting up as they are due, and the next line below. Pause, re-record, save; the take is an ordinary clip you (and the AI agent) can edit, and the captions can be redone from your recording. In the auto reel, choose "I'll record it" and the AI writes the script for you.
+- **No more failed reels for lack of narration credits:** the auto reel checks Cartesia as soon as you choose narration. Out of credits, it switches to no narration and offers to record it yourself; if credits run out in the middle, the reel keeps the script for you to record.
+- **Nothing uploaded is lost:** closing the auto reel keeps what went up as a draft to continue next time; a studio restart or a dropped connection is ridden out; errors are plain sentences you can copy. Uploads and the reel show how long is left.
+- **Google Photos everywhere:** pick from Google Photos in the editor's media tab, and start a new video from Google Photos on the phone. What is coming in shows large in a neon border that fills as it downloads.
+- **The engine at work:** while the reel is made, a 60 fps animation shows what happens under the hood: your own clips orbit, fly one by one into a neon engine with two beating wings, and come out as cuts on a phone that fills up. The engine scans the clips, writes the story, records the narration and cuts it together, following the real job, with the steps ticked off below.
+
 **A wide video in a vertical frame: blurred background, not black bars**
 
 - A 16:9 video in a 9:16 project (or any picture of another shape) now fills the rest of the frame with a blurred, slightly darker copy of itself, in the editor and in the export alike. It is on by default for such clips; a checkbox in the clip's look turns it off.
@@ -77,6 +179,8 @@
 - **Export saves the video by itself:** on Android the download starts when the export ends. On iPhone the video downloads to the phone in advance, and one tap on "Save to gallery" opens the share sheet with "Save Video". Export links with `?dl=1` always save a file instead of opening a tiny player.
 - **The page no longer slides sideways:** it scrolls only up and down, and iOS no longer zooms into small fields.
 - The play buttons under the picture show their icons again.
+
+## 0.7.0 · 23 November 2026
 
 **Show the agent, tell it, or set a rule**
 

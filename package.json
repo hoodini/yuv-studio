@@ -1,6 +1,6 @@
 {
   "name": "yuv-studio",
-  "version": "0.6.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "description": "YUV.AI Studio - browser video editor with REST API and MCP server",
@@ -27,6 +27,8 @@
     "test:cuts": "tsx scripts/test-export-cuts.ts",
     "test:words": "tsx scripts/test-words.ts",
     "test:landing": "tsx scripts/test-landing.ts",
+    "guide": "tsx scripts/guide-docs.ts",
+    "test:guide": "tsx scripts/test-guide.ts",
     "test:reel": "tsx scripts/test-reel.ts",
     "test:think": "tsx scripts/test-think.ts",
     "test:look": "tsx scripts/test-look.ts",

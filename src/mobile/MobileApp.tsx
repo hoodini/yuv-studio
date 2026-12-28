@@ -8,7 +8,8 @@ import { ErrorNote } from '../components/ErrorNote';
 import { ReadyNote } from '../components/Setup';
 import { useMe } from '../me';
 import { playback, usePlayhead } from '../playback';
-import { ArrowLeft, Bot, Captions, Check, ChevronDown, Download, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, Monitor, Palette, Plus, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { BookOpen, ArrowLeft, Bot, Captions, Check, ChevronDown, Download, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, Monitor, Palette, Plus, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { GuideDialog } from '../components/Guide';
 import { useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS } from '../../shared/presets';
 import type { Job, Project } from '../../shared/types';
@@ -220,6 +221,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [reel, setReel] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [dashboard, setDashboard] = useState(false);
+  const [guide, setGuide] = useState(() => new URLSearchParams(location.search).has('guide'));
   const [results, setResults] = useState(() => new URLSearchParams(location.search).has('results'));
   /** A new project being filled from Google Photos (its id), while the picker and downloads run. */
   const [gp, setGp] = useState('');
@@ -426,7 +428,21 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
       {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
       {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} onOpen={onOpen} />}
       {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={onOpen} />}
+      {guide && (
+        <GuideDialog
+          phone
+          onClose={() => setGuide(false)}
+          open={{
+            publish: owner && pro?.PublishCenter ? () => setPublishing(true) : undefined,
+            results: owner && pro?.Results ? () => setResults(true) : undefined,
+            costs: owner && pro?.Dashboard ? () => setDashboard(true) : undefined,
+          }}
+        />
+      )}
       <footer className="m-foot">
+        <button className="m-link" onClick={() => setGuide(true)}>
+          <BookOpen size={16} /> {he ? 'מדריך ומה חדש' : "Guide and what's new"}
+        </button>
         <button className="m-link" onClick={toDesktop}>
           <Monitor size={16} /> {t('fullEditor')}
         </button>

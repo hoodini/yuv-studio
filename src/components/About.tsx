@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { VERSION } from '../../shared/guide';
 import { useT } from '../i18n';
 
 /** Yuval Avidani's public links, from the YUV.AI design system. */
@@ -73,6 +74,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
               {isHe ? 'הקוד ב-GitHub' : 'The code on GitHub'}
             </a>
           )}
+          <span className="hint">{isHe ? `גרסה ${VERSION}` : `Version ${VERSION}`}</span>
           <span className="fly" dir="ltr">
             LET&apos;S FLY HIGH
           </span>

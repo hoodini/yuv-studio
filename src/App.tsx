@@ -8,6 +8,7 @@ import { actions, installShortcuts } from './actions';
 import { installDialogs } from './dialogs';
 import { api } from './api';
 import { AboutDialog } from './components/About';
+import { GuideDialog, unseenNews } from './components/Guide';
 import { AgentFx } from './components/AgentFx';
 import { ExportProgress, useFollowJob } from './components/ExportProgress';
 import { UploadStatus } from './components/UploadStatus';
@@ -30,7 +31,7 @@ import { IconFill, IconFit } from './components/icons';
 import { sizeOf, useLayout } from './layout';
 import { playback } from './playback';
 import { openTool } from './tools';
-import { ToolDock } from './components/ToolDock';
+import { TOOLS, ToolDock } from './components/ToolDock';
 import { Stage } from './components/Stage';
 import { Timeline } from './components/Timeline';
 import { useT } from './i18n';
@@ -372,6 +373,8 @@ export function App() {
   const [autoCtx, setAutoCtx] = useState<{ context: string; start: boolean; shape: Shape; want?: Want } | null>(null);
   const [showApi, setShowApi] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  // ?guide=1: a link straight to the guide.
+  const [guide, setGuide] = useState(() => new URLSearchParams(location.search).has('guide'));
   const [dragging, setDragging] = useState(false);
   /** The tool open beside the video in the simple view. */
   const [side, setSideState] = useState(() => localStorage.getItem('studio.tool') || 'agent');
@@ -502,13 +505,15 @@ export function App() {
       onMini={(v) => (setSideMini(v), localStorage.setItem('studio.side', v ? 'mini' : 'wide'))}
       onHome={() => go('home')}
       onEditor={() => go('editor')}
-      screen={publishing ? 'publish' : results ? 'results' : dashboard === 'clients' || customers ? 'clients' : dashboard ? 'costs' : ''}
+      screen={guide ? 'guide' : publishing ? 'publish' : results ? 'results' : dashboard === 'clients' || customers ? 'clients' : dashboard ? 'costs' : ''}
       onClients={owner ? () => (pro?.Dashboard ? setDashboard('clients') : setCustomers(true)) : undefined}
       onPublish={owner && pro?.PublishCenter ? () => setPublishing(true) : undefined}
       onResults={owner && pro?.Results ? () => setResults(true) : undefined}
       onCosts={owner && pro?.Dashboard ? () => setDashboard('projects') : undefined}
       onConnect={owner ? () => setShowApi(true) : undefined}
       onAbout={() => setShowAbout(true)}
+      onGuide={() => setGuide(true)}
+      news={unseenNews()}
     />
     {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={fromFiles} onBlank={() => void fresh('', '16:9')} onDeleted={(id) => void leave(id)} notice={notice} />}
     <div
@@ -625,6 +630,23 @@ export function App() {
     {dashboard && pro?.Dashboard && <pro.Dashboard initialTab={dashboard} onClose={() => setDashboard(false)} />}
     {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={(id) => (setResults(false), void openProject(id))} />}
     {showApi && <ApiDialog onClose={() => setShowApi(false)} />}
+    {guide && (
+      <GuideDialog
+        onClose={() => setGuide(false)}
+        open={{
+          home: () => go('home'),
+          edit: pro?.EditForMe ? () => (go('editor'), setAutoEdit(true)) : undefined,
+          full: () => (go('editor'), setSimple(false)),
+          export: () => (go('editor'), setExporting(true)),
+          publish: owner && pro?.PublishCenter ? () => setPublishing(true) : undefined,
+          results: owner && pro?.Results ? () => setResults(true) : undefined,
+          costs: owner && pro?.Dashboard ? () => setDashboard('projects') : undefined,
+          clients: owner ? () => (pro?.Dashboard ? setDashboard('clients') : setCustomers(true)) : undefined,
+          connect: owner ? () => setShowApi(true) : undefined,
+          ...Object.fromEntries(TOOLS.map((x) => [`tool:${x.id}`, () => (go('editor'), openTool(x.id))])),
+        }}
+      />
+    )}
     {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
     {toast && (
       <div className="toast" role="status">

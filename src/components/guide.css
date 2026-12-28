@@ -1,0 +1,96 @@
+/* The guide and what's new (Neon Studio v5). */
+.dialog.wide.guidebook {
+  width: min(860px, 100%);
+  align-content: start;
+  min-height: min(680px, calc(100vh - 40px));
+}
+.guide-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.guide-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.guide-search .text-input {
+  flex: 1;
+  min-width: 0;
+}
+.guidebook section {
+  display: grid;
+  gap: 8px;
+}
+.guidebook h3,
+.guidebook h5,
+.guidebook p {
+  margin: 0;
+}
+.guidebook h5 {
+  margin-top: 6px;
+  font-size: calc(15px * var(--ts, 1));
+}
+.guide-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.guide-list li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid rgba(var(--w), 0.1);
+}
+.guide-list li > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.guide-list strong {
+  font-size: calc(17px * var(--ts, 1));
+}
+.guide-list .pill {
+  flex: none;
+}
+.guide-state {
+  justify-self: start;
+  font-size: calc(13px * var(--ts, 1));
+  color: var(--muted);
+}
+.guide-state.setup,
+.guide-state.limited {
+  color: #5de1ee;
+}
+.guide-release {
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(var(--w), 0.1);
+}
+.guide-release ul {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 5px;
+}
+.nav-new {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #17bccf;
+}
+.guide-tabs {
+  width: auto;
+  flex: none;
+}
+.guide-tabs button {
+  width: auto;
+  flex: none;
+  padding-inline: 16px;
+  white-space: nowrap;
+}
