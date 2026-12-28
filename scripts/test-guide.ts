@@ -28,6 +28,8 @@ check('what needs connecting says what', all.every((x) => x.state !== 'setup' &&
 check('every feature came in a known version', all.every((x) => x.state === 'planned' || read('CHANGELOG.md').includes(`## ${x.since} · `)));
 check('newest version first', RELEASES.every((r, i) => !i || newer(RELEASES[i - 1].version, r.version)));
 check('package.json has this version', JSON.parse(read('package.json')).version === VERSION);
+const lock = JSON.parse(read('package-lock.json'));
+check('package-lock.json has this version and license', lock.version === VERSION && lock.packages[''].version === VERSION && lock.packages[''].license === JSON.parse(read('package.json')).license);
 const log = [...read('CHANGELOG.md').matchAll(/^## (\S+)/gm)].map((m) => m[1]);
 check('CHANGELOG.md starts with this version', log[0] === VERSION, log[0]);
 check('CHANGELOG.md has every version here', RELEASES.every((r) => log.includes(r.version)));
