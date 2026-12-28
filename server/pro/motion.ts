@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { uid } from '../../shared/types';
-import { completeText, modelSeesImages } from '../agent';
+import { completeText, modelSeesImages, thinker } from '../agent';
 import { FFMPEG, run } from '../media';
 import { DIRS } from '../store';
 
@@ -108,7 +108,9 @@ const CODE_PROMPT = (lang: string, calm: boolean) =>
 /** Ask for the drawing code (again with the reviewer's notes when it fell short). */
 async function writeCode(idea: MotionIdea, lang: string, calm: boolean, notes = ''): Promise<string> {
   const user = `Label (draw exactly): ${JSON.stringify(idea.label)}\nWhat to show and how it moves: ${idea.idea}${notes ? `\n\nA reviewer looked at your previous version and found: ${notes}\nFix every point.` : ''}`;
-  const answer = await completeText(CODE_PROMPT(lang, calm), user, undefined, { effort: 'high' });
+  // Through Copilot a drawing at high effort took up to 20 credits and minutes; at medium it looked as good (compared
+  // side by side), at low the Hebrew words changed places.
+  const answer = await completeText(CODE_PROMPT(lang, calm), user, undefined, { effort: thinker() === 'copilot' ? 'medium' : 'high' });
   const m = /```(?:js|javascript)?\s*([\s\S]*?)```/.exec(answer);
   const code = (m ? m[1] : answer).trim();
   if (!/function\s+draw\s*\(/.test(code)) throw new Error('no draw function in the answer');

@@ -11,7 +11,7 @@
 
 **Automatic edits without an API key**
 
-- **AI agent tab → "Automatic edits through Codex on this computer":** the automatic edit, clips, translation and checks think with your own ChatGPT subscription instead of a key. Off until you turn it on.
+- **AI agent tab → "Who thinks in automatic edits":** the automatic edit, clips, translation and checks can think with your own GitHub Copilot or Codex, signed in on this computer, instead of a key. Off until you choose one. They can only answer: every tool is switched off.
 
 **An editor you can find your way in**
 

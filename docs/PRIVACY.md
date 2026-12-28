@@ -49,6 +49,6 @@ Events are kept for up to 180 days.
 - **Be forgotten**: "Delete what was recorded about me" removes every event of your anonymous id from the server, at once.
 - **Ask**: open an issue on the studio's GitHub repository.
 
-## Automatic edits through Codex
+## Automatic edits through GitHub Copilot or Codex
 
-Off by default. When the owner turns it on in the AI agent tab, the automatic edits, translation and checks send the transcript, and pictures from the video where a step looks at it, to OpenAI through the Codex program signed in on this computer, under the owner's own ChatGPT plan and its data settings. There it can only answer: every tool of the installed version (web search, browser, connections, plugins, commands) is switched off, a run that starts one all the same is stopped and its answer thrown away, and it works in an empty temporary folder, read-only, without the user's settings. A version that cannot be limited this way is not used. A customer who signs in to the studio is never served through it.
+Off by default. When the owner chooses one in the AI agent tab, the automatic edits, translation and checks send the transcript, and pictures from the video where a step looks at it, to GitHub (Copilot) or OpenAI (Codex), through the program signed in on this computer, under the owner's own plan and its data settings. The program can only answer: every tool (web, browser, connections, plugins, commands, files) is switched off, a run that starts one all the same is stopped and its answer thrown away, and it works in an empty temporary folder without the user's settings, which is deleted afterwards. A customer who signs in to the studio is never served through it.

@@ -30,8 +30,8 @@ interface Settings {
   baseUrl: string;
   planMode: 'big' | 'always' | 'off';
   rules: string[];
-  viaCodex?: boolean;
-  codexHere?: boolean;
+  think?: string;
+  thinkers?: { id: string; label: string }[];
   providers: Provider[];
 }
 type PlanState = 'open' | 'approved' | 'declined' | 'replaced';
@@ -500,13 +500,24 @@ export function AgentTab() {
               <input className="text-input" dir="ltr" defaultValue={settings.baseUrl} placeholder={provider.id === 'custom' ? 'http://127.0.0.1:8000/v1' : L('ברירת מחדל', 'default')} onBlur={(e) => void save({ baseUrl: e.target.value })} />
             </label>
           )}
-          {(settings.codexHere || settings.viaCodex) && (
-            <label className="check-line">
-              <input type="checkbox" checked={!!settings.viaCodex} onChange={(e) => void save({ viaCodex: e.target.checked })} />
-              <span>
-                {L('עריכה אוטומטית דרך Codex במחשב הזה', 'Automatic edits through Codex on this computer')}
-                <small>{L('משתמש במנוי ה-ChatGPT שלך במקום במפתח. התמלול ותמונות מהסרטון נשלחים ל-OpenAI. הצ׳אט כאן ממשיך לעבוד עם המפתח.', 'Uses your ChatGPT subscription instead of a key. The transcript and pictures from the video go to OpenAI. The chat here still uses the key.')}</small>
-              </span>
+          {!!settings.thinkers?.length && (
+            <label className="select">
+              <span>{L('מי חושב בעריכה האוטומטית', 'Who thinks in automatic edits')}</span>
+              <select value={settings.think || 'key'} onChange={(e) => void save({ think: e.target.value })}>
+                <option value="key">{L('המפתח שלמעלה', 'The key above')}</option>
+                {settings.thinkers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {L(`${t.label} שלי, במחשב הזה`, `My ${t.label}, on this computer`)}
+                  </option>
+                ))}
+              </select>
+              {settings.think && settings.think !== 'key' && (
+                <small>
+                  {settings.think === 'copilot'
+                    ? L('בלי מפתח, על חשבון הקרדיטים של Copilot. התמלול ותמונות מהסרטון נשלחים ל-GitHub. הצ׳אט כאן ממשיך לעבוד עם המפתח.', 'No key: it uses your Copilot credits. The transcript and pictures from the video go to GitHub. The chat here still uses the key.')
+                    : L('בלי מפתח, בחשבון ה-ChatGPT שלך. התמלול ותמונות מהסרטון נשלחים ל-OpenAI. הצ׳אט כאן ממשיך לעבוד עם המפתח.', 'No key: it uses your ChatGPT account. The transcript and pictures from the video go to OpenAI. The chat here still uses the key.')}
+                </small>
+              )}
             </label>
           )}
           <label className="select">
