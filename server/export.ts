@@ -5,7 +5,7 @@ import type { BlendMode } from '../shared/types';
 // the same drawing code as the preview.
 import fs from 'node:fs';
 import path from 'node:path';
-import puppeteer from 'puppeteer-core';
+import puppeteer, { type Browser, type Page } from 'puppeteer-core';
 import { markRects, BLUR_PX, SPIN_DEG, ZOOMING, mediaRect } from '../shared/geometry';
 import { brandCardRanges } from '../shared/brand';
 import { EXPORT_PRESETS } from '../shared/presets';
@@ -169,7 +169,67 @@ function keyExpr(kfs: Keyframe[], get: (k: Keyframe) => number, v: string): stri
 }
 const varies = (kfs: Keyframe[] | null, get: (k: Keyframe) => number) => !!kfs && kfs.some((k) => Math.abs(get(k) - get(kfs[0])) > 1e-6);
 
-export async function exportProject(src: Project, opts: ExportOpts, baseUrl: string, update: (p: number, m?: string) => void) {
+/**
+ * Pictures of the finished video at the given times (seconds), as JPEG: what an export shows there, with captions,
+ * titles, zooms and logo, because the export's own graph draws them. Each picture reads only its own moment, so it
+ * takes about a second however long the video is.
+ */
+export async function renderStills(src: Project, times: number[], height: number, baseUrl: string): Promise<{ time: number; jpeg: Buffer }[]> {
+  let browser: Browser | null = null;
+  // A studio that was stopped in the middle left its own behind.
+  for (const d of fs.existsSync(DIRS.tmp) ? fs.readdirSync(DIRS.tmp) : []) if (/^stills_\w+$/.test(d)) fs.rm(path.join(DIRS.tmp, d), { recursive: true, force: true }, () => {});
+  const profile = path.join(DIRS.tmp, uid('stills_'));
+  // One page draws the text of all the pictures, one at a time.
+  let page: Promise<Page> | null = null;
+  let turn: Promise<unknown> = Promise.resolve();
+  const text = (p: Project, t: number) => {
+    page ||= (async () => {
+      browser = await puppeteer.launch({ executablePath: findBrowser(), headless: true, userDataDir: profile, args: ['--no-sandbox', '--disable-gpu', '--force-color-profile=srgb'] });
+      const pg = await browser.newPage();
+      await pg.goto(`${baseUrl}/render.html`, { waitUntil: 'load' });
+      await pg.waitForFunction('window.__ready === true', { timeout: 30000 });
+      return pg;
+    })();
+    const ready = page;
+    const mine = turn.then(async () => {
+      const url = (await (await ready).evaluate((proj, at) => ((window as any).__setProject(proj), (window as any).__renderAt(at)), p as any, t)) as string;
+      return Buffer.from(url.split(',')[1], 'base64');
+    });
+    turn = mine.catch(() => {});
+    return mine;
+  };
+  try {
+    const out: { time: number; jpeg: Buffer }[] = new Array(times.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < times.length) {
+        const i = next++;
+        const still: Still = { at: times[i], text };
+        await exportProject(src, { height }, baseUrl, () => {}, still);
+        out[i] = { time: still.at, jpeg: still.jpeg! };
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, times.length) }, worker));
+    return out;
+  } finally {
+    const b = browser as Browser | null;
+    if (b) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([b.close().catch(() => {}), new Promise((r) => (timer = setTimeout(r, 5000)))]);
+      clearTimeout(timer);
+      b.process()?.kill();
+    }
+    // Windows can hold a file of the closed browser for a moment: the leftovers are temporary files.
+    fs.rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }, () => {});
+  }
+}
+/** One picture instead of a video: the moment asked for (set to the frame it landed on), and the picture. */
+interface Still {
+  at: number;
+  text: (p: Project, t: number) => Promise<Buffer>;
+  jpeg?: Buffer;
+}
+export async function exportProject(src: Project, opts: ExportOpts, baseUrl: string, update: (p: number, m?: string) => void, still?: Still) {
   const p: Project = safeProject(JSON.parse(JSON.stringify(src)));
   const preset = opts.preset ? EXPORT_PRESETS.find((x) => x.id === opts.preset) : undefined;
   if (opts.preset && !preset) throw Object.assign(new Error(`Unknown preset "${opts.preset}". Presets: ${EXPORT_PRESETS.map((x) => x.id).join(', ')}`), { status: 400 });
@@ -181,6 +241,15 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const total = projectDuration(p);
   if (total <= 0) throw new Error('The timeline is empty, there is nothing to export');
   const totalFrames = Math.ceil(total * fps - 1e-6);
+  // A still: the same graph, but its streams begin at the wanted frame S instead of at 0, and each clip is read from
+  // half a second before it. Times stay timeline times, so zooms and transitions are where they are in the export.
+  const S = still ? Math.min(totalFrames - 1, Math.max(0, Math.floor(still.at * fps + 1e-6))) : 0;
+  if (still) {
+    still.at = S / fps;
+    const near = (c: Clip) => c.start < S / fps + 0.5 && clipEnd(c) > S / fps - 0.5;
+    p.tracks = p.tracks.filter((t) => t.kind !== 'audio').map((t) => ({ ...t, muted: true, clips: t.clips.filter(near) }));
+  }
+  const shift = still ? `setpts=PTS+${S}/${fps}/TB,` : '';
   const D = totalFrames / fps;
   const work = path.join(DIRS.tmp, uid('x_'));
   fs.mkdirSync(work, { recursive: true });
@@ -195,13 +264,20 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
     const dir = path.join(work, `text${bi}`);
     fs.mkdirSync(dir, { recursive: true });
     const only: Project = { ...p, tracks: p.tracks.filter((t) => (t.kind !== 'text' && t.kind !== 'caption') || band.ids.has(t.id)) };
+    if (still) {
+      if (!overlaySegments(only, totalFrames).some((s) => !s.empty && S >= s.frame && S < s.frame + s.frames)) continue;
+      const png = path.join(dir, 'still.png');
+      fs.writeFileSync(png, await still.text(only, (S + 0.5) / fps));
+      bandLists.set(band.below, png);
+      continue;
+    }
     const list = await renderTextLayer(only, dir, baseUrl, totalFrames, (f) => update(((bi + f) / bands.length) * 0.15, 'Rendering text'));
     if (list) bandLists.set(band.below, list);
   }
   const textList = bandLists.get(-1) || null;
   const overlayText = (list: string, tag: string) => {
-    const idx = addInput('-f', 'concat', '-safe', '0', '-i', list);
-    filters.push(`[${idx}:v]fps=${fps},format=rgba[txt${tag}]`, `${last}[txt${tag}]overlay=eof_action=pass:format=auto[otxt${tag}]`);
+    const idx = still ? addInput('-loop', '1', '-framerate', String(fps), '-t', n(3 / fps), '-i', list) : addInput('-f', 'concat', '-safe', '0', '-i', list);
+    filters.push(`[${idx}:v]${shift}fps=${fps},format=rgba[txt${tag}]`, `${last}[txt${tag}]overlay=eof_action=pass:format=auto[otxt${tag}]`);
     last = `[otxt${tag}]`;
   };
 
@@ -209,10 +285,10 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const filters: string[] = [];
   let ni = 0;
   const addInput = (...args: string[]) => (inputs.push(...args), ni++);
-  addInput('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=${fps}:d=${n(D)}`);
+  addInput('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=${fps}:d=${n(still ? 3 / fps : D)}`);
   const silent = addInput('-f', 'lavfi', '-t', n(D), '-i', 'anullsrc=r=48000:cl=stereo');
   let last = '[base]';
-  filters.push(`[0:v]format=yuv420p[base]`);
+  filters.push(`[0:v]${shift}format=yuv420p[base]`);
   const audio: string[] = [`[${silent}:a]`];
   let label = 0;
   const k = Math.min(W, H) / 1080;
@@ -254,13 +330,18 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       if (!asset) continue;
       const audible = asset.hasAudio && !clip.muted && !track.muted && clip.volume > 0;
       if (track.hidden && !audible) continue;
+      // Frames of the clip a still does not need to read (images and gifs are read whole: they are light).
+      // A whole number of the source's own frames, so the picture is the very frame the export shows, not its neighbour.
+      const perSec = (asset.fps || fps) * clip.speed;
+      const skip = still && clip.type !== 'image' ? Math.max(0, Math.floor((S / fps - clip.start - 0.5) * perSec)) / perSec : 0;
+      const seek = ['-ss', n(clip.in + skip * clip.speed), '-t', n(still ? Math.min(clip.duration - skip, 1) * clip.speed : clip.duration * clip.speed)];
       let idx: number;
       if (clip.type === 'image') {
         idx = /\.gif$/i.test(asset.path) ? addInput('-ignore_loop', '0', '-t', n(clip.duration), '-i', asset.path) : addInput('-loop', '1', '-framerate', String(fps), '-t', n(clip.duration), '-i', asset.path);
       } else if (asset.alpha) {
         // ffmpeg's built-in VP9 decoder drops the alpha channel; libvpx keeps it.
-        idx = addInput('-c:v', 'libvpx-vp9', '-ss', n(clip.in), '-t', n(clip.duration * clip.speed), '-i', asset.path);
-      } else idx = addInput('-ss', n(clip.in), '-t', n(clip.duration * clip.speed), '-i', asset.path);
+        idx = addInput('-c:v', 'libvpx-vp9', ...seek, '-i', asset.path);
+      } else idx = addInput(...seek, '-i', asset.path);
       if (audible) audioChain(idx, clip);
       if (track.hidden) continue;
 
@@ -288,7 +369,8 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       // held for a tenth of a second more. Holding it to the end of the video would do too, but costs 3x the time.
       const hold = `tpad=stop=${Math.ceil(fps * 0.1)}:stop_mode=clone`;
       const place = `setpts=PTS+${f0}/${fps}/TB`;
-      const f: string[] = [`setpts=(PTS-STARTPTS)/${n(clip.speed)}`, `fps=${fps}`, hold, `scale=${w0}:${h0}:flags=bicubic`, 'setsar=1'];
+      const own = `setpts=(PTS-STARTPTS)/${n(clip.speed)}${skip ? `+${n(skip)}/TB` : ''}`;
+      const f: string[] = [own, `fps=${fps}`, hold, `scale=${w0}:${h0}:flags=bicubic`, 'setsar=1'];
       const { fx, tin, tout } = clip;
       const tf = first;
       if (fx.brightness !== 1) f.push(`colorchannelmixer=rr=${n(fx.brightness)}:gg=${n(fx.brightness)}:bb=${n(fx.brightness)}`);
@@ -389,7 +471,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
         const id = label++;
         filters.push(`[${idx}:v]split[bm${id}][bs${id}]`);
         filters.push(
-          `[bs${id}]setpts=(PTS-STARTPTS)/${n(clip.speed)},fps=${fps},${hold},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=bilinear,crop=${W}:${H},setsar=1,gblur=sigma=${n(Math.max(W, H) / 24)},eq=brightness=-0.12:saturation=1.1,format=yuv420p,${place}[bd${id}]`,
+          `[bs${id}]${own},fps=${fps},${hold},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=bilinear,crop=${W}:${H},setsar=1,gblur=sigma=${n(Math.max(W, H) / 24)},eq=brightness=-0.12:saturation=1.1,format=yuv420p,${place}[bd${id}]`,
         );
         filters.push(`[bm${id}]${f.join(',')}${v}`);
         backdrop = `[bd${id}]`;
@@ -423,8 +505,8 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
         // (black for screen / lighten, white for multiply, mid grey for overlay), then blended in RGB.
         const pad = blend === 'multiply' ? 'white' : blend === 'overlay' ? '0x808080' : 'black';
         const id = label++;
-        const bg = addInput('-f', 'lavfi', '-i', `color=c=${pad}:s=${W}x${H}:r=${fps}:d=${n(D)}`);
-        filters.push(`[${bg}:v]format=rgba[bk${id}]`);
+        const bg = addInput('-f', 'lavfi', '-i', `color=c=${pad}:s=${W}x${H}:r=${fps}:d=${n(still ? 3 / fps : D)}`);
+        filters.push(`[${bg}:v]${shift}format=rgba[bk${id}]`);
         filters.push(`[bk${id}]${v}overlay=x='${x}':y='${y}':eval=frame:eof_action=pass:format=auto,format=gbrp[bl${id}]`);
         filters.push(`${last}format=gbrp[bb${id}]`);
         filters.push(`[bb${id}][bl${id}]blend=all_mode=${blend}:shortest=1:enable='${on}',format=yuv420p${out}`);
@@ -466,11 +548,22 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
     const cards = brandCardRanges(p);
     const enable = cards.length ? `:enable='not(${cards.map(([s, e]) => `between(t,${n(s)},${n(e - 1 / fps)})`).join('+')})'` : '';
     marks.forEach((r, i) => {
-      const idx = addInput('-loop', '1', '-framerate', String(fps), '-t', n(D), '-i', r.asset.path);
+      const idx = addInput('-loop', '1', '-framerate', String(fps), '-t', n(still ? 3 / fps : D), '-i', r.asset.path);
       const from = i === 0 ? '[vsized]' : `[vm${i}]`;
       const to = i === marks.length - 1 ? '[vout]' : `[vm${i + 1}]`;
-      filters.push(`[${idx}:v]scale=${r.w}:${r.h}:flags=lanczos,format=rgba,colorchannelmixer=aa=${n(r.wm.opacity)}[wm${i}]`, `${from}[wm${i}]overlay=${r.x}:${r.y}:format=auto:eof_action=repeat${enable},format=yuv420p${to}`);
+      filters.push(`[${idx}:v]${shift}scale=${r.w}:${r.h}:flags=lanczos,format=rgba,colorchannelmixer=aa=${n(r.wm.opacity)}[wm${i}]`, `${from}[wm${i}]overlay=${r.x}:${r.y}:format=auto:eof_action=repeat${enable},format=yuv420p${to}`);
     });
+  }
+  if (still) {
+    const list = path.join(work, 'graph.txt');
+    fs.writeFileSync(list, filters.join(';\n'));
+    try {
+      const r = await run(FFMPEG, ['-hide_banner', '-v', 'error', ...inputs, '-/filter_complex', list, '-map', '[vout]', '-frames:v', '1', '-c:v', 'mjpeg', '-pix_fmt', 'yuvj420p', '-q:v', '4', '-f', 'image2pipe', '-'], { binary: true });
+      still.jpeg = r.stdout;
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
+    }
+    return null as never;
   }
   filters.push(`${audio.join('')}amix=inputs=${audio.length}:normalize=0:duration=first:dropout_transition=0,alimiter=limit=0.97[aout]`);
 

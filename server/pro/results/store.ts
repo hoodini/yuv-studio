@@ -111,6 +111,7 @@ export function getItem(owner: string, account: string, remoteId: string): Item 
 }
 /** A video as the network has it now: its facts and numbers are replaced, what only the studio knows is kept. */
 export function saveItem(owner: string, i: Item) {
+  if (gone.has(i.account)) throw new Gone();
   const day = i.readAt.slice(0, 10);
   const d = open();
   d.prepare(
@@ -129,6 +130,7 @@ export function snapsOf(account: string, remoteId: string): { day: string; metri
 }
 
 export function saveDaily(account: string, day: string, metric: string, value: number) {
+  if (gone.has(account)) throw new Gone();
   open().prepare('INSERT INTO daily (account, day, metric, value) VALUES (?, ?, ?, ?) ON CONFLICT(account, day, metric) DO UPDATE SET value = excluded.value').run(account, day, metric, value);
 }
 export function dailyOf(account: string, from: string): { day: string; metric: string; value: number }[] {
@@ -139,10 +141,25 @@ export function listSources(owner: string): SourceState[] {
   return (open().prepare('SELECT json FROM sources WHERE owner = ?').all(owner) as any[]).map((r) => JSON.parse(r.json));
 }
 export function saveSource(owner: string, s: SourceState) {
+  if (gone.has(s.account)) throw new Gone();
   open().prepare('INSERT INTO sources (owner, account, json) VALUES (?, ?, ?) ON CONFLICT(account) DO UPDATE SET json = excluded.json').run(owner, s.account, JSON.stringify(s));
 }
+/**
+ * Accounts whose numbers were deleted. A read takes minutes, so one can still be running when its account is
+ * disconnected: every write checks here first, so nothing of the account comes back after it was deleted.
+ */
+const gone = new Set<string>();
+export class Gone extends Error {
+  constructor() {
+    super('The account was disconnected');
+  }
+}
+export const isGone = (account: string) => gone.has(account);
+/** A new read of an account that is connected (again). */
+export const welcome = (account: string) => void gone.delete(account);
 /** Everything the studio kept about an account: when it is disconnected, its numbers go too. */
 export function forgetAccount(account: string) {
+  gone.add(account);
   const d = open();
   for (const t of ['items', 'snaps', 'daily', 'sources', 'curves']) d.prepare(`DELETE FROM ${t} WHERE account = ?`).run(account);
   fs.rmSync(thumbDir(account), { recursive: true, force: true });
@@ -153,6 +170,7 @@ export function getCurve(account: string, remoteId: string): { readAt: string; p
   return r ? { readAt: r.read_at, points: JSON.parse(r.json) } : null;
 }
 export function saveCurve(account: string, remoteId: string, points: [number, number][]) {
+  if (gone.has(account)) throw new Gone();
   open().prepare('INSERT INTO curves (account, remote_id, read_at, json) VALUES (?, ?, ?, ?) ON CONFLICT(account, remote_id) DO UPDATE SET read_at = excluded.read_at, json = excluded.json').run(account, remoteId, new Date().toISOString(), JSON.stringify(points));
 }
 

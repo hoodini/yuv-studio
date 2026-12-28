@@ -32,6 +32,8 @@ The home page asks nothing, because it keeps nothing in your browser: no cookies
 
 ## AI agents (MCP)
 
+An agent you connect can read your projects and, with the looking tools, see pictures of your video. Those go to that agent's maker under your own account there, only when you give it work.
+
 When Claude, Codex, Copilot or another agent drives the studio, the studio counts which tool it called, how long it took, whether it worked, and the agent's name. Never the arguments, so never your content.
 
 ## Where it goes

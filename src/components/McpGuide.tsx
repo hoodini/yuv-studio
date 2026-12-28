@@ -115,6 +115,18 @@ export function McpGuide() {
         [L('בדיקה (לחיצת יד ומספר הכלים):', 'Check (handshake and the number of tools):'), 'grok mcp doctor yuv-studio'],
       ],
     },
+    ...(remote
+      ? []
+      : [
+          {
+            id: 'muse',
+            label: 'Muse Code',
+            steps: [
+              [L('ב-~/.config/muse/settings.json (לפי התיעוד של Meta, עוד לא נבדק אצלנו):', "In ~/.config/muse/settings.json (from Meta's documentation, not tried here yet):"), json({ schema_version: 1, mcp_servers: { 'yuv-studio': { transport: 'streamable_http', url, enabled: true, mode: 'optional' } } })],
+              [L('בדיקה: פותחים את muse וכותבים', 'Check: open muse and type'), '/mcp'],
+            ] as [string, string][],
+          },
+        ]),
     {
       id: 'hermes',
       label: 'Hermes',

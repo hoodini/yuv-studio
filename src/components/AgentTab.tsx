@@ -10,6 +10,7 @@ import { useReviewChanges } from '../review';
 import { pro } from '../proSlot';
 import { flushSave, type Moment, momentsOf, useStore } from '../store';
 import { ReviewCard } from './ReviewCard';
+import { SendToAgent } from './SendToAgent';
 
 interface Provider {
   id: string;
@@ -48,6 +49,8 @@ const TOOL_WORDS: Record<string, [string, string]> = {
   get_project: ['קורא את הפרויקט', 'Reading the project'],
   get_captions: ['קורא את הכתוביות', 'Reading the captions'],
   get_transcript: ['קורא את התמלול', 'Reading the transcript'],
+  look_at_video: ['מסתכל על הסרטון', 'Looking at the video'],
+  look_at_media: ['מסתכל על קובץ', 'Looking at a file'],
   list_presets: ['בודק סגנונות', 'Checking the styles'],
   list_voices: ['בודק קולות', 'Checking the voices'],
   propose_plan: ['מכין תוכנית', 'Writing a plan'],
@@ -646,6 +649,7 @@ export function AgentTab() {
       </div>
 
       <ReviewCard changes={changes} busy={busy} />
+      <SendToAgent text={text} onSent={() => setText('')} />
 
       {(marks || drawing) && (
         <div className={`mark-chip${marks ? ' has' : ''}`}>

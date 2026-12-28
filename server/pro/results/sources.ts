@@ -13,7 +13,7 @@ import { call } from '../publish/providers/common';
 import { instagramToken } from '../publish/providers/instagram';
 import { xToken } from '../publish/providers/x';
 import { youtubeToken } from '../publish/providers/youtube';
-import { type Item, type Metrics, type SourceState, saveCurve, saveDaily, thumbDir, thumbFile } from './store';
+import { type Item, type Metrics, type SourceState, isGone, saveCurve, saveDaily, thumbDir, thumbFile } from './store';
 
 export interface Source {
   account: string;
@@ -58,6 +58,7 @@ async function cover(account: string, id: string, url?: string): Promise<boolean
   try {
     const { type, body } = await fetchPublic(url, 3_000_000);
     if (!/^image\/(jpeg|webp|png)$/.test(type)) return false;
+    if (isGone(account)) return false;
     fs.mkdirSync(thumbDir(account), { recursive: true });
     fs.writeFileSync(file, body);
     return true;

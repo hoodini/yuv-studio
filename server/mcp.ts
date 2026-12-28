@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { readFileSync } from 'node:fs';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS, FX_PRESETS, LAYOUTS, SFX, TITLE_PRESETS, TRANSITIONS } from '../shared/presets';
 import { STARTERS } from '../shared/starters';
+import { addAgentTools } from './agentTools';
 import { serverEvent } from './analytics';
 
 const CAPTION_LANG_IDS = Object.keys(CAPTION_LANGS) as [string, ...string[]];
@@ -34,7 +35,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   };
   const op = (projectId: string, name: string, args: any) => api('POST', `/api/projects/${projectId}/ops`, { op: name, args });
 
-  const server = new McpServer({ name: 'yuv-studio', version: VERSION }, { instructions: `YUV.AI Studio is a video editor. Times are seconds on the timeline. Tracks are layers: the first track is the top layer. Positions (x, y) are the centre of an item as a fraction of the frame (0.5, 0.5 = centre); scale 1 fits a clip inside the frame. Call get_project to see the timeline before editing. To make the picture move (zoom in on a point, pan, fade) use add_zoom for a ready-made zoom or set_keyframe for full control; moves between keyframes are eased. To use material made elsewhere (AI video or image generators), pass its direct link to import_media_url. To put a clip in between others without overlaps use insert_clip; to change speed use set_speed (it moves the clips after it). For narration use list_voices and speak. The editor UI at ${base} updates live as you edit.` });
+  const server = new McpServer({ name: 'yuv-studio', version: VERSION }, { instructions: `YUV.AI Studio is a video editor. Times are seconds on the timeline. Tracks are layers: the first track is the top layer. Positions (x, y) are the centre of an item as a fraction of the frame (0.5, 0.5 = centre); scale 1 fits a clip inside the frame. Call get_project to see the timeline before editing, and look_at_video to see the picture itself, before and after visual changes. To make the picture move (zoom in on a point, pan, fade) use add_zoom for a ready-made zoom or set_keyframe for full control; moves between keyframes are eased. To use material made elsewhere (AI video or image generators), pass its direct link to import_media_url. To put a clip in between others without overlaps use insert_clip; to change speed use set_speed (it moves the clips after it). For narration use list_voices and speak. The editor UI at ${base} updates live as you edit.` });
   /** Any other id that goes into a URL path: letters, digits, _ and - only. */
   const sid = z.string().regex(/^[\w-]+$/, 'Not a valid id');
   const pid = z.string().regex(/^p_\w+$/, 'A project id looks like p_abc123').describe('Project id, from list_projects or create_project');
@@ -49,7 +50,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   };
   // A tool with a picture (opts.ui) answers { text, structured }: the text for the model, the data for the page that chat
   // apps with MCP Apps show inside the conversation. Other apps show the text.
-  const tool = (name: string, description: string, shape: Record<string, z.ZodTypeAny>, fn: (a: any) => Promise<any>, opts?: { ui?: string }) =>
+  const tool = (name: string, description: string, shape: Record<string, z.ZodTypeAny>, fn: (a: any) => Promise<any>, opts?: { ui?: string; pictures?: boolean }) =>
     server.registerTool(name, { description, inputSchema: shape, ...(opts?.ui ? { _meta: { ui: { resourceUri: opts.ui } } } : {}) }, async (args: any) => {
       announce(args?.projectId, name, args, 'start');
       const t0 = Date.now();
@@ -60,6 +61,8 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
         const out = await fn(args);
         announce(args?.projectId, name, args, 'end', true);
         serverEvent('mcp_tool', { tool: name, ok: true, ms: Date.now() - t0 }, who);
+        // Pictures: each with its words before it, in the order the tool gave them.
+        if (opts?.pictures) return { content: out.map((x: any) => (x.jpeg ? { type: 'image' as const, data: x.jpeg, mimeType: 'image/jpeg' } : { type: 'text' as const, text: String(x.text) })) };
         const text = opts?.ui ? out.text : out;
         return { content: [{ type: 'text' as const, text: typeof text === 'string' ? text : JSON.stringify(text, null, 1) }], ...(opts?.ui ? { structuredContent: out.structured } : {}) };
       } catch (e: any) {
@@ -421,6 +424,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
     { projectId: pid, confirm: z.literal(true).describe('true only after the user confirmed') },
     ({ projectId }) => api('DELETE', `/api/projects/${projectId}`),
   );
+  addAgentTools({ tool, api, waitJob, pid, base, remote });
   // Tools added by optional modules (the private edition's server/pro registers its own here at startup).
   const page = (uri: string, name: string, html: string) =>
     void server.registerResource(name, uri, { mimeType: 'text/html;profile=mcp-app' }, async () => ({ contents: [{ uri, mimeType: 'text/html;profile=mcp-app', text: html, _meta: { ui: { prefersBorder: true } } }] }));

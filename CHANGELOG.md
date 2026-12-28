@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Agents that see, and work sent to them and back**
+
+- **Eyes:** `look_at_video` and `look_at_media` give an AI agent pictures of the finished frame, so it checks its own work. The built-in assistant has them too.
+- **Send to Codex, Claude, GitHub Copilot, Grok or Muse** from the AI tab: the agent opens with your request, edits the open video on your own plan with it, and reports back next to the video with its changes to review.
+- **The way back:** `send_to_studio` turns files or links an agent made into a project on the timeline, in one step.
+
 **A wide video in a vertical frame: blurred background, not black bars**
 
 - A 16:9 video in a 9:16 project (or any picture of another shape) now fills the rest of the frame with a blurred, slightly darker copy of itself, in the editor and in the export alike. It is on by default for such clips; a checkbox in the clip's look turns it off.

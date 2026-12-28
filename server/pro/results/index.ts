@@ -8,7 +8,7 @@ import { accountSecret, listAccounts, listPosts, markBroken, updateSecret } from
 import { editFacts } from './edit';
 import { insightsFor, key, median, settled, usualViews } from './insights';
 import { type Read, readCurve, readInstagram, readX, readYouTube, type Source } from './sources';
-import { dailyOf, forgetAccount, getCurve, getItem, getSettings, type Item, linkItem, listItems, listSources, saveItem, saveSettings, saveSource, snapsOf, type SourceState, thumbFile } from './store';
+import { dailyOf, forgetAccount, getCurve, getItem, getSettings, isGone, type Item, linkItem, listItems, listSources, saveItem, saveSettings, saveSource, snapsOf, type SourceState, thumbFile, welcome } from './store';
 
 type Wrap = (fn: (req: express.Request, res: express.Response) => any) => express.RequestHandler;
 const OWNER = 'local';
@@ -49,7 +49,10 @@ function origin(remoteId: string): Pick<Item, 'projectId' | 'edit'> {
 }
 
 export const reading = { running: false, done: 0, of: 0, what: '', at: 0, error: '' };
-export async function collect(): Promise<void> {
+/** When each account was last asked, so asking again and again (a person or an agent) does not send a storm of requests. */
+const asked = new Map<string, number>();
+/** `byHand`: on request. What was read minutes ago is not read again; X, which charges for every read, once an hour. */
+export async function collect(byHand = false): Promise<void> {
   if (reading.running) return;
   Object.assign(reading, { running: true, done: 0, of: 0, what: '', error: '' });
   try {
@@ -59,6 +62,12 @@ export async function collect(): Promise<void> {
     const alive = new Set([...list.map((s) => s.account), ...listAccounts(OWNER).filter((a) => !(a.network === 'x' && xOff)).map((a) => a.id)]);
     for (const s of listSources(OWNER)) if (!alive.has(s.account)) forgetAccount(s.account);
     for (const s of list) {
+      const readAt = Date.parse(listSources(OWNER).find((x) => x.account === s.account)?.readAt || '') || 0;
+      if (byHand && (s.network === 'x' ? Date.now() - (asked.get(s.account) || readAt) < 3600_000 : Date.now() - readAt < 5 * 60_000)) continue;
+      // Disconnected while the accounts before it were read.
+      if (!sources().some((x) => x.account === s.account)) continue;
+      welcome(s.account);
+      asked.set(s.account, Date.now());
       const old = listSources(OWNER).find((x) => x.account === s.account);
       const state: SourceState = { account: s.account, network: s.network, label: s.label, level: 'full' };
       const have = new Map(listItems(OWNER).filter((i) => i.account === s.account).map((i) => [i.remoteId, i]));
@@ -74,6 +83,10 @@ export async function collect(): Promise<void> {
         await (s.network === 'instagram' ? readInstagram : s.network === 'youtube' ? readYouTube : readX)(s, read);
         saveSource(OWNER, { ...state, readAt: at });
       } catch (e: any) {
+        if (isGone(s.account)) {
+          forgetAccount(s.account);
+          continue;
+        }
         const broken = !!e?.broken;
         const why = String(e?.message || e).slice(0, 200);
         // The sign-in ended: publishing needs it too, so the publishing center says the same.
@@ -200,7 +213,7 @@ export function mountResults(app: express.Express, h: { wrap: Wrap }) {
     '/api/pro/results/refresh',
     h.wrap(() => {
       if (!sources().length) throw fail('No account to read. Connect YouTube or Instagram in the publishing center.', 409);
-      void collect();
+      void collect(true);
       return { ok: true };
     }),
   );
@@ -208,7 +221,7 @@ export function mountResults(app: express.Express, h: { wrap: Wrap }) {
     '/api/pro/results/settings',
     h.wrap((req) => {
       const s = saveSettings(OWNER, req.body || {});
-      if (req.body?.x === true) void collect();
+      if (req.body?.x === true) void collect(true);
       return s;
     }),
   );
@@ -240,7 +253,7 @@ export function mountResults(app: express.Express, h: { wrap: Wrap }) {
 
   // A few times a day, and soon after a post goes out (its edit is noted while the project is still as it was).
   const tick = () => {
-    if (getSettings(OWNER).auto && !reading.running && Date.now() - lastRead() > EVERY && sources().length) void collect();
+    if (getSettings(OWNER).auto && !reading.running && Date.now() - lastRead() > EVERY && (sources().length || listSources(OWNER).length)) void collect();
   };
   setTimeout(tick, 60_000).unref?.();
   setInterval(tick, 10 * 60_000).unref?.();

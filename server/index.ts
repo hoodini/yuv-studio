@@ -18,6 +18,8 @@ import { uid } from '../shared/types';
 import { listTemplates, projectFromTemplate, removeTemplate, saveTemplate } from './templates';
 import { addBrandBumper, applyBrand, createBrand, getBrand, listBrands, listStarters, logoPath, projectFromStarter, removeBrand, removeBrandLogo, resolveBrandId, setBrandLogo, updateBrand } from './brands';
 import { exportProject } from './export';
+import { forgetTasks, mountHandoff } from './handoff';
+import { lookAtAsset, lookAtProject } from './look';
 import { mountUploads } from './uploads';
 import { downloadMedia } from './fetchUrl';
 import { assetCache, buildThumbs, getPeaks, importAsset, mediaExt, thumbTime, run, FFMPEG } from './media';
@@ -425,7 +427,8 @@ app.delete(
   wrap((req) => {
     loadProject(pid(req)); // an unknown id is a 404, not a silent "ok"
     deleteProject(pid(req));
-    // Its agent-turn snapshots go with it.
+    // Its agent-turn snapshots and the tasks sent to agents go with it.
+    forgetTasks(String(req.params.id));
     const safe = pid(req).replace(/[^\w-]/g, '');
     if (safe) fs.rmSync(path.join(DATA, 'snapshots', safe), { recursive: true, force: true });
   }),
@@ -725,6 +728,13 @@ function snapshotFile(projectId: string, id: string) {
   if (!fs.existsSync(f)) throw Object.assign(new Error('That snapshot is gone'), { status: 404 });
   return f;
 }
+
+/** Pictures for AI agents: the edited video at chosen moments, or a raw file (assetId). See server/look.ts. */
+app.post(
+  '/api/projects/:id/look',
+  wrap((req) => (req.body?.assetId ? lookAtAsset(pid(req), String(req.body.assetId), req.body) : lookAtProject(pid(req), req.body || {}, BASE))),
+);
+mountHandoff(app, { wrap, base: BASE, snapshot: (id) => takeSnapshot(id, loadProject(id)) });
 
 app.get('/api/agent/settings', wrap(() => publicAgentSettings()));
 app.put('/api/agent/settings', wrap((req) => saveAgentSettings(req.body || {})));

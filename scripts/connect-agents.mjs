@@ -6,6 +6,7 @@
 //   npm run connect -- --only codex,grok  only these agents (also adds one that was not detected)
 //   npm run connect -- --remove           take "yuv-studio" out again
 //   npm run connect -- --url http://127.0.0.1:5199
+//   npm run connect -- --json             print the result as JSON (the studio's "send to" window reads it)
 //   npm run connect -- --home <dir>       use <dir> instead of your home folder (for testing on copies)
 //
 // Each agent keeps its MCP servers in its own file and format. This script merges one entry named
@@ -37,10 +38,10 @@ function die(msg) {
   process.exit(2);
 }
 if (has('--help') || has('-h')) {
-  console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 16).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 17).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
   process.exit(0);
 }
-const known = ['--dry-run', '--remove', '--home', '--only', '--url', '--help', '-h'];
+const known = ['--dry-run', '--remove', '--home', '--only', '--url', '--json', '--help', '-h'];
 const withValue = ['--home', '--only', '--url'];
 for (let i = 0; i < argv.length; i++) {
   if (!known.includes(argv[i])) die(`Unknown option ${argv[i]}. See --help.`);
@@ -213,6 +214,19 @@ const AGENTS = [
     cli: `grok mcp add --transport http ${NAME} ${URL_MCP}`,
     cliRemove: `grok mcp remove ${NAME}`,
     check: `grok mcp doctor ${NAME}`,
+  },
+  {
+    // From Meta's documentation (dev.meta.ai/docs/muse-code/extending); not tried on an installed Muse yet.
+    id: 'muse',
+    label: 'Muse Code',
+    transport: 'http',
+    detect: () => onPath('muse') || fs.existsSync(path.join(HOME, '.config', 'muse')),
+    file: () => path.join(xdg, 'muse', 'settings.json'),
+    kind: 'json',
+    key: 'mcp_servers',
+    fresh: { schema_version: 1 },
+    entry: () => ({ transport: 'streamable_http', url: URL_MCP, enabled: true, mode: 'optional' }),
+    check: 'muse, then /mcp',
   },
   {
     id: 'hermes',
@@ -429,6 +443,11 @@ for (const agent of AGENTS) {
   row.action = (DRY && changes ? 'would ' : '') + plan.action + (plan.note ? ` (${plan.note})` : '');
   if (plan.action === 'left alone') failed = true;
   if (DRY || plan.action === 'left alone') details.push({ agent, row, plan });
+}
+
+if (has('--json')) {
+  console.log(JSON.stringify(rows.map(({ id, agent, found, action }) => ({ id, agent, found, action }))));
+  process.exit(failed ? 1 : 0);
 }
 
 const cols = [

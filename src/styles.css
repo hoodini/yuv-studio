@@ -5218,3 +5218,20 @@ input[type='search'] {
     font-size: calc(28px * var(--ts, 1));
   }
 }
+
+/* Sending the open video to an agent the user has (SendToAgent): the button, the window and what came back. */
+.handoff-open { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 32px; text-align: start; }
+.dialog.handoff { display: grid; gap: 14px; width: min(560px, calc(100vw - 24px)); }
+.dialog.handoff textarea { width: 100%; font-size: calc(16px * var(--ts, 1)); line-height: 1.5; resize: vertical; border-radius: 22px; padding: 12px 16px; }
+.handoff-list .pill-white { min-height: 40px; padding-inline: 16px; }
+.handoff-list { list-style: none; margin: 0; padding: 0; }
+.handoff-list li { display: flex; align-items: center; gap: 10px; min-height: 60px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.handoff-list li > span { flex: 1; min-width: 0; display: grid; justify-items: start; }
+.handoff-list b { font-size: calc(16px * var(--ts, 1)); }
+.handoff-list small { font-size: calc(14px * var(--ts, 1)); color: var(--ink-2); }
+.handoff-note { min-height: 1.5em; margin: 0; font-size: calc(15px * var(--ts, 1)); }
+.handoff-task { flex: none; display: grid; gap: 4px; justify-items: start; padding: 10px 14px; border-radius: 18px; background: var(--panel-2); color: #fff; }
+.handoff-head { display: flex; align-items: center; gap: 8px; width: 100%; }
+.handoff-head b { flex: 1; font-size: calc(15px * var(--ts, 1)); }
+.handoff-head svg { color: var(--cyan-2); }
+.handoff-task p { margin: 0; font-size: calc(14px * var(--ts, 1)); line-height: 1.5; color: var(--on-dark-2); overflow-wrap: anywhere; }

@@ -25,7 +25,7 @@ const only = flag('--http') ? 'http' : flag('--stdio') ? 'stdio' : flag('--bridg
 const token = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(base) ? '' : process.env.STUDIO_TOKEN || '';
 
 /** The headline abilities an agent should find. A missing one fails the run. */
-const EXPECTED = ['list_projects', 'create_project', 'get_project', 'import_media', 'cut_range', 'generate_captions', 'export'];
+const EXPECTED = ['list_projects', 'create_project', 'get_project', 'import_media', 'cut_range', 'generate_captions', 'export', 'look_at_video', 'get_task', 'send_to_studio'];
 
 /** How many projects a list_projects answer holds, without reading their names. */
 function countProjects(result) {

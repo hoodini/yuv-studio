@@ -21,7 +21,7 @@ It finds the coding agents installed on this computer and adds a server named `y
 | Option | What it does |
 |---|---|
 | `npm run connect -- --dry-run` | Shows the table and the exact entry for each agent, and writes nothing |
-| `npm run connect -- --only codex,grok` | Only these agents. Also adds one that was not detected. Names: `claude-code`, `claude-desktop`, `codex`, `copilot-cli`, `vscode`, `vscode-insiders`, `cursor`, `gemini`, `opencode`, `grok`, `hermes`, `pi` |
+| `npm run connect -- --only codex,grok` | Only these agents. Also adds one that was not detected. Names: `claude-code`, `claude-desktop`, `codex`, `copilot-cli`, `vscode`, `vscode-insiders`, `cursor`, `gemini`, `opencode`, `grok`, `muse`, `hermes`, `pi` |
 | `npm run connect -- --remove` | Takes `yuv-studio` out again |
 | `npm run connect -- --url http://127.0.0.1:5199` | A studio on another port |
 | `npm run connect -- --home <dir>` | Works on `<dir>` instead of your home folder, to try it on copies of your config files |
@@ -51,6 +51,7 @@ It connects over HTTP, over the stdio launcher and over the stdio bridge, lists 
 | Gemini CLI | HTTP | `~/.gemini/settings.json` | `gemini mcp add -s user -t http yuv-studio http://127.0.0.1:5177/mcp` | `gemini mcp list` | Config read by Gemini CLI 0.65 on 2026-12-17 as `http`; connection not made (it does not connect in an untrusted folder) |
 | OpenCode | HTTP | `~/.config/opencode/opencode.json` | `opencode mcp add yuv-studio --url http://127.0.0.1:5177/mcp` | `opencode mcp list` | Verified on 2026-12-17: connected |
 | Grok CLI | HTTP | `~/.grok/config.toml` | `grok mcp add --transport http yuv-studio http://127.0.0.1:5177/mcp` | `grok mcp doctor yuv-studio` | Verified on 2026-12-17: handshake OK, all tools discovered |
+| Muse Code | HTTP | `~/.config/muse/settings.json` | none | `muse`, then `/mcp` | From the vendor's docs, not verified here (Muse was not installed) |
 | Hermes | HTTP | `~/.hermes/config.yaml` (or `%HERMES_HOME%`) | `hermes mcp add yuv-studio --url http://127.0.0.1:5177/mcp` | `hermes mcp test yuv-studio` | Verified on 2026-12-17: connected, all tools discovered |
 | Pi | HTTP | `~/.pi/agent/mcp.json` | `pi mcp add yuv-studio --url http://127.0.0.1:5177/mcp` | `pi mcp list` | From the vendor's docs, not verified here (Pi was not installed) |
 | ChatGPT | not possible | | | | |
@@ -388,6 +389,27 @@ Needs a Cartesia key, see [VOICE.md](VOICE.md).
 |---|---|
 | `publishing_state` | Connected accounts, timing rules and the queue. Read-only |
 | `prepare_post` | Queue a post that waits for the creator's approval; it is never published by the tool |
+
+### Eyes: seeing the video
+
+| Tool | What it does |
+|---|---|
+| `look_at_video` | Pictures of the finished frame at chosen moments (up to 12), with captions, titles, zooms, transitions and logo, drawn by the export itself. Each picture reads only its own moment: about 3 seconds for 8 pictures, also in an hour-long video |
+| `look_at_media` | The same for a raw file of the project, before it is edited |
+
+An agent should look before it edits and again after every visual change. The pictures go to the agent's own model, like anything else it reads.
+
+### Working with other agents
+
+| Tool | What it does |
+|---|---|
+| `get_task` | Read a task the user sent from the studio: the request, the project, where they were in it, and how to work |
+| `finish_task` | Say what was done (or why not). The user sees it next to the video, with a button to review the changes |
+| `send_to_studio` | The way back: files or links an agent made become a project on the timeline, in one step, with a link that opens it |
+
+**From the studio to an agent.** In the AI tab, "Send to Codex, Claude, Copilot, Grok or Muse" writes the task down and opens the agent with the request ready. Codex, Claude and the GitHub Copilot app open from their documented links, and you press send there. Grok opens in a terminal window and starts. Muse Code documents no way to open with a request in it, so its terminal opens and you paste. The agent works on your own plan with it, and its own approval rules apply: the studio never turns them off. A terminal is opened only from the computer the studio runs on, with fixed words and the task's id on its command line and without the studio's API keys in its environment. From a phone, the request can be copied.
+
+**From an agent to the studio.** Any agent connected here can already do everything the editor does, so there is nothing more to install: ask it in its own app to make a video in YUV.AI Studio. An agent that runs only in the cloud (the ChatGPT or Grok website) cannot reach a studio on your computer.
 
 ### Results
 

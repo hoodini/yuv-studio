@@ -25,6 +25,7 @@
     "test:subs": "tsx scripts/test-subtitles.ts",
     "test:export-safety": "tsx scripts/test-export-safety.ts",
     "test:cuts": "tsx scripts/test-export-cuts.ts",
+    "test:look": "tsx scripts/test-look.ts",
     "test:results": "tsx scripts/test-results.ts",
     "test:clips": "tsx scripts/test-clip-edges.ts",
     "test:usage": "tsx scripts/test-usage.ts"
