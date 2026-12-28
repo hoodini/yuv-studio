@@ -9,6 +9,11 @@
 - For agents: `add_word_effect` and `remove_word_effect`.
 - **The automatic edit places it by itself**, on the strongest build-up of the video, only when there is one, clear of the hook, the graphics and the end card. A switch in "My taste" turns it off.
 
+**Stories from many clips stay on their subject**
+
+- A clip that has nothing to do with the story (another pet, another person) is no longer used to fill a short line.
+- Hebrew titles no longer show the vowel marks that are written for the voice.
+
 **Exports that do not freeze**
 
 - With many blended layers on a busy computer the encoder could lock itself, and the export stayed at the same percent for ever. It is now noticed, stopped and run again by itself.

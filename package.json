@@ -27,6 +27,7 @@
     "test:cuts": "tsx scripts/test-export-cuts.ts",
     "test:words": "tsx scripts/test-words.ts",
     "test:landing": "tsx scripts/test-landing.ts",
+    "test:reel": "tsx scripts/test-reel.ts",
     "test:think": "tsx scripts/test-think.ts",
     "test:look": "tsx scripts/test-look.ts",
     "test:results": "tsx scripts/test-results.ts",
