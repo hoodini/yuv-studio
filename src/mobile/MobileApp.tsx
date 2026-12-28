@@ -3,7 +3,7 @@
 // TikTok, Shorts or YouTube, then download or share. The AI agent chat is one tab away. The heavy work runs on the
 // computer that hosts the studio; the phone is the remote.
 import { A11yButton } from '../components/A11yPanel';
-import { ArrowLeft, Bot, Captions, Check, Download, FolderOpen, Images, LayoutDashboard, Loader2, Monitor, Palette, Plus, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, Bot, Captions, Check, Download, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, Monitor, Palette, Plus, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS } from '../../shared/presets';
 import type { Job, Project } from '../../shared/types';
@@ -214,6 +214,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [reel, setReel] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [dashboard, setDashboard] = useState(false);
+  const [results, setResults] = useState(() => new URLSearchParams(location.search).has('results'));
   /** A new project being filled from Google Photos (its id), while the picker and downloads run. */
   const [gp, setGp] = useState('');
   const fromGoogle = async () => {
@@ -355,6 +356,11 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
                 <Send size={20} /> {he ? 'מרכז הפרסום' : 'Publishing center'}
               </button>
             )}
+            {pro?.Results && (
+              <button className="m-cta m-reel" data-track="m.results" onClick={() => setResults(true)}>
+                <TrendingUp size={20} /> {he ? 'תוצאות' : 'Results'}
+              </button>
+            )}
             {pro?.Dashboard && (
               <button className="m-cta m-reel" onClick={() => setDashboard(true)}>
                 <LayoutDashboard size={20} /> {he ? 'פרויקטים, עלויות וטוקנים' : 'Projects, costs and tokens'}
@@ -395,6 +401,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
       {autoFor && pro?.EditForMe && <pro.EditForMe projectId={autoFor} onClose={() => setAutoFor('')} onDone={(r) => (setAutoFor(''), onOpen(r.kind === 'reel' ? r.projectId : r.clips?.[0] || r.projectId), r.clips && r.clips.length > 1 && useStore.getState().notify(he ? `${r.clips.length} קליפים מוכנים: הם ברשימת הפרויקטים.` : `${r.clips.length} clips are ready: they are in your projects.`))} />}
       {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
       {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} onOpen={onOpen} />}
+      {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={onOpen} />}
       <footer className="m-foot">
         <button className="m-link" onClick={toDesktop}>
           <Monitor size={16} /> {t('fullEditor')}

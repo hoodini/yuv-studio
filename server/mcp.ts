@@ -47,8 +47,10 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
     if (typeof args?.text === 'string') hint.text = args.text.slice(0, 60);
     api('POST', '/api/activity', { projectId, tool: name, phase, ok, source, hint }).catch(() => {});
   };
-  const tool = (name: string, description: string, shape: Record<string, z.ZodTypeAny>, fn: (a: any) => Promise<any>) =>
-    server.registerTool(name, { description, inputSchema: shape }, async (args: any) => {
+  // A tool with a picture (opts.ui) answers { text, structured }: the text for the model, the data for the page that chat
+  // apps with MCP Apps show inside the conversation. Other apps show the text.
+  const tool = (name: string, description: string, shape: Record<string, z.ZodTypeAny>, fn: (a: any) => Promise<any>, opts?: { ui?: string }) =>
+    server.registerTool(name, { description, inputSchema: shape, ...(opts?.ui ? { _meta: { ui: { resourceUri: opts.ui } } } : {}) }, async (args: any) => {
       announce(args?.projectId, name, args, 'start');
       const t0 = Date.now();
       // Which agent (Claude, Codex, Copilot...) uses which tool, how long it takes and whether it works: the tool's
@@ -58,7 +60,8 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
         const out = await fn(args);
         announce(args?.projectId, name, args, 'end', true);
         serverEvent('mcp_tool', { tool: name, ok: true, ms: Date.now() - t0 }, who);
-        return { content: [{ type: 'text' as const, text: typeof out === 'string' ? out : JSON.stringify(out, null, 1) }] };
+        const text = opts?.ui ? out.text : out;
+        return { content: [{ type: 'text' as const, text: typeof text === 'string' ? text : JSON.stringify(text, null, 1) }], ...(opts?.ui ? { structuredContent: out.structured } : {}) };
       } catch (e: any) {
         announce(args?.projectId, name, args, 'end', false);
         serverEvent('mcp_tool', { tool: name, ok: false, ms: Date.now() - t0 }, who);
@@ -419,10 +422,12 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
     ({ projectId }) => api('DELETE', `/api/projects/${projectId}`),
   );
   // Tools added by optional modules (the private edition's server/pro registers its own here at startup).
-  for (const add of mcpExtensions) add({ tool, api, waitJob, pid, z });
+  const page = (uri: string, name: string, html: string) =>
+    void server.registerResource(name, uri, { mimeType: 'text/html;profile=mcp-app' }, async () => ({ contents: [{ uri, mimeType: 'text/html;profile=mcp-app', text: html, _meta: { ui: { prefersBorder: true } } }] }));
+  for (const add of mcpExtensions) add({ tool, api, waitJob, pid, z, page });
   return server;
 }
 
-type ToolFn = (name: string, description: string, shape: Record<string, z.ZodTypeAny>, fn: (a: any) => Promise<any>) => unknown;
+type ToolFn = (name: string, description: string, shape: Record<string, z.ZodTypeAny>, fn: (a: any) => Promise<any>, opts?: { ui?: string }) => unknown;
 /** Optional modules add MCP tools here; each is called for every MCP server the studio creates. */
-export const mcpExtensions: ((h: { tool: ToolFn; api: (method: string, url: string, body?: any) => Promise<any>; waitJob: (id: string) => Promise<any>; pid: z.ZodTypeAny; z: typeof z }) => void)[] = [];
+export const mcpExtensions: ((h: { tool: ToolFn; api: (method: string, url: string, body?: any) => Promise<any>; waitJob: (id: string) => Promise<any>; pid: z.ZodTypeAny; z: typeof z; page?: (uri: string, name: string, html: string) => void }) => void)[] = [];

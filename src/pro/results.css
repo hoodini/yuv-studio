@@ -1,0 +1,541 @@
+/* The results dashboard (Results.tsx). Text always wears the text colours; a network's colour is only on its marks. */
+.dialog.wide.results {
+  width: min(1240px, calc(100vw - 32px));
+  max-width: none;
+  align-content: start;
+  min-height: min(760px, calc(100vh - 40px));
+  gap: 22px;
+}
+.results section,
+.results-one section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.results h3,
+.results-one h3 {
+  margin: 0;
+  font-size: calc(18px * var(--ts, 1));
+}
+.results h2 svg {
+  color: var(--cyan-2);
+}
+.rs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.rs-bar .seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rs-bar .seg button {
+  flex: none;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.results .pill-ghost,
+.results .pill-white,
+.results-one .pill-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: calc(14px * var(--ts, 1));
+  text-decoration: none;
+  text-align: start;
+}
+.rs-when {
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+}
+.rs-links,
+.rs-rest,
+.rs-legend,
+.rs-edit {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rs-links {
+  display: grid;
+  gap: 8px;
+}
+.rs-links li,
+.rs-terms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--panel-2, #1d1d26);
+}
+.rs-links span,
+.rs-terms p {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: calc(15px * var(--ts, 1));
+  line-height: 1.5;
+}
+.rs-terms a {
+  color: var(--cyan-2);
+}
+.rs-empty {
+  padding: 60px 20px;
+  text-align: center;
+  font-size: calc(17px * var(--ts, 1));
+  text-wrap: balance;
+}
+.rs-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 4px 0;
+  border-block: 1px solid rgba(255, 255, 255, 0.1);
+}
+.rs-tiles > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+}
+.rs-tiles > div + div {
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.1);
+}
+.rs-tiles dt {
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 600;
+  line-height: 1.35;
+}
+.rs-tiles dd {
+  margin: 0;
+  font: 700 calc(32px * var(--ts, 1)) / 1.1 'Inter Tight', 'Assistant', sans-serif;
+  letter-spacing: -0.03em;
+  text-align: start;
+}
+html:not([lang='en']) .rs-tiles dd,
+html:not([lang='en']) .rs-facts dd {
+  text-align: right;
+}
+.rs-tiles small {
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+}
+.rs-finds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+}
+.rs-finds article {
+  display: grid;
+  align-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--panel-2, #1d1d26);
+}
+.rs-finds p {
+  margin: 0;
+  font-size: calc(14px * var(--ts, 1));
+  color: var(--ink-2, #b9b9c9);
+}
+/* The two sides of a finding: a line for each number, the better one marked by weight and colour. */
+.rs-vs {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rs-vs th {
+  padding: 6px 0;
+  text-align: start;
+  font-size: calc(14px * var(--ts, 1));
+  font-weight: 500;
+  line-height: 1.35;
+}
+.rs-vs thead th {
+  width: 29%;
+  padding-inline-start: 10px;
+  font-weight: 700;
+  vertical-align: bottom;
+}
+.rs-vs tbody tr {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.rs-vs tbody th {
+  color: var(--ink-2, #b9b9c9);
+}
+.rs-vs tbody td {
+  padding: 8px 10px;
+  text-align: start;
+  font-size: calc(18px * var(--ts, 1));
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2, #b9b9c9);
+}
+html:not([lang='en']) .rs-vs tbody td {
+  text-align: right;
+}
+.rs-vs td.better {
+  color: var(--cyan-2);
+  font-weight: 700;
+}
+.rs-refs {
+  display: flex;
+  gap: 8px;
+}
+.rs-refs button {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  font-size: calc(13px * var(--ts, 1));
+  color: var(--ink-2, #b9b9c9);
+}
+.rs-refs .rs-cover {
+  width: 48px;
+  height: 64px;
+}
+.rs-refs button:hover .rs-cover,
+.rs-video:hover .rs-cover {
+  box-shadow: 0 0 0 2px var(--cyan);
+}
+.rs-finds footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rs-finds footer small {
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+}
+.results .link-btn {
+  justify-self: start;
+  min-height: 32px;
+}
+.rs-rest {
+  display: grid;
+  gap: 6px;
+  font-size: calc(14px * var(--ts, 1));
+  color: var(--ink-2, #b9b9c9);
+}
+.rs-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.results-one .pill-ghost {
+  justify-self: start;
+}
+.rs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rs-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: calc(13px * var(--ts, 1));
+}
+.rs-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+}
+.rs-plot {
+  position: relative;
+  direction: ltr;
+  min-width: 0;
+}
+.rs-plot svg {
+  display: block;
+  touch-action: pan-y;
+  border-radius: 8px;
+}
+.rs-grid {
+  stroke: rgba(255, 255, 255, 0.1);
+}
+.rs-tick {
+  fill: var(--muted);
+  font: 500 calc(12px * var(--ts, 1)) Inter, Assistant, sans-serif;
+}
+.rs-usual {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-dasharray: 5 5;
+}
+.rs-dot {
+  stroke: var(--panel);
+  stroke-width: 2;
+  cursor: pointer;
+}
+.rs-dot.young {
+  fill-opacity: 0.15;
+  stroke: #b9b9c9;
+}
+.rs-dot:focus-visible {
+  outline: none;
+  stroke: #fff;
+}
+.rs-cross {
+  stroke: rgba(255, 255, 255, 0.35);
+}
+.rs-tip {
+  position: absolute;
+  top: 8px;
+  z-index: 2;
+  max-width: min(260px, 70%);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #08080c;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: calc(14px * var(--ts, 1));
+  pointer-events: none;
+  direction: rtl;
+}
+html[lang='en'] .rs-tip {
+  direction: ltr;
+}
+.rs-tip b {
+  font-size: calc(17px * var(--ts, 1));
+}
+.rs-tip small,
+.rs-tip-title {
+  display: block;
+  color: #b9b9c9;
+}
+.rs-tip-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rs-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 22px;
+}
+.rs-cover {
+  display: block;
+  width: 40px;
+  height: 54px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #08080c;
+}
+.rs-table-wrap {
+  overflow-x: auto;
+}
+.rs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(15px * var(--ts, 1));
+}
+.rs-table th {
+  padding: 8px 10px;
+  text-align: start;
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rs-table th button {
+  color: inherit;
+  font: inherit;
+  min-height: 28px;
+}
+.rs-table th[aria-sort='descending'] {
+  color: #fff;
+}
+.rs-table td {
+  padding: 8px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+html:not([lang='en']) .rs-table td {
+  text-align: right;
+}
+.rs-table td:first-child {
+  width: 50%;
+  white-space: normal;
+}
+.rs-table td.up {
+  color: var(--cyan-2);
+  font-weight: 700;
+}
+.rs-video {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: start;
+}
+.rs-video > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.rs-video b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.rs-video small {
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+}
+.rs-more {
+  justify-self: center;
+}
+.rs-settings summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: calc(14px * var(--ts, 1));
+  min-height: 32px;
+}
+.rs-settings label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: calc(14px * var(--ts, 1));
+}
+
+/* One video: a sheet at the side, over the dashboard. */
+.dialog.results-one {
+  position: fixed;
+  inset-block: 20px;
+  inset-inline-end: 20px;
+  width: min(440px, calc(100vw - 24px));
+  max-height: none;
+  align-content: start;
+  background: #1d1d26;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 24px 80px rgba(0, 0, 0, 0.7);
+}
+.dialog.results-one header {
+  align-items: flex-start;
+  gap: 12px;
+}
+.dialog.results-one h2 {
+  font-size: calc(21px * var(--ts, 1));
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rs-one-top {
+  display: flex;
+  gap: 14px;
+}
+.rs-one-top .rs-cover {
+  width: 96px;
+  height: 130px;
+  border-radius: 12px;
+}
+.rs-one-top > div {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: start;
+}
+.rs-one-top p {
+  margin: 0;
+  color: var(--ink-2, #b9b9c9);
+}
+.rs-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 12px;
+  margin: 0;
+}
+.rs-facts dt {
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+}
+.rs-facts dd {
+  margin: 0;
+  font-size: calc(20px * var(--ts, 1));
+  font-weight: 700;
+}
+.rs-edit {
+  display: grid;
+  gap: 4px;
+  font-size: calc(15px * var(--ts, 1));
+}
+
+@media (max-width: 900px) {
+  .rs-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rs-tiles > div:nth-child(odd) {
+    border-inline-start: 0;
+  }
+  .rs-tiles > div:nth-child(n + 3) {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+}
+@media (max-width: 640px) {
+  .dialog.wide.results {
+    width: 100%;
+    padding: 18px 16px 24px;
+  }
+  .rs-tiles > div {
+    padding: 12px;
+  }
+  /* Each video is a card: its name, then its numbers with their names. */
+  .rs-table thead {
+    display: none;
+  }
+  .rs-table,
+  .rs-table tbody {
+    display: block;
+  }
+  .rs-table tr {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 10px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .rs-table td {
+    border: 0;
+    padding: 4px 2px;
+    white-space: normal;
+  }
+  .rs-table td:first-child {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+  .rs-table td[data-l]::before {
+    content: attr(data-l);
+    display: block;
+    color: var(--muted);
+    font-size: calc(12px * var(--ts, 1));
+    line-height: 1.25;
+    direction: rtl;
+  }
+  html[lang='en'] .rs-table td[data-l]::before {
+    direction: ltr;
+  }
+  .dialog.results-one {
+    inset: auto 0 0 0;
+    width: 100%;
+    max-height: 88vh;
+    border-radius: 20px 20px 0 0;
+  }
+}

@@ -46,6 +46,21 @@ Nothing is published without the user's approval. On approval:
 - The best time to post, learned from each account's own results.
 - WhatsApp after Telegram.
 
+## Results (תוצאות)
+
+`server/pro/results/`, `src/pro/Results.tsx`. What happened to every published video, read from each network's own API with the account's own sign-in, every 6 hours and 20 minutes after a post goes out. Read only.
+
+| Network | What it gives | Needs |
+|---|---|---|
+| Instagram | Views, reach, likes, comments, saves, shares, average and total watch time, how many skipped in the first 3 seconds. No retention curve. The length is read from the file's header | `instagram_business_manage_insights` (or the account's access token) |
+| YouTube | Views, likes, comments, watch time, part watched, new subscribers, retention curve | `youtube.readonly`, `yt-analytics.readonly`, and "YouTube Analytics API" enabled in the Google Cloud project |
+| X | Views, likes, replies, reposts, bookmarks of posts the studio published | Off by default: X charges for every read |
+
+- **Kept in** `data/pro-results.db` on this computer: the numbers of each video for each day, and the facts of its edit (`edit.ts`: opening words, cuts a minute, captions, B-roll, music) from the project it was published from. A video posted by hand can be linked to its project. The first read takes the last 400 posts, a few minutes. Disconnecting an account deletes its numbers.
+- **Findings** (`insights.ts`) split the creator's own videos in two by one choice (open with a question, shorter, asks for a comment, posted in the evening...) and compare the two sides on views, staying past 3 seconds, watch time, saves and shares, and comments. A finding needs at least 8 videos on each side and 20 in all, and must survive a 10% false-discovery rate over all the comparisons made. Views are against the median of the 20 videos before, so growth is not mistaken for a habit; watch time is against videos of about the same length. Videos under a week or under 100 views are left out. When the numbers pull in two directions it is shown as a trade, without advice. It is always "went together", never "caused", and there is no viral score.
+- **YouTube's terms:** numbers computed from YouTube data need the developer to accept its [derived metrics terms](https://developers.google.com/youtube/terms/derived-metrics-policy), so YouTube videos are not compared until the user says they did. If the sign-in ends, YouTube's numbers are deleted after 30 days.
+- `npm run test:results` checks on made-up accounts that a real difference is found and that luck, growth and length are not.
+
 ## Clips ready to post (קליפים מוכנים לפרסום)
 
 A long talking-head video (a Torah class, a lecture, a podcast) becomes short clips that are ready to publish. Open from the projects menu, or from the Smart tab's short-clips section. It works on the open project. The research and product plan behind it are in `docs/research/shorts-2026-12.html` (private).

@@ -341,6 +341,8 @@ export function App() {
   const [publishing, setPublishing] = useState(false);
   const [autoEdit, setAutoEdit] = useState(false);
   const [dashboard, setDashboard] = useState(false);
+  // ?results=1: an agent's answer links straight to the results.
+  const [results, setResults] = useState(() => new URLSearchParams(location.search).has('results'));
   /** The clips "edit it for me" made from a talk, in their review. */
   const [review, setReview] = useState(false);
   // Where we are: the home screen (what to make, the projects) or the editor of the open video. A link to a
@@ -441,6 +443,7 @@ export function App() {
         if (!lay.leftOpen) lay.setLayout({ leftOpen: true });
       }}
       onPublish={pro?.PublishCenter ? () => setPublishing(true) : undefined}
+      onResults={pro?.Results ? () => setResults(true) : undefined}
       onCosts={pro?.Dashboard ? () => setDashboard(true) : undefined}
       onConnect={() => setShowApi(true)}
       onAbout={() => setShowAbout(true)}
@@ -560,6 +563,7 @@ export function App() {
         they opened there invisible (the costs, publishing, agents and about windows did nothing from home). */}
     {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
     {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} />}
+    {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={(id) => (setResults(false), void openProject(id))} />}
     {showApi && <ApiDialog onClose={() => setShowApi(false)} />}
     {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
     {toast && (

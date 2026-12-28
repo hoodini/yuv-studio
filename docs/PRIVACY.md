@@ -22,6 +22,10 @@ When you open the studio it asks once. If you say no, nothing is sent, ever. If 
 - **Context**: phone, tablet or computer; the interface language; the country (from the network, never the address).
 - **A/B tests**: which version of a screen you saw, so we can keep the one that works better.
 
+## The results of your videos
+
+When you connect YouTube or Instagram, the studio reads how your published videos did (views, watch time, comments count and so on) straight from the network and keeps it in `data/` on the computer that runs the studio. It is not part of the usage measuring above and is not sent to us. It reads counts only, not who watched or what people wrote. Disconnecting an account deletes its numbers.
+
 ## The public home page
 
 The home page asks nothing, because it keeps nothing in your browser: no cookies, no local storage, no Google Analytics, no pixels. Our own server counts a visit by a code made from a secret that changes every day, your network address and your browser, and keeps only that code, never the address. So a visitor counts once a day and is someone new tomorrow. What is counted: which sections were reached, which buttons were pressed (sign up, GitHub, the menu), the language, and where the visit came from (the campaign tags in the link, and the host of the site that linked here, never its page). A browser with Do Not Track or Global Privacy Control turned on is not counted at all.

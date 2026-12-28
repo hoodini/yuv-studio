@@ -3,7 +3,8 @@
 // - graph.instagram.com takes a container with media_type=REELS and a video_url it downloads itself (resumable
 //   upload is refused there for these tokens: "The parameter video_url is required"); the studio serves the file at a
 //   one-time link (sharelink.ts). Then poll the container's status_code until FINISHED, and media_publish it.
-// - Sign-in: instagram.com/oauth/authorize (instagram_business_basic, instagram_business_content_publish), a short
+// - Sign-in: instagram.com/oauth/authorize (instagram_business_basic, instagram_business_content_publish, and
+//   instagram_business_manage_insights to read the results), a short
 //   token from api.instagram.com, exchanged for a 60-day token; refreshed when it has less than a week left.
 // - A Business or Creator account. No scheduling in the API: the studio's queue publishes at the chosen time.
 import { type Provider, PublishError } from '../provider';
@@ -18,7 +19,7 @@ interface Secret {
 }
 
 /** A token with more than a week left, refreshed (another 60 days) when it is close to running out. */
-async function token(s: Secret, save: (s: Secret) => void): Promise<string> {
+export async function instagramToken(s: Secret, save: (s: Secret) => void): Promise<string> {
   if (s.expiresAt - Date.now() > 7 * 86400_000) return s.token;
   const { json } = await call(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(s.token)}`, { what: 'Instagram sign-in' }).catch((e) => {
     throw new PublishError(String(e.message), false, true);
@@ -73,7 +74,7 @@ export const instagramProvider: Provider = {
     // A token already given to this studio (Infisical) connects at once, through the same callback.
     if (process.env.INSTAGRAM_ACCESS_TOKEN) return { url: `${redirectUri}?code=stored-token&state=${encodeURIComponent(state)}` };
     const c = appCreds('instagram')!;
-    const q = new URLSearchParams({ client_id: c.clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'instagram_business_basic,instagram_business_content_publish', state });
+    const q = new URLSearchParams({ client_id: c.clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights', state });
     return { url: `https://www.instagram.com/oauth/authorize?${q}` };
   },
   async finish(code, redirectUri) {
@@ -91,7 +92,7 @@ export const instagramProvider: Provider = {
     return { label: me.username ? `@${me.username}` : 'Instagram', meta: { remoteId: me.userId }, secret: { token: t, expiresAt: Date.now() + expiresIn * 1000, userId: me.userId } as Secret };
   },
   async publish({ secret, saveSecret, post, file }) {
-    const t = await token(secret as Secret, saveSecret);
+    const t = await instagramToken(secret as Secret, saveSecret);
     const caption = postText(post.caption, post.hashtags, 2200);
     const container = await prepareReel(t, secret.userId, file, caption);
     const { json: m } = await call(`${G}/${secret.userId}/media_publish?creation_id=${container}`, { method: 'POST', what: 'Instagram publish', headers: { authorization: `Bearer ${t}` } });

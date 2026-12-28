@@ -389,6 +389,16 @@ Needs a Cartesia key, see [VOICE.md](VOICE.md).
 | `publishing_state` | Connected accounts, timing rules and the queue. Read-only |
 | `prepare_post` | Queue a post that waits for the creator's approval; it is never published by the tool |
 
+### Results
+
+| Tool | What it does |
+|---|---|
+| `results_overview` | How the published videos did: totals, what went together with doing better (with the videos behind each finding and their links), the strongest and weakest against the creator's own usual. In chat apps with [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code) the answer comes with an interactive chart; elsewhere it is text with a link to the dashboard |
+| `list_results` | The videos with their numbers and links, sorted |
+| `get_result` | One video: every number, day by day, the retention curve (YouTube), and how it was edited |
+| `refresh_results` | Read the accounts again now |
+| `link_result` | Say which project a video posted by hand was made in |
+
 Every call is counted (tool name, time, success, which agent) in the studio's own anonymous usage log, never its arguments. See [PRIVACY.md](PRIVACY.md).
 
 ## Motion: zooms and keyframes

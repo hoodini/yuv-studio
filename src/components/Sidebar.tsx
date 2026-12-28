@@ -2,7 +2,7 @@
 // the work: home and projects, the video being edited, raw media, publishing, costs. It folds to icons with the label
 // under each (never icons alone: unlabelled icons are not found), and remembers that in this browser.
 import type { ReactNode } from 'react';
-import { BarChart3, Clapperboard, FolderOpen, Home, PanelRightClose, PanelRightOpen, Plug, Send } from 'lucide-react';
+import { BarChart3, Clapperboard, FolderOpen, Home, PanelRightClose, PanelRightOpen, Plug, Send, TrendingUp } from 'lucide-react';
 import { A11yButton } from './A11yPanel';
 import { useT } from '../i18n';
 import { useStore } from '../store';
@@ -27,6 +27,7 @@ export function Sidebar({
   onEditor,
   onMedia,
   onPublish,
+  onResults,
   onCosts,
   onConnect,
   onAbout,
@@ -39,6 +40,7 @@ export function Sidebar({
   onMedia: () => void;
   /** Absent in the open-source edition. */
   onPublish?: () => void;
+  onResults?: () => void;
   onCosts?: () => void;
   onConnect: () => void;
   onAbout: () => void;
@@ -57,6 +59,7 @@ export function Sidebar({
       <Item id="editor" icon={<Clapperboard size={22} />} label={L('הסרטון הנוכחי', 'Current video')} onClick={onEditor} current={view === 'editor'} />
       <Item id="media" icon={<FolderOpen size={22} />} label={L('חומרי גלם', 'Raw media')} onClick={onMedia} />
       {onPublish && <Item id="publish" icon={<Send size={22} />} label={L('פרסום ותזמון', 'Publish and schedule')} onClick={onPublish} />}
+      {onResults && <Item id="results" icon={<TrendingUp size={22} />} label={L('תוצאות', 'Results')} onClick={onResults} />}
       {onCosts && <Item id="costs" icon={<BarChart3 size={22} />} label={L('עלויות ושימוש', 'Costs and usage')} onClick={onCosts} />}
       <div className="side-gap" />
       <Item id="connect" icon={<Plug size={22} />} label={L('חיבור לסוכני AI', 'Connect AI agents')} onClick={onConnect} />

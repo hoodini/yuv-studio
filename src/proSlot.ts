@@ -26,6 +26,8 @@ export interface ProModule {
   EditForMe?: ComponentType<{ projectId: string; initialContext?: string; initialShape?: '9:16' | '16:9'; autoStart?: boolean; onClose: () => void; onDone: (r: { kind: 'reel' | 'clips' | 'polish'; projectId: string; clips?: string[] }) => void }>;
   /** Every project in one grid (cost, runs, add media) and the analytics of tokens and spend. */
   Dashboard?: ComponentType<{ onClose: () => void; onOpen?: (id: string) => void }>;
+  /** What happened to every published video: numbers, what worked, and the edit behind it. */
+  Results?: ComponentType<{ onClose: () => void; onOpen?: (id: string) => void }>;
   /** Search, type and order controls over the media list; renders the list it keeps through `render`. */
   MediaFilter?: ComponentType<{ assets: Asset[]; render: (list: Asset[]) => ReactNode }>;
   /** Pick from Google Photos into a project (the open one by default): the media tab, the phone. */

@@ -12,3 +12,4 @@ export { MediaFilter } from './MediaFilter';
 export { AgentAttach, agentAttachments } from './AgentAttach';
 export { EditForMe } from './EditForMe';
 export { Dashboard } from './Dashboard';
+export { Results } from './Results';

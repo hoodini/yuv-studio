@@ -27,7 +27,7 @@ const basic = () => {
   return `Basic ${Buffer.from(`${encodeURIComponent(c.clientId)}:${encodeURIComponent(c.clientSecret)}`).toString('base64')}`;
 };
 
-async function token(secret: Secret, save: (s: Secret) => void): Promise<string> {
+export async function xToken(secret: Secret, save: (s: Secret) => void): Promise<string> {
   if (secret.accessToken && (secret.expiresAt || 0) > Date.now() + 60_000) return secret.accessToken;
   const { json } = await call(`${API}/2/oauth2/token`, { method: 'POST', what: 'X sign-in', headers: { authorization: basic(), 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: secret.refreshToken }) }).catch((e) => {
     throw new PublishError(String(e.message), false, true);
@@ -61,7 +61,7 @@ export const xProvider: Provider = {
     return { label: `@${me?.data?.username || 'x'}`, meta: { remoteId: me?.data?.id }, secret: { refreshToken: t.refresh_token, accessToken: t.access_token, expiresAt: Date.now() + t.expires_in * 1000 } as Secret };
   },
   async publish({ secret, saveSecret, post, file }) {
-    const access = await token(secret, saveSecret);
+    const access = await xToken(secret, saveSecret);
     const auth = { authorization: `Bearer ${access}` };
     const size = fs.statSync(file).size;
     const { json: init } = await call(`${API}/2/media/upload/initialize`, { method: 'POST', what: 'X upload', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ media_type: 'video/mp4', total_bytes: size, media_category: 'tweet_video' }) });

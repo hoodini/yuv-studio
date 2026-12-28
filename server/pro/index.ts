@@ -10,6 +10,8 @@ import { mountDepth } from './depth';
 import { cleanShortsOptions, lastRun, makeReadyClips, saveRun } from './shorts';
 import { mountGooglePhotos } from './gphotos';
 import { mountPublish } from './publish/routes';
+import { mountResults } from './results';
+import { resultsTools } from './results/mcp';
 import { buildReel, checkNarration, cleanReelOptions, type ReelOptions } from './reel';
 import { autoPlan, autoRequest } from './autoedit';
 import { raw as expressRaw } from 'express';
@@ -26,6 +28,8 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
   mountGooglePhotos(app, h);
   mountConcepts(app, h);
   mountPublish(app, h);
+  mountResults(app, h);
+  resultsTools(h.base);
   mountDepth(app, h);
   mountUsage(app, h);
 

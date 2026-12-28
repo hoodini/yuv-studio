@@ -11,6 +11,7 @@ import path from 'node:path';
 import { FFMPEG, run } from '../../media';
 import { DIRS } from '../../store';
 import { saveAppCreds } from './providers/common';
+import { forgetAccount } from '../results/store';
 import { botState, checkToken, pairCode, setBotDefaults, setBotToken, startBot, stopBot, unpair } from './telegram';
 import { cancelPost, getRules, listAccounts, listPosts, type Network, type Rules, removeAccount, retryDelivery, saveAccount, setRules, upsertPost, getAccount } from './store';
 
@@ -181,6 +182,8 @@ export function mountPublish(app: express.Express, h: { wrap: Wrap; base: string
     '/api/pro/publish/accounts/:id',
     h.wrap((req) => {
       removeAccount(OWNER, String(req.params.id));
+      // Its results go with it (YouTube's terms ask for it, and it is what "disconnect" means).
+      forgetAccount(String(req.params.id));
       const r = getRules(OWNER);
       setRules(OWNER, { ...r, accounts: r.accounts.filter((x) => x !== req.params.id) });
       return { ok: true };

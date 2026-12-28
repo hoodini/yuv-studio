@@ -1,5 +1,6 @@
 // YouTube (Data API v3), direct. Verified against the official docs on 2026-12-17:
-// - OAuth scope youtube.upload (+ youtube.readonly to name the channel); offline access for a refresh token.
+// - OAuth scope youtube.upload (+ youtube.readonly to name the channel and read its videos, yt-analytics.readonly for
+//   watch time and the retention curve in server/pro/results.ts); offline access for a refresh token.
 // - videos.insert, resumable: POST /upload/youtube/v3/videos?uploadType=resumable&part=snippet,status with the
 //   metadata, then PUT the bytes to the Location it returns. Its own quota bucket: 100 uploads a day by default.
 // - Since 2026-11-02 uploads from unverified projects are no longer locked to private.
@@ -8,14 +9,14 @@ import { Readable } from 'node:stream';
 import { type Provider, PublishError } from '../provider';
 import { appCreds, call, postText } from './common';
 
-const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly'];
+const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/yt-analytics.readonly'];
 interface Secret {
   refreshToken: string;
   accessToken?: string;
   expiresAt?: number;
 }
 
-async function token(secret: Secret, save: (s: Secret) => void): Promise<string> {
+export async function youtubeToken(secret: Secret, save: (s: Secret) => void): Promise<string> {
   if (secret.accessToken && (secret.expiresAt || 0) > Date.now() + 60_000) return secret.accessToken;
   const c = appCreds('youtube');
   if (!c) throw new PublishError('YouTube is not set up on this studio (no Google OAuth client).', false);
@@ -48,7 +49,7 @@ export const youtubeProvider: Provider = {
     return { label: channel.snippet?.title || 'YouTube', meta: { remoteId: channel.id }, secret: { refreshToken: t.refresh_token, accessToken: t.access_token, expiresAt: Date.now() + t.expires_in * 1000 } as Secret };
   },
   async publish({ secret, saveSecret, post, file }) {
-    const access = await token(secret, saveSecret);
+    const access = await youtubeToken(secret, saveSecret);
     const size = fs.statSync(file).size;
     const tags = post.hashtags.map((h) => h.replace(/^#/, '')).filter(Boolean).slice(0, 15);
     const meta = {

@@ -295,7 +295,7 @@ const systemFor = (mode: PlanMode) => `${SYSTEM}\n\n${PLAN_RULES[mode]}`;
  * Tools that only look, so they never need a plan. Export is not one of them: it renders and writes a file
  * (and can replace an earlier export of the same name), so in 'always' mode it waits for a plan too.
  */
-const READ_ONLY = new Set(['get_project', 'get_transcript', 'get_captions', 'list_voices', 'list_presets', 'list_templates', 'list_brands', 'get_job', 'get_words', 'find_shorts']);
+const READ_ONLY = new Set(['get_project', 'get_transcript', 'get_captions', 'list_voices', 'list_presets', 'list_templates', 'list_brands', 'get_job', 'get_words', 'find_shorts', 'results_overview', 'list_results', 'get_result', 'refresh_results']);
 const readOnly = (name: string, args: any) => READ_ONLY.has(name) || ((name === 'remove_silences' || name === 'remove_fillers') && args?.dryRun === true);
 const PLAN_TOOL: ToolDef = {
   name: 'propose_plan',
