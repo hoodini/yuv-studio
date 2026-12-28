@@ -174,7 +174,7 @@ flowchart TD
 
 An export is a job. Text and captions are drawn first: headless Chrome opens `render.html`, which loads the same drawing code the preview uses, and returns one PNG per stretch of frames in which the text layer does not change. Then a single ffmpeg run builds the whole timeline from one filter graph: video and image clips are stacked bottom layer first with `overlay`, audio clips are delayed to their start time and mixed, and the text pictures are laid on top.
 
-The encoder is `h264_nvenc` when a test encode shows it works on the machine, otherwise `libx264`. Audio is AAC at 320, 192 or 128 kbit/s by quality (192 at most for networks other than YouTube), or lossless ALAC when asked for. The file is written to `data/exports` and served under `/exports`.
+The encoder is `h264_nvenc` when a test encode shows it works on the machine, otherwise `libx264`. Audio is AAC at 320, 192 or 128 kbit/s by quality (192 at most for networks other than YouTube), or lossless ALAC when asked for. The ffmpeg run writes the picture and the raw mix as two working files; `server/loudness.ts` measures the mix, brings it to about -14 LUFS with one gain and a limiter (`loudness: 'keep'` skips the gain), and the two are joined without encoding the picture again. The file is written to `data/exports` and served under `/exports`.
 
 ```mermaid
 flowchart TD

@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.13.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.13.1. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -43,7 +43,7 @@ As of version 0.13.0. The same guide, with a button that opens each thing, is in
 
 | What | What it does | Where | State | Since |
 |---|---|---|---|---|
-| **Save and share** | A file ready for Reels, TikTok, YouTube and more, several at once. | Top bar: Save & share | Works | 0.1.0 |
+| **Save and share** | A file ready for Reels, TikTok, YouTube and more, several at once. The loudness is set for the networks by itself. | Top bar: Save & share | Works | 0.1.0 |
 | **Post to networks** | Publish and schedule to Instagram, YouTube and X. Nothing goes up without your approval. | Side menu: Post to networks | Needs connecting. Note: Connecting each account | 0.8.0 |
 | **Telegram bot** | Send a video in Telegram and get clips to approve. | Post to networks, then the Telegram bot | Needs connecting. Note: A bot of your own | 0.8.0 |
 | **Results** | What happened to every published video: views, saves, when people left, and what worked for you. | Side menu: Results | Needs connecting. Note: A connected Instagram or YouTube account | 0.11.0 |

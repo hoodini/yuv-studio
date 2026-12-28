@@ -84,7 +84,7 @@ export const FEATURES: FeatureGroup[] = [
     id: 'out',
     name: w('שומרים, מפרסמים ומודדים', 'Save, publish and measure'),
     items: [
-      f('export', '0.1.0', 'ready', w('שמירה ושיתוף', 'Save and share'), w('קובץ מוכן לרילס, טיקטוק, יוטיוב ועוד, גם כמה יחד.', 'A file ready for Reels, TikTok, YouTube and more, several at once.'), w('למעלה: שמירה ושיתוף', 'Top bar: Save & share'), { open: 'export' }),
+      f('export', '0.1.0', 'ready', w('שמירה ושיתוף', 'Save and share'), w('קובץ מוכן לרילס, טיקטוק, יוטיוב ועוד, גם כמה יחד. עוצמת הקול מותאמת לרשתות לבד.', 'A file ready for Reels, TikTok, YouTube and more, several at once. The loudness is set for the networks by itself.'), w('למעלה: שמירה ושיתוף', 'Top bar: Save & share'), { open: 'export' }),
       f('publish', '0.8.0', 'setup', w('פרסום ברשתות', 'Post to networks'), w('פרסום ותזמון לאינסטגרם, יוטיוב ו-X. שום דבר לא עולה בלי אישור שלך.', 'Publish and schedule to Instagram, YouTube and X. Nothing goes up without your approval.'), w('תפריט הצד: פרסום ברשתות', 'Side menu: Post to networks'), { open: 'publish', needs: w('חיבור של כל חשבון', 'Connecting each account') }),
       f('telegram', '0.8.0', 'setup', w('בוט טלגרם', 'Telegram bot'), w('שולחים סרטון בטלגרם ומקבלים קליפים לאישור.', 'Send a video in Telegram and get clips to approve.'), w('פרסום ברשתות, ואז "הבוט בטלגרם"', 'Post to networks, then the Telegram bot'), { open: 'publish', needs: w('בוט משלך', 'A bot of your own') }),
       f('results', '0.11.0', 'setup', w('תוצאות', 'Results'), w('מה קרה לכל סרטון שפורסם: צפיות, שמירות, מתי הפסיקו לצפות, ומה עבד אצלך.', 'What happened to every published video: views, saves, when people left, and what worked for you.'), w('תפריט הצד: תוצאות', 'Side menu: Results'), { open: 'results', needs: w('חשבון אינסטגרם או יוטיוב מחובר', 'A connected Instagram or YouTube account') }),
@@ -116,6 +116,16 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.13.1',
+    date: '2026-12-28',
+    title: w('עוצמת קול נכונה בכל שמירה', 'The right loudness in every export'),
+    added: [],
+    better: [
+      w('כל סרטון נשמר בעוצמת הקול המקובלת ברשתות. סרטון שקט מתחזק, סרטון חזק מדי נחלש.', 'Every video is saved at the loudness the networks play at. A quiet one goes up, one that is too loud goes down.'),
+      w('היחס בין הדיבור, המוזיקה והאפקטים נשאר בדיוק כמו שקבעתם.', 'The balance between speech, music and effects stays exactly as you set it.'),
+    ],
+  },
   {
     version: '0.13.0',
     date: '2026-12-28',

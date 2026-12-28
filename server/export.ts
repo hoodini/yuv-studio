@@ -13,6 +13,7 @@ import { EXPORT_PRESETS } from '../shared/presets';
 import { overlaySegments, textBands } from '../shared/renderText';
 import type { Clip, Ease, Keyframe, Project, Transition } from '../shared/types';
 import { audioFades, clipEnd, projectDuration, uid } from '../shared/types';
+import { levelFilter, levelMix } from './loudness';
 import { FFMPEG, graphArgs, hasNvenc, run } from './media';
 import { DIRS } from './store';
 
@@ -32,6 +33,8 @@ export interface ExportOpts {
   reframe?: 'fit' | 'fill';
   /** 'lossless' keeps the sound uncompressed-quality (ALAC). Not for social networks, which expect AAC. */
   audio?: 'aac' | 'lossless';
+  /** 'keep' leaves the mix at the level it was made. Default: moved to what the networks play at (server/loudness.ts). */
+  loudness?: 'social' | 'keep';
 }
 
 /** A number for an ffmpeg filter string. Whatever arrives, only digits (and a sign, a dot) come out: never text. */
@@ -571,7 +574,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
     }
     return null as never;
   }
-  filters.push(`${audio.join('')}amix=inputs=${audio.length}:normalize=0:duration=first:dropout_transition=0,alimiter=limit=0.97[aout]`);
+  filters.push(`${audio.join('')}amix=inputs=${audio.length}:normalize=0:duration=first:dropout_transition=0[aout]`);
 
   const graph = path.join(work, 'graph.txt');
   fs.writeFileSync(graph, filters.join(';\n'));
@@ -594,14 +597,20 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const a = Math.max(0, opts.start ?? 0);
   const b = Math.min(D, opts.end ?? D);
   const span = Math.max(1 / fps, b - a);
-  const args = ['-hide_banner', '-v', 'error', '-progress', 'pipe:1', ...inputs, ...(await graphArgs(graph)), '-map', '[vout]', '-map', '[aout]', ...(a > 0 ? ['-ss', n(a)] : []), '-t', n(span), '-r', String(fps), ...codec, '-pix_fmt', 'yuv420p', ...sound, '-movflags', '+faststart', '-y', outFile];
+  // The picture and the raw mix are written apart: the loudness is known only when the whole mix exists, and this way
+  // the sound is still encoded once. Float samples, so a mix that goes over full scale is not clipped before the limiter.
+  const picture = path.join(work, 'picture.mp4');
+  const mix = path.join(work, 'mix.wav');
+  const part = [...(a > 0 ? ['-ss', n(a)] : []), '-t', n(span)];
+  const args = ['-hide_banner', '-v', 'error', '-progress', 'pipe:1', ...inputs, ...(await graphArgs(graph)), '-map', '[vout]', ...part, '-r', String(fps), ...codec, '-pix_fmt', 'yuv420p', '-y', picture, '-map', '[aout]', ...part, '-c:a', 'pcm_f32le', '-rf64', 'auto', '-y', mix];
+  let loudness: number | null = null;
   const base = textList ? 0.15 : 0;
   update(base, 'Encoding');
   try {
     // ffmpeg can lock itself with many layers on a busy computer (measured: about one export in six, six at once, 24
     // blended cuts; fewer threads made it worse). An encode that stands still is stopped and run again, instead of leaving the export at the same percent
     // for ever. The clock alone is not enough: the sound can reach the end while the picture is stuck, so the frames
-    // count too, and the file (its index is moved to the start after the last frame).
+    // count too, and the file.
     for (let go = 1; ; go++) {
       const halt = new AbortController();
       let at = -1;
@@ -609,7 +618,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       let seen = '';
       let moved = Date.now();
       const watch = setInterval(() => {
-        const now = `${sign} ${fs.existsSync(outFile) ? fs.statSync(outFile).size : 0}`;
+        const now = `${sign} ${fs.existsSync(picture) ? fs.statSync(picture).size : 0}`;
         if (now !== seen) moved = Date.now();
         seen = now;
         // A part from later in the video first reads its way there, with nothing to show.
@@ -624,7 +633,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
             const t = Number(m[1]) / 1e6;
             at = t;
             sign = `${t} ${[...s.matchAll(/frame=\s*(\d+)/g)].pop()?.[1]}`;
-            update(base + (1 - base) * Math.min(1, t / span), 'Encoding');
+            update(base + (0.97 - base) * Math.min(1, t / span), 'Encoding');
           },
         });
         break;
@@ -637,8 +646,17 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
         clearInterval(watch);
       }
     }
+    update(0.97, 'Encoding');
+    const level = opts.loudness === 'keep' ? null : await levelMix(mix);
+    loudness = level?.after ?? null;
+    try {
+      await run(FFMPEG, ['-hide_banner', '-v', 'error', '-i', picture, '-i', mix, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', level?.filter ?? levelFilter(0), ...sound, '-movflags', '+faststart', '-y', outFile]);
+    } catch (e) {
+      fs.rmSync(outFile, { force: true }); // half a file must not look like a finished export
+      throw e;
+    }
   } finally {
     if (!process.env.STUDIO_KEEP_TMP) fs.rmSync(work, { recursive: true, force: true });
   }
-  return { file: outFile, url: `/exports/${encodeURIComponent(path.basename(outFile))}`, duration: span, width: finalW, height: finalH, preset: preset?.id, fps, encoder: nv ? 'h264_nvenc' : 'libx264', size: fs.statSync(outFile).size };
+  return { file: outFile, url: `/exports/${encodeURIComponent(path.basename(outFile))}`, duration: span, width: finalW, height: finalH, preset: preset?.id, fps, encoder: nv ? 'h264_nvenc' : 'libx264', loudness, size: fs.statSync(outFile).size };
 }

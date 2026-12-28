@@ -1,5 +1,12 @@
 # What's new
 
+## 0.13.1 · 28 December 2026
+
+- **Loudness:** every export is measured and moved to about -14 LUFS, the level the networks play at (`server/loudness.ts`). One gain for the whole mix, so the balance between speech, music and effects does not change; a limiter keeps peaks under -1.5 dBTP before encoding. Silence and room noise are not raised.
+- `loudness: 'keep'` (REST and MCP `export`) leaves the mix at its own level, for further editing elsewhere.
+- Fixed: long videos made from an idea came out about 6 LU too quiet.
+- `npm run test:loudness` exports quiet, loud, partial and silent projects and measures them.
+
 ## 0.13.0 · 28 December 2026
 
 **A video from an idea is now a real review**
