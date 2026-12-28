@@ -19,6 +19,15 @@ check('the largest picture, with what it shows; no svg', p.images.some((i) => i.
 check('only https links', p.links.length === 1 && p.links[0].url === 'https://www.maker.com/one-pro' && p.links[0].text === 'One Pro');
 check('the text without scripts', p.text.includes('Weighs 1,200 grams & costs') && !p.text.includes('hero.mp4'));
 
+// Pages built to be slow: each of these took minutes with patterns that start over at every character.
+const slow = ['<script>', '<a href="x">', '<a ', '<img ', '<title>', '<', 'https:', '&a', '<svg><a href="y">', '<title>' + ' </title>'.repeat(300_000), `<title>${' '.repeat(900_000)}${'</title>'.repeat(200_000)}`].map((x) => {
+  const t = Date.now();
+  readPage(x.repeat(Math.floor(3_000_000 / x.length)), 'https://www.maker.com/');
+  return Date.now() - t;
+});
+console.log('     ms:', slow.join(' '));
+check('a page built to be slow is read in seconds', Math.max(...slow) < 5000);
+
 check('a number that is on the page', numbersIn('1200 גרם', p.text) && numbersIn('$599', p.text));
 check('a number that is not', !numbersIn('$699', p.text) && !numbersIn('120', p.text));
 check('ounces of the page shown in grams', numbersIn('כ-88 גרם', 'only 3.1 oz on the nose') && !numbersIn('98 גרם', 'only 3.1 oz') && !numbersIn('88 מעלות', 'only 3.1 oz'));
@@ -38,6 +47,8 @@ const items: any = [{ id: 'v1', asset: { kind: 'video', duration: 10 }, an: { mo
 const beat = (card: any) => ({ say: 'x', shots: ['v1.m1'], card });
 const plan = cleanPlan({ beats: [beat({ type: 'names' }), beat({ type: 'names' }), beat({ type: 'versus', row: 1 }), beat(null), beat({ type: 'names' }), beat(null), beat({ type: 'versus', row: 1 })] }, items, cleanReelOptions({}), [], rs);
 check('cards: not on the hook, not twice, not in a row', plan.beats.map((b) => (b.card ? 1 : 0)).join('') === '0100001');
+const said = (show: string) => cleanPlan({ beats: [beat(null), { ...beat({ type: 'stat', row: 1, subject: 0 }), show }] }, items, cleanReelOptions({}), [], rs).beats[1].card;
+check('a huge number is the number being said', !!said(`זה עולה ${rs.rows[0].values[0]}`) && !said('שדה ראייה של 57 מעלות'));
 check('a plan that is not a review has no cards', !cleanPlan({ beats: [beat({ type: 'names' }), beat({ type: 'names' })] }, items, cleanReelOptions({})).beats.some((b) => b.card));
 
 const logo: any = { assets: [{ id: 'a', kind: 'image', name: 'Logo · YUV.AI', path: 'x' }] };

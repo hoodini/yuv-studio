@@ -22,7 +22,7 @@ import { BEAT, ensureBeat } from './beat';
 import { type BrollOut, gatherBroll } from './broll';
 import { type Card, makeCard } from './cards';
 import { narrate, narratorReady } from './narrator';
-import { type Research, research } from './research';
+import { numbersIn, type Research, research } from './research';
 import { MUSIC_BPM, makeMusic, musicKey } from './music';
 import { addLandings, findLandings } from './landing';
 import { makeSticker } from './stickers';
@@ -558,6 +558,8 @@ export function cleanPlan(raw: any, items: Item[], o: ReelOptions, logos: string
     const logo = logos.find((l) => l.toLowerCase() === String(b?.logo || '').trim().toLowerCase() && !beats.some((x) => x.logo === l));
     // The same card twice, or two in a row, is one too many.
     let card = rs ? cleanCard(b?.card, rs) : undefined;
+    // One huge number is the number being said: anything else on screen contradicts the voice.
+    if (card?.type === 'stat' && !numbersIn(card.value, say ? showText(b?.show, say) : text)) card = undefined;
     if (card && (beats.length < 1 || beats[beats.length - 1].card || beats.some((x) => JSON.stringify(x.card) === JSON.stringify(card)))) card = undefined;
     beats.push({ say, show: say ? showText(b?.show, say) : '', text: o.narration.on ? '' : text, shots, ...(card ? { card } : logo ? { logo } : emoji ? { emoji } : {}) });
   }
@@ -1166,12 +1168,13 @@ export async function buildReel(projectId: string, o: ReelOptions, update: Updat
       const voiced: [number, number][] = [];
       let side = 0;
       /** Between beats: the last shot flashes to white, the next opens out of it, with a swish. */
-      const flashCut = (at: number, firstId?: string) => {
+      const flashCut = (at: number, firstId?: string, light = true) => {
         if (!fx || at < 0.5) return;
         const prev = tVid.clips.filter((c) => Math.abs(c.start + c.duration - at) < 0.05).pop();
-        if (prev) prev.tout = { type: 'flash', duration: 0.08 };
+        // A review is long and its footage dark: white at every line tires the eyes, so only a card opens with it.
+        if (prev && light) prev.tout = { type: 'flash', duration: 0.08 };
         const first = firstId && tVid.clips.find((c) => c.id === firstId);
-        if (first) first.tin = { type: 'flash', duration: 0.14 };
+        if (first && light) first.tin = { type: 'flash', duration: 0.14 };
         const s = sfxAssets.swish || sfxAssets.whoosh;
         if (s) addMediaClip(p, s.id, { trackId: tSfx.id, start: Math.max(0, at - 0.12) }).volume = 0.42;
       };
@@ -1227,7 +1230,7 @@ export async function buildReel(projectId: string, o: ReelOptions, update: Updat
         const start = t;
         const before = brollIds.length;
         t = fill(b.shots, t, dur);
-        if (i > 0) flashCut(start, brollIds[before]);
+        if (i > 0) flashCut(start, brollIds[before], !rs || cardAssets.has(b.line));
         const card = cardAssets.get(b.line);
         if (card) {
           const c = addMediaClip(p, card.id, { trackId: tFx.id, start, duration: Math.min(card.duration, t - start) });
