@@ -1,3 +1,12 @@
 {
-   "signedContributors": []
+  "signedContributors": [
+    {
+      "name": "eyal-gor",
+      "id": 1525119,
+      "comment_id": 7634195652,
+      "created_at": "2026-12-11T20:42:18Z",
+      "repoId": 1468442889,
+      "pullRequestNo": 15
+    }
+  ]
 }
