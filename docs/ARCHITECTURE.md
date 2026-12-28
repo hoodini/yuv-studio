@@ -342,7 +342,7 @@ Step 12 applies to every import, including uploads and import by path: `probe` r
 
 The server listens on `127.0.0.1` only. To reach it from elsewhere, a Cloudflare Tunnel on the same PC forwards one public host name to `http://localhost:5177`. That host name must be listed in `STUDIO_ALLOWED_HOSTS`, and requests arriving through the tunnel are treated as remote (section 3), so they need `STUDIO_TOKEN`. Cloudflare Access can be added in front as an optional second lock.
 
-A Task Scheduler task runs `scripts/start-studio.vbs` at logon. The script runs `npm start` with no window and writes output to `data/studio.log`. There is no watchdog: if the studio crashes it stays down until the next logon or until the task is started by hand.
+A Task Scheduler task runs `scripts/start-studio.vbs` at logon. The script runs `npm start` with no window and writes output to `data/studio.log`. A second task runs `scripts/watch-studio.vbs` every 2 minutes and starts the first one again when nothing listens on the port (`docs/REMOTE.md`, section 4).
 
 ```mermaid
 flowchart LR
@@ -355,6 +355,7 @@ flowchart LR
     CFD -->|"http://localhost:5177"| SRV["YUV.AI Studio server<br/>listens on 127.0.0.1"]
     TASK["Task Scheduler<br/>task YUV.AI Studio, at logon"] --> VBS["wscript start-studio.vbs"]
     VBS -->|"npm start, hidden window"| SRV
+    WATCH["Task Scheduler<br/>watchdog, every 2 minutes"] -->|"starts it when it is down"| TASK
     SRV --> LOG["data/studio.log"]
     ENVF[".env<br/>STUDIO_ALLOWED_HOSTS, STUDIO_TOKEN"] --> SRV
     LOCAL["Browser on the PC<br/>http://127.0.0.1:5177, no login"] --> SRV
@@ -365,6 +366,7 @@ flowchart LR
 |---|---|
 | Setup steps, tunnel rule, scheduled task command | `docs/REMOTE.md` |
 | Start script | `scripts/start-studio.vbs` |
+| Watchdog | `scripts/watch-studio.ps1` (run by `scripts/watch-studio.vbs`) |
 | `HOST`, `PORT`, `STUDIO_ALLOWED_HOSTS`, `STUDIO_TOKEN` handling | `server/index.ts` |
 | `npm start` (loads `.env` when present) | `package.json` |
 

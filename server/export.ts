@@ -276,7 +276,19 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       const r = mediaRect(p, asset, clip, { ...first, scale: sMax });
       const w0 = Math.max(2, Math.round(r.w / 2) * 2);
       const h0 = Math.max(2, Math.round(r.h / 2) * 2);
-      const f: string[] = [`setpts=(PTS-STARTPTS)/${n(clip.speed)}`, `fps=${fps}`, `scale=${w0}:${h0}:flags=bicubic`, 'setsar=1'];
+      // The clip's place on the frame grid: it shows frames f0 .. f1 - 1. Its picture starts exactly on f0 and its
+      // window opens and closes half way between two frames, so two clips that touch always meet: no frame is left
+      // to the black base, wherever the cut falls. (A start written as a rounded decimal could land a hair after its
+      // frame, and that one frame flashed black.) The hair less than a half keeps "end of this" and "start of the
+      // next", the same moment computed twice, on the same frame.
+      const grid = (t: number) => Math.round(t * fps - 1e-4);
+      const f0 = grid(clip.start);
+      const f1 = clipEnd(clip) > D - 1 / fps ? Math.ceil(D * fps) + 1 : Math.max(f0 + 1, grid(clipEnd(clip))); // the last clip also covers a last, partial frame
+      // The picture can come out a few frames short of its slot (a slower source, a speed change): its last frame is
+      // held for a tenth of a second more. Holding it to the end of the video would do too, but costs 3x the time.
+      const hold = `tpad=stop=${Math.ceil(fps * 0.1)}:stop_mode=clone`;
+      const place = `setpts=PTS+${f0}/${fps}/TB`;
+      const f: string[] = [`setpts=(PTS-STARTPTS)/${n(clip.speed)}`, `fps=${fps}`, hold, `scale=${w0}:${h0}:flags=bicubic`, 'setsar=1'];
       const { fx, tin, tout } = clip;
       const tf = first;
       if (fx.brightness !== 1) f.push(`colorchannelmixer=rr=${n(fx.brightness)}:gg=${n(fx.brightness)}:bb=${n(fx.brightness)}`);
@@ -367,7 +379,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
         zMain += `*(${keyExpr(kfs!, (q) => q.scale / sMax, main)})`;
       }
       if (zoomIn || zoomOut || moveS) f.push(`scale=w='max(2,${n(cw)}*${zLocal})':h='max(2,${n(ch)}*${zLocal})':eval=frame`);
-      f.push(`setpts=PTS+${n(clip.start)}/TB`);
+      f.push(place);
       const v = `[v${label++}]`;
       // Blurred background (Clip.backdrop): the same input, scaled to cover the frame, blurred and a little darker,
       // laid under the clip for its whole time. Only when the picture leaves frame showing.
@@ -377,7 +389,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
         const id = label++;
         filters.push(`[${idx}:v]split[bm${id}][bs${id}]`);
         filters.push(
-          `[bs${id}]setpts=(PTS-STARTPTS)/${n(clip.speed)},fps=${fps},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=bilinear,crop=${W}:${H},setsar=1,gblur=sigma=${n(Math.max(W, H) / 24)},eq=brightness=-0.12:saturation=1.1,format=yuv420p,setpts=PTS+${n(clip.start)}/TB[bd${id}]`,
+          `[bs${id}]setpts=(PTS-STARTPTS)/${n(clip.speed)},fps=${fps},${hold},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=bilinear,crop=${W}:${H},setsar=1,gblur=sigma=${n(Math.max(W, H) / 24)},eq=brightness=-0.12:saturation=1.1,format=yuv420p,${place}[bd${id}]`,
         );
         filters.push(`[bm${id}]${f.join(',')}${v}`);
         backdrop = `[bd${id}]`;
@@ -398,7 +410,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
       if (hasIn) slide(tin, true);
       if (hasOut) slide(tout, false);
       const out = `[o${label++}]`;
-      const on = `between(t,${n(clip.start)},${n(clipEnd(clip) - 0.5 / fps)})`;
+      const on = `between(t,${n((f0 - 0.5) / fps)},${n((f1 - 0.5) / fps)})`;
       if (backdrop) {
         const under = `[bo${label++}]`;
         filters.push(`${last}${backdrop}overlay=0:0:eof_action=pass:format=auto:enable='${on}'${under}`);

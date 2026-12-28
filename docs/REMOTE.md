@@ -88,7 +88,17 @@ How it works: Access adds a signed token (`Cf-Access-Jwt-Assertion`) to every re
   Register-ScheduledTask -TaskName 'YUV Studio' -Action $a -Trigger $t -Settings $s
   ```
 
-  It starts at logon only; if the studio crashes it stays down until the next logon or `Start-ScheduledTask 'YUV Studio'`.
+  On its own this starts the studio at logon only.
+- Bring it back when it goes down: a second task runs `scripts/watch-studio.vbs` every 2 minutes. When nothing listens on the port twice, 45 seconds apart, it starts the `YUV Studio` task again. A studio that listens but does not answer is only logged, never killed, because it may be exporting. After 5 starts in an hour it tries every 30 minutes. It writes to `data/watchdog.log` and keeps the log of the run that ended as `data/studio-down-<time>.log`.
+
+  ```powershell
+  $a = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument '"C:\path\to\yuv-studio\scripts\watch-studio.vbs"'
+  $t = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 2)
+  $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+  Register-ScheduledTask -TaskName 'YUV Studio Watchdog' -Action $a -Trigger $t -Settings $s
+  ```
+
+  To keep the studio off on purpose, run `Disable-ScheduledTask 'YUV Studio Watchdog'` first. Both tasks run only while you are signed in to Windows.
 - Keep the PC from sleeping while you are away.
 
 ## Linking it from your site
