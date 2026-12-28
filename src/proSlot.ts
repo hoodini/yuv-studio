@@ -11,7 +11,7 @@ export interface ProModule {
   /** Connect networks, set what happens after approval, pair the Telegram bot, follow the publishing queue. */
   PublishCenter?: ComponentType<{ onClose: () => void; onDownload?: () => void }>;
   /** Opens the voice-over recorder: a wide button (the narration tab) or a round icon (the phone header). */
-  VoiceOverButton?: ComponentType<{ variant?: 'panel' | 'icon' | 'transport' }>;
+  VoiceOverButton?: ComponentType<{ variant?: 'panel' | 'icon' | 'menu' | 'transport' }>;
   /** The recorder and teleprompter, mounted once inside the stage. */
   VoiceOverRecorder?: ComponentType;
   /** Saved editing concepts in the agent tab: apply one to this video, save this edit as one, fold corrections in. */
@@ -23,7 +23,7 @@ export interface ProModule {
   /** What is attached right now: `take` hands it to the message being sent and clears it. */
   agentAttachments?: { count: () => number; take: () => { ids: string[]; preview: string } };
   /** "Edit it for me": one window for any upload, run in the creator's taste; onDone opens the result. */
-  EditForMe?: ComponentType<{ projectId: string; initialContext?: string; initialShape?: '9:16' | '16:9'; autoStart?: boolean; want?: 'reel' | 'clips'; onClose: () => void; onDone: (r: { kind: 'reel' | 'clips' | 'polish'; projectId: string; clips?: string[] }) => void }>;
+  EditForMe?: ComponentType<{ projectId: string; initialContext?: string; initialShape?: '9:16' | '16:9'; autoStart?: boolean; canLeave?: boolean; want?: 'reel' | 'clips'; onClose: () => void; onDone: (r: { kind: 'reel' | 'clips' | 'polish'; projectId: string; clips?: string[] }) => void }>;
   /** Every project in one grid (cost, runs, add media) and the analytics of tokens and spend. */
   Dashboard?: ComponentType<{ initialTab?: 'projects' | 'clients'; onClose: () => void; onOpen?: (id: string) => void }>;
   /** What happened to every published video: numbers, what worked, and the edit behind it. */

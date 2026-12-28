@@ -111,7 +111,7 @@ export function listProjects() {
     .map((f) => {
       try {
         const p = loadProject(f.slice(0, -5));
-        return { id: p.id, owner: p.owner, name: p.name, width: p.width, height: p.height, fps: p.fps, updatedAt: p.updatedAt, clips: p.tracks.reduce((n, t) => n + t.clips.length, 0) };
+        return { id: p.id, owner: p.owner, name: p.name, width: p.width, height: p.height, fps: p.fps, createdAt: p.createdAt, updatedAt: p.updatedAt, clips: p.tracks.reduce((n, t) => n + t.clips.length, 0) };
       } catch {
         return null;
       }

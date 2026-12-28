@@ -16,14 +16,14 @@ export function exportStageText(message: string, he: boolean, status?: string) {
   const L = (h: string, e: string) => (he ? h : e);
   switch (stage) {
     case 'waiting':
-      return ahead > 1 ? L(`ממתין: ${ahead} ייצואים לפניו`, `Waiting: ${ahead} exports ahead`) : L('ממתין שהייצוא הקודם יסתיים', 'Waiting for the export ahead of it');
+      return ahead > 1 ? L(`מחכה: ${ahead} סרטונים נשמרים לפניו`, `Waiting: ${ahead} exports ahead`) : L('מחכה שהסרטון הקודם יישמר', 'Waiting for the export ahead of it');
     case 'text':
-      return L('מצייר את הטקסט והכתוביות', 'Drawing the text and captions');
+      return L('מכין את הכתוביות', 'Drawing the text and captions');
     case 'encode':
-      return L('מקודד את הווידאו', 'Encoding the video');
+      return L('יוצר את הסרטון', 'Encoding the video');
     case 'done':
       return L('מוכן', 'Done');
     default:
-      return L('מכין את הייצוא', 'Preparing the export');
+      return L('מתחיל לשמור', 'Preparing the export');
   }
 }

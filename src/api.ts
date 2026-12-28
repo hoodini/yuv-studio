@@ -27,7 +27,7 @@ async function req<T>(method: string, url: string, body?: any): Promise<T> {
 
 export const api = {
   importCaptions: (id: string, text: string, replace = false) => req<{ captions: number; imported: number }>('POST', `/api/projects/${id}/captions/import`, { text, replace }),
-  projects: () => req<{ id: string; name: string; updatedAt: string; clips: number }[]>('GET', '/api/projects'),
+  projects: () => req<{ id: string; name: string; createdAt?: string; updatedAt: string; clips: number }[]>('GET', '/api/projects'),
   create: (name: string, opts: { width?: number; height?: number; layout?: string; templateId?: string; starterId?: string; brandId?: string; lang?: string } = {}) => req<Project>('POST', '/api/projects', { name, ...opts }),
   templates: () => req<any[]>('GET', '/api/templates'),
   saveTemplate: (projectId: string, name: string) => req<any>('POST', '/api/templates', { projectId, name }),

@@ -155,8 +155,8 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
       if (brandId && !currentMember()) rememberStyle(brandId);
       const r = autoRequest(id, plan, { context, aspect: b.aspect, ui: b.ui, brandId, ...(typeof b.follow === 'string' ? { follow: b.follow.slice(0, 60) } : {}) });
       if (plan.kind === 'prompt' && String(b.context || '').trim().length < 12) throw Object.assign(new Error(b.ui === 'en' ? 'Write what the video is about (a sentence or two).' : 'כתבו על מה הסרטון (משפט או שניים).'), { status: 400 });
-      if (r.kind === 'reel') return startReel(id, r.options, { ...b, brandId }, String(req.headers['x-client-id'] || 'api'));
-      return startJob('smart', id, (update) => withUsage({ kind: 'shorts' }, async () => ({ kind: plan.kind, sourceId: id, run: await makeReadyClips(id, r.options, h.base, update) })));
+      if (r.kind === 'reel') return Object.assign(await startReel(id, r.options, { ...b, brandId }, String(req.headers['x-client-id'] || 'api')), { auto: id });
+      return Object.assign(startJob('smart', id, (update) => withUsage({ kind: 'shorts' }, async () => ({ kind: plan.kind, sourceId: id, run: await makeReadyClips(id, r.options, h.base, update) }))), { auto: id });
     }),
   );
 

@@ -155,13 +155,16 @@ function Working({ act, he }: { act: Activity; he: boolean }) {
 }
 
 const SUGGEST_HE =['תסיר את השתיקות', 'תוסיף כתוביות בעברית', 'זום עדין על הפתיחה', 'כותרת "פרק 1" בסמן', 'תייצא לרילס'];
+/** On the phone: what a person asks of a finished video, with nothing to place or select first. */
+const PHONE_HE = ['כתוביות גדולות יותר', 'מוזיקה שקטה יותר', 'להוסיף כותרת בהתחלה', 'לחתוך את הסוף'];
+const PHONE_EN = ['Bigger captions', 'Quieter music', 'Add a title at the start', 'Trim the ending'];
 const SUGGEST_EN = ['Remove the silences', 'Add English captions', 'A gentle zoom on the opening', 'A "Chapter 1" title at the playhead', 'Export for Reels'];
 
 /**
  * The AI agent, inside the editor. It edits the open project with the studio's own tools, so every change appears
  * on the timeline as it happens, and the user can keep editing by hand between messages.
  */
-export function AgentTab() {
+export function AgentTab({ phone = false }: { phone?: boolean }) {
   const project = useStore((s) => s.project)!;
   const { isHe } = useT();
   const L = (he: string, en: string) => (isHe ? he : en);
@@ -551,7 +554,7 @@ export function AgentTab() {
         </div>
       )}
 
-      {pro?.ConceptsBar && ready && <pro.ConceptsBar busy={busy} lastUserText={lastSent} send={(m, o) => send(m, false, o.runToken)} />}
+      {pro?.ConceptsBar && ready && !phone && <pro.ConceptsBar busy={busy} lastUserText={lastSent} send={(m, o) => send(m, false, o.runToken)} />}
       <div className="agent-log" ref={log} aria-live="polite">
         {!items.length && !ready && (
           <div className="agent-connect">
@@ -569,9 +572,9 @@ export function AgentTab() {
         )}
         {!items.length && ready && (
           <div className="agent-empty">
-            <p className="hint">{L('בקשו עריכה במילים. אפשר לעצור בכל רגע ולהמשיך לערוך ידנית.', 'Ask for an edit in plain words. Stop at any moment and carry on by hand.')}</p>
+            <p className="hint">{phone ? L('כותבים במילים מה לשנות, והסרטון משתנה.', 'Write what to change in your own words, and the video changes.') : L('בקשו עריכה במילים. אפשר לעצור בכל רגע ולהמשיך לערוך ידנית.', 'Ask for an edit in plain words. Stop at any moment and carry on by hand.')}</p>
             <div className="chip-row wrap">
-              {(isHe ? SUGGEST_HE : SUGGEST_EN).map((s) => (
+              {(phone ? (isHe ? PHONE_HE : PHONE_EN) : isHe ? SUGGEST_HE : SUGGEST_EN).map((s) => (
                 <button key={s} className="chip-btn" onClick={() => void send(s)} disabled={!ready || busy}>
                   {s}
                 </button>
@@ -752,7 +755,7 @@ export function AgentTab() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), void send())}
-          placeholder={ready ? L('מה לערוך? Enter לשליחה, Shift+Enter לשורה חדשה', 'What should I edit? Enter sends, Shift+Enter for a new line') : L('כתבו מה לערוך (קודם מחברים AI)', 'Write what to edit (connect a model first)')}
+          placeholder={phone && ready ? L('מה לשנות בסרטון?', 'What should change in the video?') : ready ? L('מה לערוך? Enter לשליחה, Shift+Enter לשורה חדשה', 'What should I edit? Enter sends, Shift+Enter for a new line') : L('כתבו מה לערוך (קודם מחברים AI)', 'Write what to edit (connect a model first)')}
         />
         {busy ? (
           <button className="send-btn" onClick={() => stop.current?.abort()} title={L('עצירה', 'Stop')} aria-label={L('עצירה', 'Stop')}>

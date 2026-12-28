@@ -1,19 +1,20 @@
-// Mobile mode (0.5.0): the studio on a phone, for one job done well. Pick a video, it uploads in pieces (resumable),
-// it is transcribed and captioned (optionally translated), you fix the text, pick a look, and export for Reels,
-// TikTok, Shorts or YouTube, then download or share. The AI agent chat is one tab away. The heavy work runs on the
-// computer that hosts the studio; the phone is the remote.
+// Mobile mode: the studio on a phone, for one job done well. One path: pick a video, it uploads in pieces (resumable),
+// one question ("edit it for me" or "captions only"), then the finished video with one button to save it. Fixing a
+// word, another look, a request in words and the shape to save in are tabs behind it; everything rarer is under
+// "more". The heavy work runs on the computer that hosts the studio; the phone is the remote.
 import { guardLeave } from '../actions';
 import { A11yButton } from '../components/A11yPanel';
 import { ErrorNote } from '../components/ErrorNote';
 import { ReadyNote } from '../components/Setup';
 import { useMe } from '../me';
 import { playback, usePlayhead } from '../playback';
-import { BookOpen, ArrowLeft, Bot, Captions, Check, ChevronDown, Download, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, Monitor, Palette, Plus, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { BookOpen, ArrowLeft, Captions, Check, ChevronDown, Download, Film, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, MessageCircle, Monitor, MoreHorizontal, Palette, RectangleHorizontal, RectangleVertical, Scissors, Send, Share2, Sparkles, Square, Upload, X } from 'lucide-react';
 import { GuideDialog } from '../components/Guide';
 import { useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS } from '../../shared/presets';
 import type { Job, Project } from '../../shared/types';
 import { projectDuration } from '../../shared/types';
+import { isFileName, dayName, nameDir, niceName } from '../../shared/names';
 import { api, uploadChunked } from '../api';
 import { exportStageText } from '../exportStage';
 import { AgentFx } from '../components/AgentFx';
@@ -26,38 +27,39 @@ import './mobile.css';
 
 type L2 = { he: string; en: string };
 const S = {
-  newVideo: { he: 'סרטון חדש', en: 'New video' },
-  newHint: { he: 'בוחרים סרטון מהגלריה. הוא עולה ברקע, וממשיך גם אם הקליטה נקטעת.', en: 'Pick a video from your gallery. It uploads in the background and resumes if the signal drops.' },
-  recent: { he: 'פרויקטים אחרונים', en: 'Recent projects' },
-  none: { he: 'עוד אין פרויקטים.', en: 'No projects yet.' },
+  newVideo: { he: 'להעלות סרטון', en: 'Upload a video' },
+  newHint: { he: 'בוחרים סרטון אחד או כמה, והסטודיו עורך ומוסיף כתוביות.', en: 'Pick one video or several, and the studio edits them and adds captions.' },
+  recent: { he: 'הסרטונים שלי', en: 'My videos' },
+  none: { he: 'עוד אין סרטונים.', en: 'No videos yet.' },
   uploading: { he: 'מעלה', en: 'Uploading' },
   preparing: { he: 'מכין את הסרטון', en: 'Preparing the video' },
   cancel: { he: 'ביטול', en: 'Cancel' },
   captions: { he: 'כתוביות', en: 'Captions' },
   style: { he: 'עיצוב', en: 'Style' },
-  agent: { he: 'לבקש מה-AI', en: 'Ask the AI' },
-  export: { he: 'שמירה ושיתוף', en: 'Save & share' },
-  speech: { he: 'שפת הדיבור', en: 'Spoken language' },
-  auto: { he: 'זיהוי אוטומטי', en: 'Detect' },
+  agent: { he: 'לבקש', en: 'Ask' },
+  export: { he: 'שמירה', en: 'Save' },
+  speech: { he: 'באיזו שפה מדברים?', en: 'Which language is spoken?' },
+  auto: { he: 'שהסטודיו יזהה', en: 'Let the studio detect it' },
   hebrew: { he: 'עברית', en: 'Hebrew' },
   english: { he: 'אנגלית', en: 'English' },
-  captionsIn: { he: 'שפת הכתוביות', en: 'Captions language' },
+  captionsIn: { he: 'באיזו שפה הכתוביות?', en: 'Captions in which language?' },
   sameLang: { he: 'אותה שפה', en: 'Same language' },
-  make: { he: 'יצירת כתוביות', en: 'Make captions' },
-  silences: { he: 'הסרת שתיקות', en: 'Cut silences' },
-  silencesDone: { he: 'השתיקות הוסרו', en: 'Silences removed' },
-  edit: { he: 'לוחצים על שורה כדי לתקן אותה.', en: 'Tap a line to fix it.' },
-  translate: { he: 'תרגום ל', en: 'Translate to' },
-  translateGo: { he: 'תרגום', en: 'Translate' },
+  make: { he: 'להוסיף כתוביות', en: 'Add captions' },
+  silences: { he: 'לחתוך שתיקות', en: 'Cut the silences' },
+  silencesDone: { he: 'השתיקות נחתכו', en: 'Silences removed' },
+  edit: { he: 'יש טעות במילה? לוחצים עליה ומתקנים.', en: 'A wrong word? Tap it and fix it.' },
+  translate: { he: 'לתרגם ל', en: 'Translate to' },
+  translateGo: { he: 'לתרגם', en: 'Translate' },
   again: { he: 'יצירה מחדש', en: 'Make again' },
-  srt: { he: 'קובץ SRT', en: 'SRT file' },
-  pickLook: { he: 'בוחרים מראה לכתוביות. רואים אותו מיד בתצוגה.', en: 'Pick a look for the captions. It shows in the preview right away.' },
-  noCaptions: { he: 'קודם יוצרים כתוביות.', en: 'Make captions first.' },
-  where: { he: 'באיזו צורה לשמור? אחרי השמירה אפשר לשלוח בוואטסאפ או לכל מקום אחר.', en: 'Which shape to save in? After saving you can send it on WhatsApp or anywhere else.' },
-  another: { he: 'ייצוא נוסף', en: 'Export again' },
-  reshaped: { he: 'המסגרת שונתה לצורה של היעד. כך הסרטון ייראה: בודקים בתצוגה.', en: 'The frame now has the shape of this destination. Check the preview: that is how it will look.' },
+  srt: { he: 'להוריד את הטקסט', en: 'Download the text' },
+  pickLook: { he: 'איך הכתוביות ייראו? לוחצים, ורואים מיד בסרטון.', en: 'Pick a look for the captions. It shows in the preview right away.' },
+  noCaptions: { he: 'כאן בוחרים איך הכתוביות נראות. עוד אין כתוביות בסרטון.', en: 'This is where you choose how captions look. The video has none yet.' },
+  where: { he: 'לאן הסרטון?', en: 'Where is it going?' },
+  more: { he: 'עוד אפשרויות', en: 'More options' },
+  another: { he: 'לשמור בצורה אחרת', en: 'Save in another shape' },
+  reshaped: { he: 'הצורה השתנתה. ככה הסרטון ייראה.', en: 'The shape has changed. This is how it will look.' },
   start: { he: 'שמירה לטלפון', en: 'Save to phone' },
-  exporting: { he: 'מייצא', en: 'Exporting' },
+  exporting: { he: 'שומר', en: 'Saving' },
   ready: { he: 'הסרטון מוכן', en: 'Your video is ready' },
   download: { he: 'הורדה', en: 'Download' },
   fetching: { he: 'מוריד לטלפון', en: 'Downloading to the phone' },
@@ -67,7 +69,7 @@ const S = {
   downloading: { he: 'ההורדה התחילה. הסרטון נשמר בתיקיית ההורדות ומופיע בגלריה.', en: 'The download started. The video goes to Downloads and shows in your gallery.' },
   downloadAgain: { he: 'הורדה שוב', en: 'Download again' },
   share: { he: 'שיתוף (וואטסאפ ועוד)', en: 'Share (WhatsApp and more)' },
-  fullEditor: { he: 'לעורך המלא', en: 'Full editor' },
+  fullEditor: { he: 'לעורך המלא (מתאים למחשב)', en: 'Full editor (made for a computer)' },
   sharedAsk: { he: 'לערוך את הסרטון ששיתפתם?', en: 'Edit the video you shared?' },
   sharedYes: { he: 'העלאה ועריכה', en: 'Upload and edit' },
   pickedAsk: { he: 'זה הסרטון להעלות?', en: 'Upload this video?' },
@@ -75,7 +77,12 @@ const S = {
   install: { he: 'אפשר להוסיף את הסטודיו למסך הבית מתפריט הדפדפן.', en: 'Add the studio to your home screen from the browser menu.' },
 } satisfies Record<string, L2>;
 
-const PRESETS = ['reels', 'tiktok', 'shorts', 'youtube', 'square'];
+/** Where a video goes, by its shape. Reels, TikTok, Shorts and WhatsApp take the same file, so they are one choice. */
+const SHAPES: { id: string; icon: typeof Square; label: L2; sub: L2 }[] = [
+  { id: 'reels', icon: RectangleVertical, label: { he: 'לאורך', en: 'Tall' }, sub: { he: 'רילס, טיקטוק, שורטס, סטורי, וואטסאפ', en: 'Reels, TikTok, Shorts, Stories, WhatsApp' } },
+  { id: 'youtube', icon: RectangleHorizontal, label: { he: 'לרוחב', en: 'Wide' }, sub: { he: 'יוטיוב, מחשב, טלוויזיה', en: 'YouTube, a computer, a TV' } },
+  { id: 'square', icon: Square, label: { he: 'ריבוע', en: 'Square' }, sub: { he: 'פוסט בפייסבוק או בלינקדאין', en: 'A Facebook or LinkedIn post' } },
+];
 
 function useL() {
   const lang = useStore((s) => s.lang);
@@ -208,7 +215,7 @@ function PickedFile({ file, ask, onUpload, onOther, onCancel }: { file: File; as
 
 function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const { t, he, lang } = useL();
-  const [list, setList] = useState<{ id: string; name: string; updatedAt: string; clips: number }[] | null>(null);
+  const [list, setList] = useState<{ id: string; name: string; createdAt?: string; updatedAt: string; clips: number }[] | null>(null);
   const [up, setUp] = useState<{ label: string; value: number } | null>(null);
   const [error, setError] = useState('');
   const owner = useMe((s) => s.owner);
@@ -233,21 +240,13 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
       setError(String(e.message || e));
     }
   };
-  /** The picks are in: ask what to do with them. Auto edit, or lay them on the timeline to edit by hand. */
-  const [picked, setPicked] = useState<{ id: string; ids: string[] } | null>(null);
+  /** The picks are in: on the timeline in their order, and the project asks what to do with them, like any upload. */
   const gpDone = async (ids: string[]) => {
     const id = gp;
     setGp('');
-    setPicked({ id, ids: ids.filter(Boolean) });
-  };
-  const byHand = async () => {
-    if (!picked) return;
-    for (const assetId of picked.ids) await api.op(picked.id, 'add_clip', { assetId }).catch(() => {});
-    const id = picked.id;
-    setPicked(null);
+    for (const assetId of ids.filter(Boolean)) await api.op(id, 'add_clip', { assetId }).catch(() => {});
     onOpen(id);
   };
-  const [autoFor, setAutoFor] = useState('');
   /** Cancelled before anything came in: the empty project goes away. */
   const gpCancel = async () => {
     const id = gp;
@@ -256,34 +255,64 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
     if (p && !p.assets.length) await api.remove(id).catch(() => {});
   };
 
-  const start = async (file: File) => {
+  const start = async (files: File[]) => {
     setError('');
     abort.current = new AbortController();
     const free = guardLeave();
     let made = '';
     try {
       setUp({ label: t('uploading'), value: 0 });
-      const name = file.name.replace(/\.[^.]+$/, '').slice(0, 60) || t('newVideo');
+      const own = files[0].name.replace(/\.[^.]+$/, '').slice(0, 60);
+      // A name the camera made up tells nobody which video it is: the day and the hour do.
+      const name = isFileName(own) ? dayName(new Date(), he) : own;
       const taken = new Set((list || []).map((x) => x.name));
       let title = name;
-      for (let n = 2; taken.has(title); n++) title = `${name} ${n}`;
+      for (let n = 2; taken.has(title); n++) title = `${name} (${n})`;
       const p = await api.create(title);
       made = p.id;
-      const a = await uploadChunked(p.id, file, (sent, total) => setUp({ label: `${t('uploading')} · ${(sent / 1048576).toFixed(0)} / ${(total / 1048576).toFixed(0)} MB`, value: sent / total }), abort.current.signal);
-      made = '';
-      setUp({ label: t('preparing'), value: 1 });
-      await api.op(p.id, 'add_clip', { assetId: a.id });
+      const all = files.reduce((n, f) => n + f.size, 0);
+      let before = 0;
+      for (const [i, file] of files.entries()) {
+        const part = files.length > 1 ? ` ${i + 1} ${he ? 'מתוך' : 'of'} ${files.length}` : '';
+        const a = await uploadChunked(p.id, file, (sent) => setUp({ label: `${t('uploading')}${part}`, value: Math.min(0.99, (before + sent) / all) }), abort.current.signal);
+        made = '';
+        before += file.size;
+        if (i === files.length - 1) setUp({ label: t('preparing'), value: 1 });
+        await api.op(p.id, 'add_clip', { assetId: a.id });
+      }
       setUp(null);
       onOpen(p.id);
     } catch (e: any) {
       setUp(null);
       // A file that did not come in leaves no empty project behind.
       if (made) await api.remove(made).catch(() => {});
+      else void api.projects().then(setList).catch(() => {});
       if (e.message !== 'Cancelled') setError(String(e.message || e));
     } finally {
       free();
     }
   };
+  /** Automatic edits that are running, by the project they were started on: the list says so, and learns when they end. */
+  const [editing, setEditing] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let off = false;
+    let had = false;
+    const look = async () => {
+      const js = document.hidden ? null : await fetch('/api/jobs').then((r) => (r.ok ? (r.json() as Promise<Job[]>) : null)).catch(() => null);
+      if (off || !js) return;
+      const now = Object.fromEntries(js.filter((j) => j.auto && j.status === 'running').map((j) => [j.auto!, j.progress]));
+      setEditing(now);
+      const any = Object.keys(now).length > 0;
+      if (had && !any) void api.projects().then((l) => !off && setList(l)).catch(() => {});
+      had = any;
+    };
+    void look();
+    const timer = setInterval(look, 5000);
+    return () => {
+      off = true;
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     void api.projects().then(setList).catch((e) => setError(String(e.message)));
@@ -317,12 +346,13 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
           ref={input}
           type="file"
           accept="video/*,audio/*"
+          multiple
           hidden
           onChange={(e) => {
-            const f = e.target.files?.[0];
+            const f = [...(e.target.files || [])];
             e.target.value = '';
             // Picking the file is the choice: it goes up right away (only a file shared from outside asks first).
-            if (f) (setPending(null), void start(f));
+            if (f.length) (setPending(null), void start(f));
           }}
         />
         {up ? (
@@ -331,66 +361,57 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
           <PickedFile
             file={pending.file}
             ask={t('sharedAsk')}
-            onUpload={() => (setPending(null), void start(pending.file))}
+            onUpload={() => (setPending(null), void start([pending.file]))}
             onOther={() => input.current?.click()}
             onCancel={() => setPending(null)}
           />
         ) : (
           <>
-            <button className="m-cta" onClick={() => input.current?.click()}>
-              <Plus size={22} /> {t('newVideo')}
-            </button>
-            <p className="m-hint">{t('newHint')}</p>
-            {picked && (
-              <div className="m-choose">
-                <p className="m-hint">{he ? `${picked.ids.length} קבצים עלו מגוגל פוטוס. מה עושים איתם?` : `${picked.ids.length} files came in from Google Photos. What now?`}</p>
-                {pro && (
-                  <button className="m-cta" onClick={() => (setAutoFor(picked.id), setPicked(null))}>
-                    <Sparkles size={22} /> {he ? 'ערוך לי (בטעם שלי)' : 'Edit it for me (my taste)'}
-                  </button>
-                )}
-                <button className="m-cta m-reel" onClick={() => void byHand()}>
-                  <Scissors size={20} /> {he ? 'לערוך בעצמי' : 'Edit it myself'}
+            {!gp && (
+              <>
+                <button className="m-cta" onClick={() => input.current?.click()}>
+                  <Upload size={22} /> {t('newVideo')}
                 </button>
-              </div>
-            )}
-            {pro?.GooglePhotosImport && !gp && !picked && (
-              <button className="m-cta m-reel" onClick={() => void fromGoogle()}>
-                <Images size={20} /> {he ? 'להביא קבצים מגוגל פוטוס' : 'Bring files from Google Photos'}
-              </button>
+                <p className="m-hint">{t('newHint')}</p>
+              </>
             )}
             {pro?.GooglePhotosImport && gp && (
               <div className="m-gp">
                 <pro.GooglePhotosImport projectId={gp} onImported={(ids) => void gpDone(ids)} />
                 <button className="m-link" onClick={() => void gpCancel()}>
-                  {he ? 'ביטול' : 'Cancel'}
+                  {t('cancel')}
                 </button>
               </div>
             )}
-            {pro && (
-              <button className="m-cta m-reel" onClick={() => setReel(true)}>
-                <Sparkles size={20} /> {he ? 'סרטון אוטומטי מכמה קליפים' : 'Auto reel from many clips'}
-              </button>
-            )}
-            {pro && owner && (
+            {pro && !gp && (
               // What a first video does not need waits behind one row.
               <button className="m-link m-more" onClick={() => setMore(!more)} aria-expanded={more}>
-                {he ? 'עוד: פרסום, תוצאות ועלויות' : 'More: publishing, results and costs'} <ChevronDown size={18} className={`nav-more${more ? ' open' : ''}`} />
+                {t('more')} <ChevronDown size={18} className={`nav-more${more ? ' open' : ''}`} />
               </button>
             )}
-            {more && pro?.PublishCenter && (
-              <button className="m-cta m-reel" onClick={() => setPublishing(true)}>
-                <Send size={20} /> {he ? 'מרכז הפרסום' : 'Publishing center'}
+            {more && !gp && pro?.GooglePhotosImport && (
+              <button className="m-opt" onClick={() => void fromGoogle()}>
+                <Images size={20} /> {he ? 'להביא מגוגל תמונות' : 'Bring from Google Photos'}
               </button>
             )}
-            {more && pro?.Results && (
-              <button className="m-cta m-reel" data-track="m.results" onClick={() => setResults(true)}>
-                <TrendingUp size={20} /> {he ? 'תוצאות' : 'Results'}
+            {more && !gp && pro && (
+              <button className="m-opt" onClick={() => setReel(true)}>
+                <Sparkles size={20} /> {he ? 'סרטון מהרבה תמונות וסרטונים' : 'A video from many photos and clips'}
               </button>
             )}
-            {more && pro?.Dashboard && (
-              <button className="m-cta m-reel" onClick={() => setDashboard(true)}>
-                <LayoutDashboard size={20} /> {he ? 'פרויקטים, לקוחות ועלויות' : 'Projects, customers and costs'}
+            {more && !gp && owner && pro?.PublishCenter && (
+              <button className="m-opt" onClick={() => setPublishing(true)}>
+                <Send size={20} /> {he ? 'לפרסם ברשתות' : 'Publish to social networks'}
+              </button>
+            )}
+            {more && !gp && owner && pro?.Results && (
+              <button className="m-opt" data-track="m.results" onClick={() => setResults(true)}>
+                <TrendingUp size={20} /> {he ? 'איך הסרטונים הצליחו' : 'How the videos did'}
+              </button>
+            )}
+            {more && !gp && owner && pro?.Dashboard && (
+              <button className="m-opt" onClick={() => setDashboard(true)}>
+                <LayoutDashboard size={20} /> {he ? 'לקוחות ועלויות' : 'Customers and costs'}
               </button>
             )}
           </>
@@ -404,18 +425,13 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
         ) : list.length ? (
           <div className="m-list">
             {list.slice(0, 30).map((p) => (
-              <div key={p.id} className="m-row-wrap">
-                <button className="m-row" onClick={() => onOpen(p.id)}>
-                  <FolderOpen size={18} />
-                  <span dir="auto">{p.name}</span>
-                  <small>{new Date(p.updatedAt).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US')}</small>
-                </button>
-                {pro && (
-                  <button className="m-icon m-row-auto" onClick={() => setAutoFor(p.id)} aria-label={he ? `עריכה אוטומטית: ${p.name}` : `Auto edit: ${p.name}`} title={he ? 'עריכה אוטומטית' : 'Auto edit'}>
-                    <Sparkles size={18} />
-                  </button>
-                )}
-              </div>
+              <button key={p.id} className="m-row" onClick={() => onOpen(p.id)}>
+                {p.id in editing ? <Loader2 size={20} className="spin" /> : <Film size={20} aria-hidden="true" />}
+                <span>
+                  <b dir={nameDir(p.name)}>{niceName(p.name, p.createdAt || p.updatedAt, he)}</b>
+                  <small>{p.id in editing ? `${he ? 'בעריכה' : 'Being edited'} · ${Math.round(editing[p.id] * 100)}%` : new Date(p.updatedAt).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US', { day: 'numeric', month: 'long' })}</small>
+                </span>
+              </button>
             ))}
           </div>
         ) : (
@@ -424,7 +440,6 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
       </section>
 
       {reel && pro && <pro.ReelWizard onClose={() => setReel(false)} onDone={onOpen} />}
-      {autoFor && pro?.EditForMe && <pro.EditForMe projectId={autoFor} onClose={() => setAutoFor('')} onDone={(r) => (setAutoFor(''), onOpen(r.kind === 'reel' ? r.projectId : r.clips?.[0] || r.projectId), r.clips && r.clips.length > 1 && useStore.getState().notify(he ? `${r.clips.length} קליפים מוכנים: הם ברשימת הפרויקטים.` : `${r.clips.length} clips are ready: they are in your projects.`))} />}
       {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
       {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} onOpen={onOpen} />}
       {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={onOpen} />}
@@ -454,7 +469,8 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
 
 // ---------- the project: preview + captions / style / agent / export ----------
 
-function CaptionsPanel({ project }: { project: Project }) {
+/** `begin`: captions were chosen on the way in, so they are made at once. */
+function CaptionsPanel({ project, begin, onSave }: { project: Project; begin?: boolean; onSave: () => void }) {
   const { t, he } = useL();
   const reload = useStore((s) => s.reload);
   const [speech, setSpeech] = useState<'auto' | 'he' | 'en'>(he ? 'he' : 'auto');
@@ -463,6 +479,7 @@ function CaptionsPanel({ project }: { project: Project }) {
   const [busy, setBusy] = useState<{ label: string; value: number } | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  const [more, setMore] = useState(false);
   const track = project.tracks.find((x) => x.kind === 'caption' && x.clips.length);
   const lines = track ? [...track.clips].sort((a, b) => a.start - b.start) : [];
   const run = async (label: string, start: () => Promise<Job>) => {
@@ -470,7 +487,7 @@ function CaptionsPanel({ project }: { project: Project }) {
     setNote('');
     try {
       await flushSave();
-      await waitJob(await start(), (j) => setBusy({ label: j.message || label, value: j.progress || 0 }));
+      await waitJob(await start(), (j) => setBusy({ label, value: j.progress || 0 }));
       await reload();
     } catch (e: any) {
       setError(String(e.message || e));
@@ -478,7 +495,18 @@ function CaptionsPanel({ project }: { project: Project }) {
       setBusy(null);
     }
   };
-  const make = () => run(t('make'), () => api.captions(project.id, { language: speech, preset: 'glass', ...(to ? { translateTo: to } : {}) }));
+  const make = () => run(he ? 'מוסיף כתוביות' : 'Adding captions', () => api.captions(project.id, { language: speech, preset: 'glass', ...(to ? { translateTo: to } : {}) }));
+  const begun = useRef(false);
+  useEffect(() => {
+    if (begun.current || track) return;
+    begun.current = true;
+    // Left while they were being made, and came back: that work is shown, not started again.
+    void fetch('/api/jobs')
+      .then((r) => r.json())
+      .then((js: Job[]) => js.find((j) => j.kind === 'captions' && j.projectId === project.id && j.status === 'running'))
+      .catch(() => undefined)
+      .then((j) => (j ? run(he ? 'מוסיף כתוביות' : 'Adding captions', async () => j) : begin ? make() : undefined));
+  }, []);
   const silences = async () => {
     setError('');
     try {
@@ -511,35 +539,44 @@ function CaptionsPanel({ project }: { project: Project }) {
       {error && <ErrorNote error={error} jump />}
       {!track ? (
         <>
-          <label className="m-field">
-            <span>{t('speech')}</span>
-            <select value={speech} onChange={(e) => setSpeech(e.target.value as any)}>
-              <option value="auto">{t('auto')}</option>
-              <option value="he">{t('hebrew')}</option>
-              <option value="en">{t('english')}</option>
-            </select>
-          </label>
-          <label className="m-field">
-            <span>{t('captionsIn')}</span>
-            <select value={to} onChange={(e) => setTo(e.target.value)}>
-              <option value="">{t('sameLang')}</option>
-              {langs.map(([id, l]) => (
-                <option key={id} value={id}>
-                  {he ? l.he : l.name}
-                </option>
-              ))}
-            </select>
-          </label>
           <button className="m-cta" onClick={make}>
             <Sparkles size={20} /> {t('make')}
           </button>
-          <button className="m-btn" onClick={silences}>
-            <Scissors size={18} /> {t('silences')}
+          <button className="m-link m-more" onClick={() => setMore(!more)} aria-expanded={more}>
+            {he ? 'שפה אחרת, או תרגום' : 'Another language, or a translation'} <ChevronDown size={18} className={`nav-more${more ? ' open' : ''}`} />
           </button>
+          {more && (
+            <>
+              <label className="m-field">
+                <span>{t('speech')}</span>
+                <select value={speech} onChange={(e) => setSpeech(e.target.value as any)}>
+                  <option value="auto">{t('auto')}</option>
+                  <option value="he">{t('hebrew')}</option>
+                  <option value="en">{t('english')}</option>
+                </select>
+              </label>
+              <label className="m-field">
+                <span>{t('captionsIn')}</span>
+                <select value={to} onChange={(e) => setTo(e.target.value)}>
+                  <option value="">{t('sameLang')}</option>
+                  {langs.map(([id, l]) => (
+                    <option key={id} value={id}>
+                      {he ? l.he : l.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
         </>
       ) : (
         <>
-          <p className="m-hint">{t('edit')}</p>
+          <div className="m-fix">
+            <p className="m-hint">{t('edit')}</p>
+            <button className="m-chip m-next" onClick={onSave}>
+              <Download size={18} /> {t('start')}
+            </button>
+          </div>
           <div className="m-lines">
             {lines.map((c) => (
               <label key={c.id} className="m-line">
@@ -548,27 +585,34 @@ function CaptionsPanel({ project }: { project: Project }) {
               </label>
             ))}
           </div>
-          <div className="m-inline">
-            <select value={tr} onChange={(e) => setTr(e.target.value)} aria-label={t('translate')}>
-              {langs.map(([id, l]) => (
-                <option key={id} value={id}>
-                  {t('translate')}
-                  {he ? l.he : ` ${l.name}`}
-                </option>
-              ))}
-            </select>
-            <button className="m-btn" onClick={() => run(t('translateGo'), () => api.translateCaptions(project.id, { to: tr, trackId: track.id }))}>
-              {t('translateGo')}
-            </button>
-          </div>
-          <div className="m-inline">
-            <button className="m-btn" onClick={silences}>
-              <Scissors size={18} /> {t('silences')}
-            </button>
-            <a className="m-btn" href={`/api/projects/${project.id}/captions.srt`} download>
-              <Download size={18} /> {t('srt')}
-            </a>
-          </div>
+          <button className="m-link m-more" onClick={() => setMore(!more)} aria-expanded={more}>
+            {t('more')} <ChevronDown size={18} className={`nav-more${more ? ' open' : ''}`} />
+          </button>
+          {more && (
+            <>
+              <div className="m-inline">
+                <select value={tr} onChange={(e) => setTr(e.target.value)} aria-label={t('translate')}>
+                  {langs.map(([id, l]) => (
+                    <option key={id} value={id}>
+                      {t('translate')}
+                      {he ? l.he : ` ${l.name}`}
+                    </option>
+                  ))}
+                </select>
+                <button className="m-btn" onClick={() => run(t('translateGo'), () => api.translateCaptions(project.id, { to: tr, trackId: track.id }))}>
+                  {t('translateGo')}
+                </button>
+              </div>
+              <div className="m-inline">
+                <button className="m-btn" onClick={silences}>
+                  <Scissors size={18} /> {t('silences')}
+                </button>
+                <a className="m-btn" href={`/api/projects/${project.id}/captions.srt`} download>
+                  <Download size={18} /> {t('srt')}
+                </a>
+              </div>
+            </>
+          )}
         </>
       )}
       {note && <p className="m-ok">{note}</p>}
@@ -576,12 +620,20 @@ function CaptionsPanel({ project }: { project: Project }) {
   );
 }
 
-function StylePanel({ project }: { project: Project }) {
+function StylePanel({ project, onMake }: { project: Project; onMake: () => void }) {
   const { t, he } = useL();
   const reload = useStore((s) => s.reload);
   const [busy, setBusy] = useState('');
   const track = project.tracks.find((x) => x.kind === 'caption' && x.clips.length);
-  if (!track) return <p className="m-hint m-panel">{t('noCaptions')}</p>;
+  if (!track)
+    return (
+      <div className="m-panel">
+        <p className="m-hint">{t('noCaptions')}</p>
+        <button className="m-cta" onClick={onMake}>
+          <Captions size={20} /> {t('make')}
+        </button>
+      </div>
+    );
   const pick = async (id: string) => {
     setBusy(id);
     try {
@@ -626,7 +678,7 @@ function ExportPanel({ project }: { project: Project }) {
   const { t, he } = useL();
   const reload = useStore((s) => s.reload);
   const ratio = project.width / project.height;
-  const [preset, setPreset] = useState(() => PRESETS.find((id) => { const p = EXPORT_PRESETS.find((x) => x.id === id)!; return Math.abs(p.width / p.height - ratio) < 0.02; }) || 'reels');
+  const [preset, setPreset] = useState(() => SHAPES.map((x) => x.id).find((id) => { const p = EXPORT_PRESETS.find((x) => x.id === id)!; return Math.abs(p.width / p.height - ratio) < 0.02; }) || 'reels');
   const [reshaped, setReshaped] = useState(false);
   const [busy, setBusy] = useState<{ label: string; value: number } | null>(null);
   /** The finished export. On iOS `file` holds the video, already downloaded, so a tap saves it at once. */
@@ -661,7 +713,7 @@ function ExportPanel({ project }: { project: Project }) {
     setSaved(false);
     try {
       await flushSave();
-      const j = await waitJob(await api.exportVideo(project.id, { preset, quality: 'high', reframe: 'fit' }), (x) => setBusy({ label: `${exportStageText(x.message || '', he, x.status)} · ${Math.round((x.progress || 0) * 100)}%`, value: x.progress || 0 }));
+      const j = await waitJob(await api.exportVideo(project.id, { preset, quality: 'high', reframe: 'fit' }), (x) => setBusy({ label: exportStageText(x.message || '', he, x.status), value: x.progress || 0 }));
       const url: string = j.result.url;
       const name = decodeURIComponent(url.split('/').pop() || 'video.mp4');
       if (IOS && 'share' in navigator) {
@@ -733,20 +785,19 @@ function ExportPanel({ project }: { project: Project }) {
         </div>
       ) : (
         <>
-          <h3 className="m-kicker">{t('where')}</h3>
+          <h3 className="m-q">{t('where')}</h3>
           <div className="m-choices" role="radiogroup">
-            {PRESETS.map((id) => {
-              const p = EXPORT_PRESETS.find((x) => x.id === id)!;
-              return (
-                <button key={id} role="radio" aria-checked={preset === id} className="m-choice" onClick={() => void choose(id)}>
-                  {he ? p.labelHe : p.label}
-                </button>
-              );
-            })}
+            {SHAPES.map(({ id, icon: Icon, label }) => (
+              <button key={id} role="radio" aria-checked={preset === id} className="m-choice" onClick={() => void choose(id)}>
+                <Icon size={24} aria-hidden="true" />
+                <b>{he ? label.he : label.en}</b>
+              </button>
+            ))}
           </div>
+          <p className="m-hint">{(() => { const x = SHAPES.find((y) => y.id === preset); return x ? (he ? x.sub.he : x.sub.en) : ''; })()}</p>
           {reshaped && <p className="m-hint">{t('reshaped')}</p>}
           <button className="m-cta" onClick={go} disabled={!projectDuration(project)}>
-            <Upload size={20} style={{ transform: 'rotate(180deg)' }} /> {t('start')}
+            <Download size={20} /> {t('start')}
           </button>
         </>
       )}
@@ -788,62 +839,168 @@ function Scrubber({ project }: { project: Project }) {
 
 type Tab = 'captions' | 'style' | 'agent' | 'export';
 
-function ProjectScreen({ onBack }: { onBack: () => void }) {
+/** What the finished edit gave: one video, or several short ones. */
+type Made = { id: string; clips: string[] };
+
+function ProjectScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: (id: string) => Promise<void> }) {
   const project = useStore((s) => s.project)!;
   const { t, he } = useL();
   const [tab, setTab] = useState<Tab>('captions');
   const [auto, setAuto] = useState(false);
-  // Several clips and photos with no edit yet (no titles or captions): the auto edit is the obvious next step.
-  const media = project.assets.filter((a) => (a.kind === 'video' || a.kind === 'image') && !/^(VO|SFX|FX) · /.test(a.name)).length;
-  const raw = media >= 1 && !project.tracks.some((t) => (t.kind === 'text' || t.kind === 'caption') && t.clips.length);
+  const [menu, setMenu] = useState(false);
+  /** The person chose to work on it: the tabs, and not the question. `captions` starts making them. */
+  const [hand, setHand] = useState<'' | 'captions' | 'free'>('');
+  const [made, setMade] = useState<Made | null>(null);
+  /** An edit of this footage that ended while they were away: it is another project, so the way to it is shown. */
+  const [ended, setEnded] = useState<{ kind: string; projectId: string; clips?: string[] } | null>(null);
+  const toDesktop = useDesktop();
+  const videos = project.assets.filter((a) => a.kind === 'video' && !a.broll && !a.alpha && !/^(VO|SFX|FX|Music|Credit|Logo|Card) · /.test(a.name)).length;
+  // Footage with no edit yet (no titles or captions): one question, and nothing else on the screen.
+  const raw = videos >= 1 && !project.tracks.some((x) => (x.kind === 'text' || x.kind === 'caption') && x.clips.length);
+  const long = projectDuration(project) >= 150 && videos === 1;
+  const view = made && made.clips.concat(made.id).includes(project.id) ? 'made' : raw && !hand ? 'ask' : 'tabs';
+  // Still being edited, or captioned, from before: back to that and not to the question.
+  useEffect(() => {
+    let off = false;
+    setEnded(null);
+    void fetch('/api/jobs')
+      .then((r) => r.json())
+      .then((js: Job[]) => {
+        if (off) return;
+        const last = js.filter((j) => j.auto === project.id && j.status === 'done').pop()?.result;
+        if (last) setEnded({ kind: last.kind, projectId: last.projectId || project.id, clips: (last.run?.clips || []).map((c: any) => c.projectId) });
+        const mine = js.filter((j) => j.status === 'running');
+        if (mine.some((j) => j.auto === project.id)) setAuto(true);
+        else if (mine.some((j) => j.kind === 'captions' && j.projectId === project.id)) setHand('free');
+      })
+      .catch(() => {});
+    return () => void (off = true);
+  }, [project.id]);
   const tabs: [Tab, typeof Captions, keyof typeof S][] = [
     ['captions', Captions, 'captions'],
     ['style', Palette, 'style'],
-    ['agent', Bot, 'agent'],
+    ['agent', MessageCircle, 'agent'],
     ['export', Download, 'export'],
   ];
+  const goTab = (x: Tab) => (setMade(null), setHand((h) => h || 'free'), setTab(x));
+  const edited = async (r: { kind: string; projectId: string; clips?: string[] }) => {
+    setAuto(false);
+    const clips = r.clips || [];
+    const id = r.kind === 'reel' ? r.projectId : clips[0] || r.projectId;
+    await onSwitch(id);
+    setMade({ id, clips });
+  };
   return (
     <div className="m-screen m-project">
       <header className="m-top">
-        <button className="m-icon" onClick={onBack} aria-label="Back">
+        <button className="m-icon" onClick={onBack} aria-label={he ? 'חזרה' : 'Back'}>
           <ArrowLeft size={22} className="flip-rtl" />
         </button>
-        <h1 dir="auto">{project.name}</h1>
-        {pro && (
-          <button className="m-icon" onClick={() => setAuto(true)} aria-label={he ? 'עריכה אוטומטית' : 'Auto edit'} title={he ? 'עריכה אוטומטית' : 'Auto edit'}>
-            <Sparkles size={20} />
-          </button>
+        <h1 dir={nameDir(niceName(project.name, project.createdAt, he))}>{niceName(project.name, project.createdAt, he)}</h1>
+        <button className="m-icon" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-haspopup="menu" aria-label={t('more')}>
+          <MoreHorizontal size={22} />
+        </button>
+        {menu && (
+          <>
+            <div className="m-menu-out" onPointerDown={() => setMenu(false)} />
+            <div className="m-menu" role="menu" onClick={() => setMenu(false)}>
+              {pro?.EditForMe && (
+                <button role="menuitem" onClick={() => setAuto(true)}>
+                  <Sparkles size={20} /> {raw ? (he ? 'לערוך לי את הסרטון' : 'Edit it for me') : he ? 'לערוך לי מחדש' : 'Edit it again for me'}
+                </button>
+              )}
+              {pro?.VoiceOverButton && <pro.VoiceOverButton variant="menu" />}
+              <button role="menuitem" onClick={toDesktop}>
+                <Monitor size={20} /> {t('fullEditor')}
+              </button>
+            </div>
+          </>
         )}
-        {pro?.VoiceOverButton && <pro.VoiceOverButton variant="icon" />}
       </header>
-      <div className="m-stage">
+      <div className={`m-stage${view === 'tabs' ? '' : ' big'}`}>
         <Stage />
       </div>
       <Scrubber project={project} />
-      {pro && raw && (
-        <button className="m-cta m-reel m-auto" onClick={() => setAuto(true)}>
-          <Sparkles size={20} /> {he ? `ערוך לי את ${media === 1 ? 'הסרטון' : `${media} הקבצים`}` : `Edit ${media === 1 ? 'it' : `the ${media} files`} for me`}
-        </button>
-      )}
-      {auto && pro?.EditForMe && <pro.EditForMe projectId={project.id} onClose={() => setAuto(false)} onDone={(r) => (setAuto(false), void useStore.getState().open(r.kind === 'reel' ? r.projectId : r.clips?.[0] || r.projectId))} />}
-      <nav className="m-tabs" role="tablist">
-        {tabs.map(([id, Icon, k]) => (
-          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-            <Icon size={20} />
-            <span>{t(k)}</span>
+      {auto && pro?.EditForMe && <pro.EditForMe projectId={project.id} canLeave onClose={() => setAuto(false)} onDone={(r) => void edited(r)} />}
+      {view === 'ask' && (
+        <div className="m-ask">
+          {ended && (
+            <button className="m-pick" onClick={() => void edited(ended)}>
+              <Check size={26} aria-hidden="true" />
+              <span>
+                <b>{(ended.clips?.length || 0) > 1 ? (he ? 'הסרטונים הערוכים מוכנים' : 'The edited videos are ready') : he ? 'הסרטון הערוך מוכן' : 'The edited video is ready'}</b>
+                <small>{he ? 'לחיצה פותחת אותו' : 'Tap to open'}</small>
+              </span>
+            </button>
+          )}
+          <h2 className="m-q">{ended ? (he ? 'לעשות משהו אחר?' : 'Do something else?') : he ? 'מה לעשות עם הסרטון?' : 'What should we do with it?'}</h2>
+          {pro?.EditForMe && (
+            <button className="m-pick main" onClick={() => setAuto(true)}>
+              <Sparkles size={26} aria-hidden="true" />
+              <span>
+                <b>{long ? (he ? 'להכין ממנו סרטונים קצרים' : 'Make short videos from it') : he ? 'לערוך לי את הסרטון' : 'Edit it for me'}</b>
+                <small>{long ? (he ? 'הרגעים הכי חזקים, עם כתוביות ומוזיקה' : 'The strongest moments, with captions and music') : he ? 'חיתוך, כתוביות, מוזיקה וצלילים' : 'Cuts, captions, music and sounds'}</small>
+              </span>
+            </button>
+          )}
+          <button className="m-pick" onClick={() => (setTab('captions'), setHand('captions'))}>
+            <Captions size={26} aria-hidden="true" />
+            <span>
+              <b>{he ? 'רק להוסיף כתוביות' : 'Only add captions'}</b>
+              <small>{he ? 'הסרטון נשאר בדיוק כמו שצולם' : 'The video stays exactly as it was filmed'}</small>
+            </span>
           </button>
-        ))}
-      </nav>
-      <div className="m-body">
-        {tab === 'captions' && <CaptionsPanel project={project} />}
-        {tab === 'style' && <StylePanel project={project} />}
-        {tab === 'agent' && (
-          <div className="m-agent">
-            <AgentTab />
+          <button className="m-link" onClick={() => setHand('free')}>
+            {he ? 'לערוך לבד' : 'I will edit it myself'}
+          </button>
+        </div>
+      )}
+      {view === 'made' && made && (
+        <div className="m-ask">
+          <h2 className="m-q">
+            <Check size={24} aria-hidden="true" /> {made.clips.length > 1 ? (he ? `${made.clips.length} סרטונים מוכנים` : `${made.clips.length} videos are ready`) : he ? 'הסרטון מוכן' : 'Your video is ready'}
+          </h2>
+          {made.clips.length > 1 ? (
+            <div className="m-nums" role="radiogroup" aria-label={he ? 'איזה סרטון לראות' : 'Which video to watch'}>
+              {made.clips.map((id, i) => (
+                <button key={id} role="radio" aria-checked={id === project.id} aria-label={`${he ? 'סרטון' : 'Video'} ${i + 1}`} onClick={() => void onSwitch(id)}>
+                  {i + 1}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="m-hint">{he ? 'לוחצים על הנגן כדי לראות אותו.' : 'Press play to watch it.'}</p>
+          )}
+          <button className="m-cta" onClick={() => goTab('export')}>
+            <Download size={20} /> {t('start')}
+          </button>
+          <button className="m-btn" onClick={() => goTab('captions')}>
+            {he ? 'לתקן משהו' : 'Fix something'}
+          </button>
+        </div>
+      )}
+      {view === 'tabs' && (
+        <>
+          <nav className="m-tabs" role="tablist">
+            {tabs.map(([id, Icon, k]) => (
+              <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+                <Icon size={20} />
+                <span>{t(k)}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="m-body">
+            {tab === 'captions' && <CaptionsPanel key={project.id} project={project} begin={hand === 'captions'} onSave={() => setTab('export')} />}
+            {tab === 'style' && <StylePanel project={project} onMake={() => (setHand('captions'), setTab('captions'))} />}
+            {tab === 'agent' && (
+              <div className="m-agent">
+                <AgentTab phone />
+              </div>
+            )}
+            {tab === 'export' && <ExportPanel key={project.id} project={project} />}
           </div>
-        )}
-        {tab === 'export' && <ExportPanel project={project} />}
-      </div>
+        </>
+      )}
     </div>
   );
 }
@@ -890,6 +1047,11 @@ export function MobileApp() {
     history.pushState(null, '', `/?m=1&project=${encodeURIComponent(id)}`);
     setScreen('project');
   };
+  /** The finished edit is another project: it takes this one's place, so a refresh opens it and Back goes home. */
+  const swap = async (id: string) => {
+    await useStore.getState().open(id);
+    history.replaceState(null, '', `/?m=1&project=${encodeURIComponent(id)}`);
+  };
   const back = () => {
     history.pushState(null, '', '/?m=1');
     setScreen('home');
@@ -897,7 +1059,7 @@ export function MobileApp() {
 
   return (
     <div className="m-app">
-      {screen === 'project' && project ? <ProjectScreen onBack={back} /> : screen === 'project' ? <div className="m-loading"><Loader2 className="spin" /></div> : <Home onOpen={(id) => void open(id)} />}
+      {screen === 'project' && project ? <ProjectScreen onBack={back} onSwitch={swap} /> : screen === 'project' ? <div className="m-loading"><Loader2 className="spin" /></div> : <Home onOpen={(id) => void open(id)} />}
       {toast && <div className="m-toast" dir="auto">{toast}</div>}
       {screen === 'project' && project && <AgentFx />}
     </div>

@@ -46,10 +46,10 @@ export const FEATURES: FeatureGroup[] = [
     name: w('הסטודיו עורך בשבילך', 'The studio edits for you'),
     items: [
       f('talk', '0.8.0', 'setup', w('סרטון אחד שבו מדברים למצלמה', 'One video of someone talking'), w('בוחר את החלק החזק, פותח במשפט שתופס, חותך שתיקות, מוסיף כתוביות, איורים, צלילים, מוזיקה ושקף סיום.', 'Picks the strong part, opens on a line that hooks, cuts silences, adds captions, drawings, sounds, music and an end slide.'), w('למעלה: ערוך לי', 'Top bar: Edit for me'), { open: 'edit', needs: AI, ai: true }),
-      f('story', '0.8.0', 'setup', w('סרטון אחד מהרבה קליפים ותמונות', 'One video from many clips and photos'), w('רואה את כל החומר, כותב סיפור, מקליט קריינות וחותך לקצב המוזיקה.', 'Watches all the footage, writes a story, records the narration and cuts to the music.'), w('למעלה: ערוך לי, ואז "סרטון אחד מהכול"', 'Top bar: Edit for me, then one video from everything'), { open: 'edit', needs: w('מודל AI. לקריינות: חשבון Cartesia עם קרדיטים, או הקלטה שלך', 'An AI model. For narration: a Cartesia account with credits, or your own recording') }),
+      f('story', '0.8.0', 'setup', w('סרטון אחד מהרבה קליפים ותמונות', 'One video from many clips and photos'), w('רואה את כל החומר, כותב סיפור, מקליט קריינות וחותך לקצב המוזיקה.', 'Watches all the footage, writes a story, records the narration and cuts to the music.'), w('למעלה: ערוך לי, ואז "סרטון אחד מכל הצילומים"', 'Top bar: Edit for me, then one video from everything'), { open: 'edit', needs: w('מודל AI. לקריינות: חשבון Cartesia עם קרדיטים, או הקלטה שלך', 'An AI model. For narration: a Cartesia account with credits, or your own recording') }),
       f('clips', '0.8.0', 'setup', w('קליפים קצרים מהרצאה או משיעור', 'Short clips from a talk'), w('קורא את כל הדיבור, בוחר רעיונות שלמים ומכין מכל אחד סרטון קצר עם כתוביות, קאבר וטקסט לפוסט.', 'Reads the whole talk, picks whole ideas, and makes each a short video with captions, a cover and a post text.'), w('כל הפרויקטים: קליפים מהרצאה', 'All projects: clips from a talk'), { open: 'home', needs: AI, ai: true }),
       f('idea', '0.8.0', 'setup', w('סרטון מרעיון בלבד, בלי צילומים', 'A video from an idea alone'), w('כותבים על מה הסרטון. הסטודיו קורא מקורות, מביא צילומים רשמיים, כותב, מקריין ומשווה על המסך.', 'Write what it is about. The studio reads sources, brings official footage, writes, narrates and compares on screen.'), w('כל הפרויקטים: רק רעיון', 'All projects: just an idea'), { open: 'home', needs: AI, ai: true }),
-      f('taste', '0.8.0', 'ready', w('הטעם שלי', 'My taste'), w('הכללים שכל עריכה אוטומטית קוראת: קצב, מוזיקה, אפקטים, סיום, ומה אף פעם לא לעשות.', 'The rules every automatic edit reads: pace, music, effects, ending, and what never to do.'), w('ערוך לי, ואז "הטעם שלי"', 'Edit for me, then My taste'), { open: 'edit' }),
+      f('taste', '0.8.0', 'ready', w('ההעדפות הקבועות שלי', 'My usual preferences'), w('הכללים שכל עריכה אוטומטית קוראת: קצב, מוזיקה, אפקטים, סיום, ומה אף פעם לא לעשות.', 'The rules every automatic edit reads: pace, music, effects, ending, and what never to do.'), w('ערוך לי, ואז "ההעדפות הקבועות שלי"', 'Edit for me, then My usual preferences'), { open: 'edit' }),
       f('landing', '0.11.0', 'ready', w('מילים נוחתות', 'Words that land'), w('עד שש מילים נוחתות על המסך במתכת בדיוק כשהן נאמרות. העריכה האוטומטית מוסיפה את זה לבד כשיש רגע שמתאים.', 'Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
       f('concepts', '0.8.0', 'setup', w('קונספטים: לערוך את הבא כמו זה', 'Concepts: edit the next one like this'), w('שומר איך נערך סרטון שאהבת, ומחיל את זה על הבא.', 'Keeps how a video you liked was edited, and applies it to the next.'), w('לצד הסרטון: לבקש מה-AI, ואז "קונספטים"', 'Beside the video: Ask the AI, then Concepts'), { open: 'tool:agent', needs: w('מפתח API למודל', 'An API key for a model') }),
     ],
@@ -97,7 +97,7 @@ export const FEATURES: FeatureGroup[] = [
     items: [
       f('clients', '0.10.0', 'ready', w('לקוחות', 'Customers'), w('לכל לקוח לוגו, צבעים, כתוביות ושקף סיום, וגם כניסה פרטית שמראה רק את הסרטונים שלו.', 'Each customer has a logo, colours, captions and an end slide, and a private entrance that shows only their videos.'), w('תפריט הצד: לקוחות', 'Side menu: Customers'), { open: 'clients', needs: w('כניסה מבחוץ צריכה כתובת אינטרנט לסטודיו', 'Entering from outside needs an internet address for the studio') }),
       f('projects', '0.9.0', 'ready', w('כל הפרויקטים', 'All projects'), w('מסך הבית: להתחיל סרטון, לחפש ולפתוח קיים.', 'The home screen: start a video, search and open one.'), w('תפריט הצד: כל הפרויקטים', 'Side menu: All projects'), { open: 'home' }),
-      f('phone', '0.5.0', 'ready', w('בטלפון', 'On the phone'), w('העלאה, כתוביות, עיצוב ושמירה מהטלפון.', 'Upload, captions, style and save from the phone.'), w('פותחים את כתובת הסטודיו בטלפון', "Open the studio's address on a phone"), { needs: w('המחשב של הסטודיו צריך להיות דלוק', "The studio's computer has to be on") }),
+      f('phone', '0.5.0', 'ready', w('בטלפון', 'On the phone'), w('מעלים סרטון, בוחרים עריכה מלאה או רק כתוביות, ושומרים.', 'Upload a video, choose a full edit or only captions, and save.'), w('פותחים את כתובת הסטודיו בטלפון', "Open the studio's address on a phone"), { needs: w('המחשב של הסטודיו צריך להיות דלוק', "The studio's computer has to be on") }),
       f('look', '0.11.0', 'ready', w('התאמה אישית ונגישות', 'Personalise and accessibility'), w('צבעים, גודל טקסט, גופן, שפה, ניגודיות ופחות תנועה.', 'Colours, text size, font, language, contrast and less motion.'), w('תפריט הצד: התאמה אישית', 'Side menu: Personalise')),
       f('guide', '0.11.0', 'ready', w('מדריך ומה חדש', "Guide and what's new"), w('המסך הזה: כל מה שיש, איפה זה, ומה השתנה בכל גרסה.', 'This screen: everything there is, where it is, and what changed in each version.'), w('תפריט הצד: מדריך ומה חדש', "Side menu: Guide and what's new")),
     ],
@@ -116,6 +116,27 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.14.0',
+    date: '2026-12-28',
+    title: w('בטלפון: מעלים, בוחרים, מקבלים', 'On the phone: upload, choose, done'),
+    added: [
+      w('אחרי ההעלאה יש שאלה אחת: לערוך לי את הסרטון, או רק להוסיף כתוביות.', 'After an upload there is one question: edit it for me, or only add captions.'),
+      w('מסך "הסרטון מוכן", עם כפתור שמירה אחד.', 'A "your video is ready" screen, with one save button.'),
+      w('אפשר לצאת באמצע עריכה ולחזור: הסרטון מסומן "בעריכה" ברשימה.', 'You can leave during an edit and come back: the list marks the video as being edited.'),
+    ],
+    better: [
+      w('המילים בטלפון ובחלון "ערוך לי" נכתבו מחדש בעברית פשוטה.', 'The words on the phone and in "Edit for me" were rewritten in plain language.'),
+      w('"ערוך לי" אומר מה יקרה ומתחיל בלחיצה. כל השאר מחכה תחת "לשנות משהו לפני שמתחילים".', '"Edit for me" says what will happen and starts with one press. The rest waits under "Change something before starting".'),
+      w('סרטון עם שם של מצלמה מוצג לפי היום והשעה.', 'A video with a camera-made name is shown by its day and hour.'),
+      w('שלוש צורות שמירה ברורות: לאורך, לרוחב, ריבוע.', 'Three clear shapes to save in: tall, wide, square.'),
+    ],
+    fixed: [
+      w('סרטון קצר יכול היה להיכשל כשהדיבור נקטע באמצע. עכשיו הוא תמיד נערך.', 'A short video could fail when the speech stopped in the middle. Now it is always edited.'),
+      w('לקוח שנבחר ב"ערוך לי" הוצג בלבן על לבן.', 'The chosen customer in "Edit for me" was white on white.'),
+      w('סרטון שצולם לרוחב נערך לאורך בלי לשאול.', 'A video filmed sideways was edited tall without asking.'),
+    ],
+  },
   {
     version: '0.13.1',
     date: '2026-12-28',

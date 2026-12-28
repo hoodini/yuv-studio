@@ -229,25 +229,36 @@ html.m-mode body {
 .m-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 58px;
-  padding: 0 18px;
+  gap: 14px;
+  min-height: 68px;
+  padding: 10px 18px;
   border: 0;
   border-radius: 20px;
   background: var(--panel);
   text-align: start;
   cursor: pointer;
 }
+.m-row svg {
+  flex: none;
+  color: var(--cyan-2);
+}
 .m-row span {
   flex: 1;
   min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.m-row b {
+  /* A Hebrew name in the English list starts at the same edge as the rest. */
+  text-align: match-parent;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
 }
 .m-row small {
   color: var(--muted);
+  font-size: calc(14px * var(--ts, 1));
 }
 .m-foot {
   margin-top: auto;
@@ -476,14 +487,32 @@ html.m-mode body {
   gap: 8px;
 }
 .m-choice {
-  min-height: 54px;
-  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 10px 18px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--panel);
   text-align: start;
-  font-weight: 600;
   cursor: pointer;
+}
+.m-choice svg {
+  flex: none;
+  color: var(--cyan-2);
+}
+.m-choice span,
+.m-pick span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.m-choice small,
+.m-pick small {
+  color: var(--ink-2);
+  font-size: calc(15px * var(--ts, 1));
+  line-height: 1.35;
 }
 .m-choice[aria-checked='true'] {
   box-shadow: inset 0 0 0 2px var(--cyan);
@@ -537,30 +566,6 @@ html.m-mode body {
   }
 }
 
-/* after a Google Photos import: what to do with the picks */
-.m-choose {
-  display: grid;
-  gap: 12px;
-}
-/* the auto edit offer on a project with media and no edit yet */
-.m-auto {
-  margin: 10px 16px 0;
-  width: calc(100% - 32px);
-}
-.m-row-wrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.m-row-wrap .m-row {
-  flex: 1;
-  min-width: 0;
-}
-.m-row-auto {
-  color: var(--cyan-2);
-  flex: none;
-}
 /* One player: the controls under the picture, with a line to drag. The floating ones over it repeated them. */
 .m-stage .stage-hud {
   display: none !important;
@@ -637,5 +642,189 @@ html.m-mode body {
 }
 /* A phone has its own volume keys. */
 .m-stage .vol-ctl {
+  display: none;
+}
+
+/* A question to the person: said once, large. */
+.m-q {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: calc(22px * var(--ts, 1));
+  font-weight: 700;
+  line-height: 1.25;
+}
+.m-q svg {
+  color: var(--cyan-2);
+}
+/* After an upload, and after an edit: the question and its answers, with the picture above. */
+.m-ask {
+  display: grid;
+  gap: 12px;
+  padding: 6px 0 calc(20px + env(safe-area-inset-bottom));
+}
+.m-pick {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 84px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.12);
+  text-align: start;
+  cursor: pointer;
+}
+.m-pick > svg {
+  flex: none;
+  color: var(--cyan-2);
+}
+.m-pick b {
+  font-size: calc(19px * var(--ts, 1));
+}
+.m-app .m-pick.main {
+  background: var(--pill);
+  color: var(--pill-ink);
+  box-shadow: 0 0 0 3px var(--violet), 0 14px 44px rgba(var(--c2), 0.5);
+}
+.m-pick.main small {
+  color: inherit;
+  opacity: 0.78;
+}
+.m-pick.main > svg {
+  color: inherit;
+}
+.m-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.m-nums button {
+  min-width: 52px;
+  min-height: 52px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-weight: 700;
+  cursor: pointer;
+}
+.m-app .m-nums button[aria-checked='true'] {
+  background: var(--pill);
+  color: var(--pill-ink);
+}
+/* The quieter rows under "more options". */
+.m-opt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--panel-2);
+  text-align: start;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+.m-opt svg {
+  flex: none;
+  color: var(--cyan-2);
+}
+/* The project's own "more" menu: words beside every icon. */
+.m-top {
+  position: relative;
+}
+.m-top h1 {
+  text-align: match-parent;
+}
+.m-menu-out {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+}
+.m-menu {
+  position: absolute;
+  z-index: 40;
+  inset-inline-end: 0;
+  top: calc(100% - 4px);
+  min-width: 250px;
+  padding: 8px;
+  display: grid;
+  border-radius: 22px;
+  background: var(--panel-2);
+  box-shadow: 0 0 0 1px rgba(var(--w), 0.14), 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+.m-menu button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  text-align: start;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+.m-menu button:disabled {
+  opacity: 0.45;
+}
+.m-menu svg {
+  flex: none;
+  color: var(--cyan-2);
+}
+/* A caption line's hint, and the way on. */
+.m-fix {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.m-fix .m-hint {
+  flex: 1;
+}
+.m-app .m-chip.m-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  background: var(--pill);
+  color: var(--pill-ink);
+  white-space: nowrap;
+  font-size: calc(15px * var(--ts, 1));
+}
+/* Play and full screen. Layers, drawing, single frames and recording belong to the full editor. */
+.m-stage .transport-buttons > :not(.play-btn) {
+  display: none !important;
+}
+.m-tabs span {
+  white-space: nowrap;
+}
+/* No scroll bars drawn on a phone screen. */
+.m-app,
+.m-app * {
+  scrollbar-width: none;
+}
+.m-app ::-webkit-scrollbar,
+.m-app::-webkit-scrollbar {
+  display: none;
+}
+/* The three shapes side by side, so the save button is on the screen with them. */
+.m-choices {
+  grid-template-columns: repeat(3, 1fr);
+}
+.m-choices .m-choice {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-height: 84px;
+  padding: 10px 6px;
+}
+/* Asking in words: the conversation, its box and a new chat. The engine's settings and rules are in the full editor. */
+.m-agent .handoff-open,
+.m-agent .engine-row > :not(:last-child),
+.m-agent .engine-row:has(> :last-child:disabled) {
   display: none;
 }

@@ -254,7 +254,7 @@ function RecTimer({ from }: { from: number }) {
 // ---------------------------------------------------------------- the button
 
 /** Opens the recorder. `icon` is the phone header's round button. */
-export function VoiceOverButton({ variant = 'panel' }: { variant?: 'panel' | 'icon' | 'transport' }) {
+export function VoiceOverButton({ variant = 'panel' }: { variant?: 'panel' | 'icon' | 'menu' | 'transport' }) {
   const { isHe } = useT();
   const L = (h: string, e: string) => (isHe ? h : e);
   const ready = useStore((s) => !!s.project && projectDuration(s.project) > 0);
@@ -280,6 +280,12 @@ export function VoiceOverButton({ variant = 'panel' }: { variant?: 'panel' | 'ic
       </button>
     );
   }
+  if (variant === 'menu')
+    return (
+      <button role="menuitem" onClick={go} disabled={!ready || open}>
+        <Mic size={20} /> {L('להקליט קריינות', 'Record a narration')}
+      </button>
+    );
   if (variant === 'icon')
     return (
       <button className={`m-icon vo-icon-btn${open ? ' on' : ''}`} onClick={go} disabled={!ready || open} aria-label={label} title={label}>

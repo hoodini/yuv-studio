@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.13.1. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.14.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -11,7 +11,7 @@ As of version 0.13.1. The same guide, with a button that opens each thing, is in
 | **One video from many clips and photos** | Watches all the footage, writes a story, records the narration and cuts to the music. | Top bar: Edit for me, then one video from everything | Needs connecting. Note: An AI model. For narration: a Cartesia account with credits, or your own recording | 0.8.0 |
 | **Short clips from a talk** | Reads the whole talk, picks whole ideas, and makes each a short video with captions, a cover and a post text. | All projects: clips from a talk | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
 | **A video from an idea alone** | Write what it is about. The studio reads sources, brings official footage, writes, narrates and compares on screen. | All projects: just an idea | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
-| **My taste** | The rules every automatic edit reads: pace, music, effects, ending, and what never to do. | Edit for me, then My taste | Works | 0.8.0 |
+| **My usual preferences** | The rules every automatic edit reads: pace, music, effects, ending, and what never to do. | Edit for me, then My usual preferences | Works | 0.8.0 |
 | **Words that land** | Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it. | Beside the video: Title | Works | 0.11.0 |
 | **Concepts: edit the next one like this** | Keeps how a video you liked was edited, and applies it to the next. | Beside the video: Ask the AI, then Concepts | Needs connecting. Note: An API key for a model | 0.8.0 |
 
@@ -55,7 +55,7 @@ As of version 0.13.1. The same guide, with a button that opens each thing, is in
 |---|---|---|---|---|
 | **Customers** | Each customer has a logo, colours, captions and an end slide, and a private entrance that shows only their videos. | Side menu: Customers | Works. Note: Entering from outside needs an internet address for the studio | 0.10.0 |
 | **All projects** | The home screen: start a video, search and open one. | Side menu: All projects | Works | 0.9.0 |
-| **On the phone** | Upload, captions, style and save from the phone. | Open the studio's address on a phone | Works. Note: The studio's computer has to be on | 0.5.0 |
+| **On the phone** | Upload a video, choose a full edit or only captions, and save. | Open the studio's address on a phone | Works. Note: The studio's computer has to be on | 0.5.0 |
 | **Personalise and accessibility** | Colours, text size, font, language, contrast and less motion. | Side menu: Personalise | Works | 0.11.0 |
 | **Guide and what's new** | This screen: everything there is, where it is, and what changed in each version. | Side menu: Guide and what's new | Works | 0.11.0 |
 

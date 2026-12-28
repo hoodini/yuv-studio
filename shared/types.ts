@@ -267,6 +267,8 @@ export interface Job {
   error?: string;
   /** The customer who started it, if any. */
   owner?: string;
+  /** An automatic edit: the project it was started on (the result may be another one). */
+  auto?: string;
   createdAt: string;
 }
 

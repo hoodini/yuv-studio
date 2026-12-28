@@ -410,7 +410,7 @@ flowchart TD
 | Part | File |
 |---|---|
 | Phone detection (narrow screen and touch, or `?m=1`; `localStorage studio.ui` remembers "Full editor") | `src/main.tsx` |
-| The mobile mode: home, upload, captions, style, agent, export. It reuses the editor's store, `Stage` and `AgentTab`, and long-polls jobs so progress survives the phone sleeping | `src/mobile/MobileApp.tsx`, `src/mobile/mobile.css` |
+| The mobile mode, one path: upload, one question (edit it for me, or captions only), the finished video, save. The tabs (captions, style, ask, save) are behind it. A running automatic edit is found again by the job's `auto` field (the project it was started on). Names a camera made up are shown as their day (`shared/names.ts`). It reuses the editor's store, `Stage` and `AgentTab`, and long-polls jobs so progress survives the phone sleeping | `src/mobile/MobileApp.tsx`, `src/mobile/mobile.css` |
 | Resumable uploads in 8 MB pieces (Cloudflare refuses requests over 100 MB). A piece at the wrong offset gets 409; the client asks where to continue | `server/uploads.ts`, `uploadChunked` in `src/api.ts` |
 | Installable app and Android share target. The service worker caches nothing of the app or the data; it parks a shared file for the mobile mode | `public/manifest.webmanifest`, `public/sw.js`, `src/mobile/share.ts` |
 | Reshaping for another destination: changes the frame and re-fits full-frame clips, so captions stay inside (cropping at export would cut them) | `reshapeProject` in `shared/ops.ts` |

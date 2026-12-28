@@ -110,7 +110,7 @@ You drop in a pile of clips and photos, for example a conference or a day in New
 
 **Where to find it**
 - On the desktop: the projects menu, then **סרטון אוטומטי / Auto reel**.
-- On a phone (`?m=1`): the home screen, then **סרטון אוטומטי מכמה קליפים**. The phone's file picker opens the gallery and Google Photos.
+- On a phone (`?m=1`): the home screen, **עוד אפשרויות**, then **סרטון מהרבה תמונות וסרטונים**. The phone's file picker opens the gallery and Google Photos.
 
 **Options**
 - **Length:** 90 s, 180 s, or "over 180". "Over 180" means as long as the strong material holds up, 3 to 8 minutes.
@@ -170,11 +170,11 @@ Since March 2025 Google lets an app read only what the user picks in Google's ow
 
 ### Voice-over recorder (`src/pro/VoiceOver.tsx`)
 
-"Record voice-over" sits at the top of the narration tab and in the phone's project header. It records the mic while the video plays (a 3-2-1 countdown; from the playhead or the start; the video muted or at 20%), with a teleprompter that reads the **Script** track live (else the first visible caption track): the current line large with its words lighting up, a progress bar, the next line dimmed. Pause/Resume (Space), Re-record, Discard, Stop & save. The take becomes a mono WAV in the browser, uploads in chunks and lands as an audio clip on a **Voice over** track in one undoable edit: older voice-over in the range is cut out, generated Narration clips in the range are muted. "Update the captions from my recording" transcribes the take and replaces the captions in its range (never the Script). The reel puts Script below the visible captions, so "the caption track" (regenerate, style) never means the script.
+"Record voice-over" sits at the top of the narration tab and under **...** in an open video on the phone. It records the mic while the video plays (a 3-2-1 countdown; from the playhead or the start; the video muted or at 20%), with a teleprompter that reads the **Script** track live (else the first visible caption track): the current line large with its words lighting up, a progress bar, the next line dimmed. Pause/Resume (Space), Re-record, Discard, Stop & save. The take becomes a mono WAV in the browser, uploads in chunks and lands as an audio clip on a **Voice over** track in one undoable edit: older voice-over in the range is cut out, generated Narration clips in the range are muted. "Update the captions from my recording" transcribes the take and replaces the captions in its range (never the Script). The reel puts Script below the visible captions, so "the caption track" (regenerate, style) never means the script.
 
 ### Google Photos in the editor (`src/pro/GooglePhotosImport.tsx`)
 
-The same picker in the media tab (under "Upload files") imports straight into the open project, two at a time, with the same tiles and live card; the media list updates as each lands. On the phone, "New video from Google Photos" makes a project, imports the picks, puts them on the timeline in order and opens it (cancel deletes the empty project).
+The same picker in the media tab (under "Upload files") imports straight into the open project, two at a time, with the same tiles and live card; the media list updates as each lands. On the phone, "Bring from Google Photos" (under "More options") makes a project, imports the picks, puts them on the timeline in order and opens it (cancel deletes the empty project).
 
 ### Drafts, time and errors
 

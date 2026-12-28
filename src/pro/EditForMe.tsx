@@ -1,8 +1,8 @@
 // PRO: "edit it for me". One window for any upload: it says what it found and what it will make (a fast story from
-// many clips, clips ready to post from a long talk, one polished clip from a short one), takes an optional line of
-// context, runs the right automatic edit in the creator's taste, and opens the result. "My taste" edits that taste:
+// many clips, clips ready to post from a long talk, one polished clip from a short one), asks only whose video it is
+// when there are several customers, and starts. Everything else waits under "change before starting". It runs the right automatic edit in the creator's taste, and opens the result. "My taste" edits that taste:
 // the name for the closing line, the voice and its pace, music, effects, logo, the standing notes and how words are said.
-import { Loader2, Plus, Sparkles, Trash2, UserPlus, Wand2, X } from 'lucide-react';
+import { Check, ChevronDown, Loader2, Plus, Sparkles, Trash2, UserPlus, Wand2, X } from 'lucide-react';
 import { Onboarding } from './Onboarding';
 import { useEffect, useRef, useState } from 'react';
 import { track } from '../analytics';
@@ -29,7 +29,7 @@ interface Taste {
 interface Plan {
   kind: 'reel' | 'clips' | 'polish' | 'prompt';
   media: { videos: number; images: number; seconds: number };
-  main?: { name: string; duration: number };
+  main?: { name: string; duration: number; wide?: boolean };
   why: { he: string; en: string };
 }
 /** A house style: a brand kit and how automatic edits treat it (server/pro/house.ts). */
@@ -59,7 +59,7 @@ const req = async (method: string, url: string, body?: any) => {
   return j;
 };
 
-export function EditForMe({ projectId, initialContext, initialShape, autoStart, want: asked, onClose, onDone }: { projectId: string; /** Chosen on the home screen: one video, or clips from a talk. */ want?: 'reel' | 'clips'; /** Written on the home screen. */ initialContext?: string; initialShape?: '9:16' | '16:9'; /** Run at once when the project has no media (a video from the prompt alone). */ autoStart?: boolean; onClose: () => void; onDone: (r: EditDone) => void }) {
+export function EditForMe({ projectId, initialContext, initialShape, autoStart, canLeave, want: asked, onClose, onDone }: { projectId: string; /** Chosen on the home screen: one video, or clips from a talk. */ want?: 'reel' | 'clips'; /** Written on the home screen. */ initialContext?: string; initialShape?: '9:16' | '16:9'; /** Run at once when the project has no media (a video from the prompt alone). */ autoStart?: boolean; /** The edit can be left running: the screen behind shows it again. */ canLeave?: boolean; onClose: () => void; onDone: (r: EditDone) => void }) {
   const { isHe } = useT();
   const L = (he: string, en: string) => (isHe ? he : en);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -68,6 +68,9 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   const [context, setContext] = useState(initialContext || '');
   const [aspect, setAspect] = useState<'9:16' | '16:9'>(initialShape || '9:16');
   const started = useRef(false);
+  /** What it would make if nobody chose otherwise: the way back after trying another choice. */
+  const [natural, setNatural] = useState<Plan['kind'] | null>(null);
+  const [open, setOpen] = useState(false);
   /** The closing "follow NAME", for this video: the taste's creator by default; empty = none (someone else speaks). */
   const [follow, setFollow] = useState<string | null>(null);
   /** Whose look: a brand kit with its logo, colours, captions and end card. Offered: the project's, the last used, the default. */
@@ -89,7 +92,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   useEffect(() => {
     live.current = true;
     req('GET', `/api/projects/${projectId}/pro/auto${want ? `?want=${want}` : ''}`)
-      .then((r) => (setPlan(r.plan), setTaste(r.taste), setVoiceReady(!!r.voiceReady), setNarrator(!!r.narrator), setStyles(r.styles || []), setStyleId((x) => x || r.styleId || null)))
+      .then((r) => (setPlan(r.plan), setNatural((x) => x || r.plan.kind), !initialShape && r.plan.kind === 'polish' && r.plan.main?.wide && setAspect('16:9'), setTaste(r.taste), setVoiceReady(!!r.voiceReady), setNarrator(!!r.narrator), setStyles(r.styles || []), setStyleId((x) => x || r.styleId || null)))
       .catch((e) => setError(String(e.message || e)));
     return () => void (live.current = false);
   }, [projectId, want]);
@@ -120,31 +123,60 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
     }
   };
 
+  /** Follow a running edit to its end. The phone may sleep or lose its signal on the way: it asks again until it knows. */
+  const watch = async (id: string, t0: number) => {
+    for (;;) {
+      const res = await fetch(`/api/jobs/${id}?wait=1`).catch(() => null);
+      if (!live.current) return;
+      if (!res || res.status >= 500) {
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
+      const j = await res.json();
+      if (!live.current) return;
+      if (!res.ok) throw new Error(j.error || res.statusText);
+      if (j.status === 'done') {
+        const r = j.result || {};
+        track('auto_edit_done', { plan: String(r.kind || ''), sec: Math.round((Date.now() - t0) / 1000), clips: (r.run?.clips || []).length });
+        // Asked a little later, once they had a look at it.
+        setTimeout(() => askRating(`auto_${r.kind || 'edit'}`), 25_000);
+        if (r.kind === 'reel') onDone({ kind: 'reel', projectId: r.projectId });
+        else onDone({ kind: r.kind, projectId, clips: (r.run?.clips || []).map((c: any) => c.projectId) });
+        return;
+      }
+      if (j.status === 'error') throw new Error(j.error || 'Failed');
+      setRun({ progress: j.progress || 0, message: j.message || '' });
+    }
+  };
+  const failed = (e: any, t0: number) => {
+    track('auto_edit_failed', { plan: String(plan?.kind || ''), sec: Math.round((Date.now() - t0) / 1000) });
+    if (live.current) (setRun(null), setError(String(e.message || e)));
+  };
+  // This project is being edited already (they left and came back): show that edit, and never start a second one.
+  useEffect(() => {
+    void req('GET', '/api/jobs')
+      .then((js: any[]) => {
+        const j = js.find((x) => x.auto === projectId && x.status === 'running');
+        if (!j || !live.current || started.current) return;
+        started.current = true;
+        setRun({ progress: j.progress || 0, message: j.message || '' });
+        const t0 = Date.parse(j.createdAt) || Date.now();
+        watch(j.id, t0).catch((e) => failed(e, t0));
+      })
+      .catch(() => {});
+  }, [projectId]);
+
   const go = async () => {
+    started.current = true;
     setError('');
     setRun({ progress: 0.01, message: L('מתחיל', 'Starting') });
     const t0 = Date.now();
     track('auto_edit_start', { plan: String(plan?.kind || ''), styled: !!styleId, aspect });
     try {
       const job = await req('POST', `/api/projects/${projectId}/pro/auto`, { context: context.trim(), aspect, ui: isHe ? 'he' : 'en', follow: followName.trim(), ...(want ? { want } : {}), ...(styleId ? { brandId: styleId } : {}), ...(initialContext !== undefined ? { inPlace: true } : {}) });
-      for (;;) {
-        const j = await req('GET', `/api/jobs/${job.id}?wait=1`);
-        if (!live.current) return;
-        if (j.status === 'done') {
-          const r = j.result || {};
-          track('auto_edit_done', { plan: String(r.kind || plan?.kind || ''), sec: Math.round((Date.now() - t0) / 1000), clips: (r.run?.clips || []).length });
-          // Asked a little later, once they had a look at it.
-          setTimeout(() => askRating(`auto_${r.kind || plan?.kind || 'edit'}`), 25_000);
-          if (r.kind === 'reel') onDone({ kind: 'reel', projectId: r.projectId });
-          else onDone({ kind: r.kind, projectId, clips: (r.run?.clips || []).map((c: any) => c.projectId) });
-          return;
-        }
-        if (j.status === 'error') throw new Error(j.error || 'Failed');
-        setRun({ progress: j.progress || 0, message: j.message || '' });
-      }
+      await watch(job.id, t0);
     } catch (e: any) {
-      track('auto_edit_failed', { plan: String(plan?.kind || ''), sec: Math.round((Date.now() - t0) / 1000) });
-      if (live.current) (setRun(null), setError(String(e.message || e)));
+      failed(e, t0);
     }
   };
 
@@ -159,119 +191,142 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
     }
   }, [plan, ready]);
 
-  const what = fromPrompt ? L('סרטון מפרומפט', 'A video from a prompt') : plan?.kind === 'reel' ? L('סרטון אחד מהיר עם סיפור', 'One fast story video') : plan?.kind === 'clips' ? L('קליפים מוכנים לפרסום', 'Clips ready to post') : L('קליף אחד מלוטש', 'One polished clip');
+  const what = fromPrompt ? L('סרטון מהרעיון שלך', 'A video from your idea') : plan?.kind === 'reel' ? L('סרטון אחד מכל הצילומים', 'One video from all the footage') : plan?.kind === 'clips' ? L('כמה סרטונים קצרים', 'Several short videos') : L('הסרטון שלך, ערוך', 'Your video, edited');
+  const music = taste?.music !== 'none';
+  const fx = (style?.house.fx || taste?.fx) !== 'off';
+  const spoken = !!taste && (taste.narration === 'mine' ? voiceReady || (fromPrompt && narrator) : taste.narration === 'record');
+  /** What will happen, one plain line each. */
+  const steps = !plan
+    ? []
+    : ([
+        plan.kind === 'polish' && L('חותכים שתיקות וגמגומים', 'Silences and stumbles are cut'),
+        plan.kind === 'clips' && L('בוחרים את הרגעים הכי חזקים, וכל אחד הופך לסרטון קצר', 'The strongest moments are chosen, and each becomes a short video'),
+        plan.kind === 'reel' && L('בוחרים את הרגעים הטובים ומחברים אותם לסיפור', 'The good moments are chosen and joined into a story'),
+        fromPrompt && L('קוראים על הנושא, כותבים תסריט ומביאים צילומים', 'The studio reads about it, writes a script and brings footage'),
+        (plan.kind === 'reel' || fromPrompt) && spoken && (taste?.narration === 'record' ? L('מקבלים טקסט, ומקליטים אותו בעצמכם', 'You get a script and record it yourself') : L('מוסיפים קריינות', 'Narration is added')),
+        L('מוסיפים כתוביות', 'Captions are added'),
+        (music || fx) && (music && fx ? L('מוסיפים מוזיקה וצלילים', 'Music and sounds are added') : music ? L('מוסיפים מוזיקה', 'Music is added') : L('מוסיפים צלילים', 'Sounds are added')),
+        style ? L(`הלוגו והצבעים של ${style.name}`, `${style.name}'s logo and colours`) : taste?.logo && L('מוסיפים את הלוגו', 'Your logo is added'),
+      ].filter(Boolean) as string[]);
+  /** What else can be made of the same footage. The first is what the studio would do by itself. */
+  const kinds: [Plan['kind'], 'reel' | 'clips' | undefined, string][] = [
+    ...(natural === 'polish' ? [['polish', asked, L('הסרטון שלי, ערוך', 'My video, edited')] as [Plan['kind'], typeof asked, string]] : []),
+    ['clips', 'clips', L('כמה סרטונים קצרים', 'Several short videos')],
+    ['reel', 'reel', L('סרטון אחד מכל הצילומים', 'One video from all the footage')],
+  ];
+  const contextBox = (
+    <label className="efm-context">
+      <span className="efm-q">{fromPrompt ? L('על מה הסרטון?', 'What is the video about?') : L('משהו שחשוב שנדע? (לא חובה)', 'Anything we should know? (optional)')}</span>
+      <textarea dir="auto" rows={fromPrompt ? 5 : 3} maxLength={4000} value={context} onChange={(e) => setContext(e.target.value)} placeholder={fromPrompt ? L('למשל: סרטון על האייפון החדש: מה חדש בו, למי הוא מתאים, והאם שווה לשדרג', 'e.g. a video about the new iPhone: what is new, who it is for, and whether to upgrade') : L('למשל: מדברת דנה לוי. הכי חשוב הסיפור על הלקוח הראשון', 'e.g. Dana Levi speaks. The story about the first customer matters most')} />
+    </label>
+  );
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && !run && onClose()}>
-      <div className="dialog efm" role="dialog" aria-modal="true" aria-label={L('ערוך לי', 'Edit it for me')}>
+      <div className="dialog efm" role="dialog" aria-modal="true" aria-label={L('לערוך לי את הסרטון', 'Edit it for me')}>
         <header>
           <h2>
-            <Wand2 size={20} /> {L('ערוך לי', 'Edit it for me')}
+            <Wand2 size={20} /> {tasteOpen ? L('ההעדפות הקבועות שלי', 'My usual preferences') : run ? L('עורכים את הסרטון', 'Editing your video') : what}
           </h2>
-          {!run && (
+          {(!run || canLeave) && (
             <button className="icon-btn sm" onClick={onClose} aria-label={L('סגירה', 'Close')}>
               <X size={18} />
             </button>
           )}
         </header>
-        {!plan && !error && <Loader2 className="spin" />}
+        {!plan && !run && !error && <Loader2 className="spin" />}
         {plan && !run && !tasteOpen && (
           <>
-            <div className="efm-plan">
-              <strong>{what}</strong>
-              <p>{isHe ? plan.why.he : plan.why.en}</p>
-              {plan.media.videos > 0 && (
-                <div className="chip-row wrap" role="radiogroup" aria-label={L('מה לעשות מזה', 'What to make of it')}>
-                  <button role="radio" aria-checked={plan.kind === 'reel'} className={`chip-btn${plan.kind === 'reel' ? ' active' : ''}`} onClick={() => setWant('reel')}>
-                    {L('סרטון אחד מהכול', 'One video of it all')}
-                  </button>
-                  <button role="radio" aria-checked={plan.kind !== 'reel'} className={`chip-btn${plan.kind !== 'reel' ? ' active' : ''}`} onClick={() => setWant('clips')}>
-                    {L('קליפים מהדיבור', 'Clips from the talk')}
-                  </button>
-                </div>
-              )}
-              {taste && (
-                <p className="hint">
-                  {[
-                    (plan.kind === 'reel' || fromPrompt) && (taste.narration === 'mine' && voiceReady ? L('בקול שלך', 'in your voice') : taste.narration === 'record' ? L('תסריט להקלטה שלך', 'a script for you to record') : taste.narration === 'mine' && fromPrompt && narrator ? L('עם קריין מוכן', 'with a stock narrator') : L('בלי קריינות', 'no narration')),
-                    taste.music === 'compose' ? L('מוזיקה מולחנת', 'composed music') : taste.music === 'beat' ? L('ביט', 'a beat') : L('בלי מוזיקה', 'no music'),
-                    (style?.house.fx || taste.fx) === 'full' ? L('אפקטים מלאים', 'full effects') : (style?.house.fx || taste.fx) === 'light' ? L('אפקטים עדינים', 'light effects') : L('בלי אפקטים', 'no effects'),
-                    style ? L(`הלוגו והעיצוב של ${style.name}`, `${style.name}'s logo and look`) : taste.logo && L('לוגו', 'logo'),
-                    style?.house.endCard && L('כרטיס סיום', 'end card'),
-                    followName && L(`"עקבו אחרי ${followName}"`, `"follow ${followName}"`),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  {owner && ' · '}
-                  {owner && (
-                    <button className="linkish" onClick={() => setTasteOpen(true)}>
-                      {L('הטעם שלי', 'My taste')}
-                    </button>
-                  )}
-                </p>
-              )}
-            </div>
-            {styles.length > 0 && (
+            {fromPrompt && contextBox}
+            <ul className="efm-steps">
+              {steps.map((s) => (
+                <li key={s}>
+                  <Check size={17} aria-hidden="true" /> <span dir="auto">{s}</span>
+                </li>
+              ))}
+            </ul>
+            {styles.length > 1 && (
               <div className="efm-context">
-                <span>{L('בשביל מי (הלקוח והעיצוב שלו)', 'For whom (the customer and their look)')}</span>
-                <div className="chip-row efm-styles" role="radiogroup" aria-label={L('לקוח', 'Customer')}>
+                <span className="efm-q">{L('של מי הסרטון?', 'Whose video is it?')}</span>
+                <div className="chip-row wrap efm-styles" role="radiogroup" aria-label={L('של מי הסרטון?', 'Whose video is it?')}>
                   {styles.map((s) => (
                     <button key={s.id} role="radio" aria-checked={styleId === s.id} className={`chip-btn${styleId === s.id ? ' active' : ''}`} onClick={() => (setStyleId(s.id), setFollow(null))}>
                       {s.logoUrl && <img src={s.logoUrl} alt="" />}
                       <span dir="auto">{s.name}</span>
                     </button>
                   ))}
-                  {owner && (
-                    <button className="chip-btn" onClick={() => setOnboard(true)}>
-                      <UserPlus size={15} /> {L('לקוח חדש', 'New customer')}
-                    </button>
-                  )}
                 </div>
+              </div>
+            )}
+            <button className="efm-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {L('לשנות משהו לפני שמתחילים', 'Change something before starting')} <ChevronDown size={18} className={`nav-more${open ? ' open' : ''}`} />
+            </button>
+            {open && (
+              <div className="efm-fold">
+                {plan.media.videos > 0 && (
+                  <div className="efm-context">
+                    <span className="efm-q">{L('מה להכין?', 'What to make?')}</span>
+                    <div className="chip-row wrap" role="radiogroup" aria-label={L('מה להכין?', 'What to make?')}>
+                      {kinds.map(([k, w, label]) => (
+                        <button key={k} role="radio" aria-checked={plan.kind === k} className={`chip-btn${plan.kind === k ? ' active' : ''}`} onClick={() => setWant(w)}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="hint">{isHe ? plan.why.he : plan.why.en}</p>
+                  </div>
+                )}
+                {!fromPrompt && contextBox}
+                <div className="efm-context">
+                  <span className="efm-q">{L('צורת הסרטון', 'Shape of the video')}</span>
+                  <div className="chip-row wrap" role="radiogroup" aria-label={L('צורת הסרטון', 'Shape of the video')}>
+                    <button role="radio" aria-checked={aspect === '9:16'} className={`chip-btn${aspect === '9:16' ? ' active' : ''}`} onClick={() => setAspect('9:16')}>
+                      {L('לאורך: רילס, טיקטוק', 'Tall: Reels, TikTok')}
+                    </button>
+                    <button role="radio" aria-checked={aspect === '16:9'} className={`chip-btn${aspect === '16:9' ? ' active' : ''}`} onClick={() => setAspect('16:9')}>
+                      {L('לרוחב: יוטיוב', 'Wide: YouTube')}
+                    </button>
+                  </div>
+                </div>
+                <label className="efm-context">
+                  <span className="efm-q">{L('את מי לבקש לעקוב בסוף? (ריק = בלי)', 'Who to follow, at the end? (empty = nobody)')}</span>
+                  <input className="text-input" dir="auto" value={followName} maxLength={60} onChange={(e) => setFollow(e.target.value)} placeholder={L('שם', 'A name')} />
+                </label>
                 {style && owner && (
                   <div className="efm-outro">
                     {style.outroUrl ? style.outroKind === 'video' ? <video src={style.outroUrl} muted playsInline /> : <img src={style.outroUrl} alt="" /> : null}
-                    <span>{style.outroUrl ? L('שקף הסיום הקבוע של הסגנון, נוסף לכל סרטון', "The style's fixed end slide, added to every video") : L('אין שקף סיום קבוע. אפשר להעלות תמונה או סרטון קצר, והוא יתווסף לכל סרטון בסגנון הזה', 'No fixed end slide. Upload an image or a short video and it is added to every video in this style')}</span>
+                    <span>{style.outroUrl ? L(`תמונת הסיום של ${style.name}`, `${style.name}'s closing picture`) : L(`תמונה או סרטון קצר לסוף כל סרטון של ${style.name}`, `A picture or a short video to end every ${style.name} video`)}</span>
                     <label className="pill sm">
-                      {style.outroUrl ? L('להחליף', 'Replace') : L('להעלות', 'Upload')}
+                      {style.outroUrl ? L('להחליף', 'Replace') : L('להוסיף', 'Add')}
                       <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" hidden onChange={(e) => void uploadOutro(e.target.files?.[0])} />
                     </label>
                   </div>
                 )}
-                {style && owner && (
+                {style && owner && style.lookFrom !== projectId && (
                   <div className="efm-outro">
-                    <span>
-                      {style.lookFrom
-                        ? style.lookFrom === projectId
-                          ? L('העיצוב של הפרויקט הזה הוא העיצוב של הסגנון', "This project's design is the style's design")
-                          : L('לסגנון יש עיצוב שמור (כתוביות, פתיח עם שם ותואר, כותרת, בועות, לוגו, שקף סיום)', 'The style has a saved design (captions, opening credit, hook, beats, logo, end slide)')
-                        : L('אהבתם את העיצוב של הפרויקט הזה? שמרו אותו, וכל סרטון בסגנון ייראה כך', 'Like how this project looks? Save it, and every video in this style looks like it')}
-                    </span>
+                    <span>{L(`שכל סרטון של ${style.name} ייראה כמו הסרטון הזה`, `Make every ${style.name} video look like this one`)}</span>
                     <button className="pill sm" onClick={() => void saveLook()}>
-                      {L('לשמור את העיצוב של הפרויקט הזה', "Save this project's design")}
+                      {L('לשמור עיצוב', 'Save the look')}
+                    </button>
+                  </div>
+                )}
+                {owner && (
+                  <div className="efm-links">
+                    {taste && (
+                      <button className="linkish" onClick={() => setTasteOpen(true)}>
+                        {L('ההעדפות הקבועות שלי', 'My usual preferences')}
+                      </button>
+                    )}
+                    <button className="linkish" onClick={() => setOnboard(true)}>
+                      <UserPlus size={15} /> {L('לקוח חדש', 'New customer')}
                     </button>
                   </div>
                 )}
               </div>
             )}
-            <label className="efm-context">
-              <span>{fromPrompt ? L('על מה הסרטון? מה חשוב שיהיה בו', 'What is the video about? What must be in it') : L('הקשר (לא חובה): על מה זה, מי שם, מה חשוב. כשמזכירים משהו ציבורי (כנס, מוצר, חברה) הסטודיו מביא צילומים רשמיים ולוגואים שלו', 'Context (optional): what it is about, who is there, what matters. When it names something public (an event, a product, a company) the studio fetches official footage and logos of it')}</span>
-              <textarea dir="auto" rows={fromPrompt ? 5 : 3} maxLength={4000} value={context} onChange={(e) => setContext(e.target.value)} placeholder={fromPrompt ? L('למשל: סרטון על האייפון החדש: מה חדש בו, למי הוא מתאים, והאם שווה לשדרג', 'e.g. a video about the new iPhone: what is new, who it is for, and whether to upgrade') : plan.kind === 'reel' ? L('למשל: כנס AI בלאס וגאס, טסתי עם משלחת, ההכרזות הכי חשובות היו...', 'e.g. an AI conference in Las Vegas, I flew with a delegation, the key announcements were...') : L('למשל: רק על שבת, או הסיפור על הרבי', 'e.g. only about Shabbat, or the story about the Rebbe')} />
-            </label>
-            <label className="efm-context">
-              <span>{L('בסוף: "עקבו אחרי" (ריק = בלי, למשל כשמדבר מישהו אחר)', 'At the end: "follow" (empty = none, e.g. when someone else speaks)')}</span>
-              <input className="text-input" dir="auto" value={followName} maxLength={60} onChange={(e) => setFollow(e.target.value)} placeholder={L('השם שיופיע בסוף', 'The name shown at the end')} />
-            </label>
-            <div className="chip-row" role="radiogroup" aria-label={L('צורה', 'Shape')}>
-              <button role="radio" aria-checked={aspect === '9:16'} className={`chip-btn${aspect === '9:16' ? ' active' : ''}`} onClick={() => setAspect('9:16')}>
-                9:16 · {L('רילס, טיקטוק', 'Reels, TikTok')}
-              </button>
-              <button role="radio" aria-checked={aspect === '16:9'} className={`chip-btn${aspect === '16:9' ? ' active' : ''}`} onClick={() => setAspect('16:9')}>
-                16:9 · {L('יוטיוב', 'YouTube')}
-              </button>
-            </div>
             {error ? <ErrorNote error={error} onRetry={() => void go()} jump /> : <ReadyNote need={plan.kind === 'reel' || fromPrompt ? ['ai'] : ['transcription', 'ai']} />}
             <div className="cta-wrap">
               <button className="cta" disabled={(fromPrompt && context.trim().length < 12) || missing} onClick={() => void go()}>
-                <Sparkles size={20} /> {L('לערוך', 'Edit it')}
+                <Sparkles size={20} /> {L('להתחיל', 'Start')}
               </button>
             </div>
           </>
@@ -281,11 +336,11 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
             <Loader2 className="spin" size={22} />
             <strong>{Math.round(run.progress * 100)}%</strong>
             <span dir="auto">{run.message}</span>
-            <p className="hint">{L('אפשר לסגור את החלון בטלפון ולחזור: העריכה ממשיכה בשרת.', 'You can leave and come back: the edit goes on on the server.')}</p>
+            <p className="hint">{L('זה לוקח כמה דקות. אפשר לצאת ולחזור, העריכה ממשיכה לבד.', 'This takes a few minutes. You can leave and come back, the edit goes on by itself.')}</p>
           </div>
         )}
         {tasteOpen && taste && <TasteEditor taste={taste} onSaved={(t) => (setTaste(t), setTasteOpen(false))} onCancel={() => setTasteOpen(false)} />}
-        {!plan && error && <ErrorNote error={error} />}
+        {!plan && !run && error && <ErrorNote error={error} />}
       </div>
       {onboard && (
         <Onboarding
@@ -315,7 +370,7 @@ export function TasteEditor({ taste, onSaved, onCancel }: { taste: Taste; onSave
     setBusy(true);
     try {
       onSaved(await req('PUT', '/api/pro/taste', t));
-      useStore.getState().notify(L('הטעם נשמר לכל העריכות האוטומטיות', 'Your taste is saved for every automatic edit'));
+      useStore.getState().notify(L('נשמר, לכל הסרטונים הבאים', 'Your taste is saved for every automatic edit'));
     } catch (e: any) {
       useStore.getState().notify(String(e.message || e));
     } finally {
@@ -334,17 +389,17 @@ export function TasteEditor({ taste, onSaved, onCancel }: { taste: Taste; onSave
   return (
     <div className="efm-taste">
       <label className="efm-field">
-        <span>{L('השם שלך (לסיום "עקבו אחרי")', 'Your name (for the closing "follow")')}</span>
+        <span>{L('השם שלך, לבקשה לעקוב בסוף', 'Your name (for the closing "follow")')}</span>
         <input className="text-input" dir="auto" value={t.creator} maxLength={60} onChange={(e) => set({ creator: e.target.value })} />
       </label>
       <label className="efm-check">
-        <input type="checkbox" checked={t.follow} onChange={(e) => set({ follow: e.target.checked })} /> {L('לסיים כל סרטון ב"עקבו לעוד"', 'End every video with "follow for more"')}
+        <input type="checkbox" checked={t.follow} onChange={(e) => set({ follow: e.target.checked })} /> {L('לבקש לעקוב בסוף כל סרטון', 'End every video with "follow for more"')}
       </label>
       <label className="efm-check">
-        <input type="checkbox" checked={t.logo} onChange={(e) => set({ logo: e.target.checked })} /> {L('הלוגו מערכת המותג על כל סרטון', 'The brand kit logo on every video')}
+        <input type="checkbox" checked={t.logo} onChange={(e) => set({ logo: e.target.checked })} /> {L('הלוגו שלי על כל סרטון', 'The brand kit logo on every video')}
       </label>
       <div className="efm-field">
-        <span>{L('קריינות בסרטון מכמה קליפים', 'Narration of a story from many clips')}</span>
+        <span>{L('קריינות, בסרטון מכמה צילומים', 'Narration of a story from many clips')}</span>
         {seg('narration', [
           ['mine', L('בקול שלי', 'My voice')],
           ['record', L('אקליט בעצמי', 'I record it')],
@@ -360,13 +415,13 @@ export function TasteEditor({ taste, onSaved, onCancel }: { taste: Taste; onSave
       <div className="efm-field">
         <span>{L('מוזיקה', 'Music')}</span>
         {seg('music', [
-          ['compose', L('מולחנת לסרטון', 'Composed for it')],
-          ['beat', L('ביט', 'A beat')],
+          ['compose', L('מוזיקה מיוחדת לסרטון', 'Composed for it')],
+          ['beat', L('קצב תופים', 'A beat')],
           ['none', L('בלי', 'None')],
         ])}
       </div>
       <div className="efm-field">
-        <span>{L('אפקטים: פלאש, אנימציות, סווישים וקליקים', 'Effects: flash, stickers, swishes and clicks')}</span>
+        <span>{L('אפקטים: הבזקים, ציורים וצלילים', 'Effects: flash, stickers, swishes and clicks')}</span>
         {seg('fx', [
           ['full', L('מלא', 'Full')],
           ['light', L('עדין', 'Light')],
@@ -374,10 +429,10 @@ export function TasteEditor({ taste, onSaved, onCancel }: { taste: Taste; onSave
         ])}
       </div>
       <label className="efm-check">
-        <input type="checkbox" checked={t.landing !== false} disabled={t.fx === 'off'} onChange={(e) => set({ landing: e.target.checked })} /> {L('מילים שנוחתות: ברגע הכי חזק, אם יש כזה', 'Words that land, on the strongest moment, when there is one')}
+        <input type="checkbox" checked={t.landing !== false} disabled={t.fx === 'off'} onChange={(e) => set({ landing: e.target.checked })} /> {L('מילים גדולות שנוחתות על המסך ברגע הכי חזק', 'Words that land, on the strongest moment, when there is one')}
       </label>
       <div className="efm-field">
-        <span>{L('הכללים שלי (כל עריכה קוראת אותם)', 'My rules (every edit reads them)')}</span>
+        <span>{L('בקשות קבועות, לכל סרטון', 'My rules (every edit reads them)')}</span>
         <ul className="efm-list">
           {t.notes.map((n, i) => (
             <li key={i}>
@@ -396,7 +451,7 @@ export function TasteEditor({ taste, onSaved, onCancel }: { taste: Taste; onSave
         </div>
       </div>
       <div className="efm-field">
-        <span>{L('הגייה: מילה, ואיך לומר אותה (ריק = לא לומר בכלל)', 'Pronunciation: a word, and how to say it (empty = never say it)')}</span>
+        <span>{L('איך לומר מילים (ריק = לא לומר בכלל)', 'Pronunciation: a word, and how to say it (empty = never say it)')}</span>
         <ul className="efm-list">
           {t.pronounce.map((p, i) => (
             <li key={i}>
@@ -422,7 +477,7 @@ export function TasteEditor({ taste, onSaved, onCancel }: { taste: Taste; onSave
           {L('ביטול', 'Cancel')}
         </button>
         <button className="pill strong" onClick={() => void save()} disabled={busy}>
-          {busy ? <Loader2 className="spin" size={15} /> : null} {L('לשמור את הטעם', 'Save my taste')}
+          {busy ? <Loader2 className="spin" size={15} /> : null} {L('שמירה', 'Save my taste')}
         </button>
       </div>
     </div>

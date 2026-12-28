@@ -1,5 +1,18 @@
 # What's new
 
+## 0.14.0 · 28 December 2026
+
+**On the phone: upload, choose, done**
+
+- After an upload there is one question and nothing else on the screen: **Edit it for me** or **Only add captions**. The tabs come after it.
+- The finished edit opens by itself, says it is ready and offers one button to save it. Several videos from a long talk are numbered.
+- An edit can be left and found again: the job carries `auto` (the project it was started on), the list says "being edited", and opening the project shows that edit instead of starting another.
+- "Edit for me" (phone and computer) says what will happen, asks whose video it is only when there are several customers, and starts. Context, shape, ending and preferences are under "Change something before starting".
+- Plain words everywhere on this path, including the progress messages. One word per tab, three shapes to save in, no unexplained icons.
+- `shared/names.ts`: a name a camera made up (`IMG_4021`, a GUID) is shown as its day and hour. Stored names do not change. `npm run test:names`.
+- Fixed: a short video could come back with an error instead of an edit, when the model judged it unfit (it stopped mid-sentence, or had a long pause). A short video is now always edited whole.
+- Fixed: the chosen customer was white on white; a video filmed sideways was edited tall by default; a Hebrew name that opens with a Latin word read in the wrong order.
+
 ## 0.13.1 · 28 December 2026
 
 - **Loudness:** every export is measured and moved to about -14 LUFS, the level the networks play at (`server/loudness.ts`). One gain for the whole mix, so the balance between speech, music and effects does not change; a limiter keeps peaks under -1.5 dBTP before encoding. Silence and room noise are not raised.

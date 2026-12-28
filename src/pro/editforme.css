@@ -13,19 +13,63 @@
 .efm h2 svg {
   color: var(--cyan-2);
 }
-.efm-plan {
+/* What will happen, one plain line each. */
+.efm-steps {
+  list-style: none;
+  margin: 0;
+  padding: 16px 18px;
   display: grid;
-  gap: 4px;
-  padding: 14px 16px;
+  gap: 10px;
   border-radius: 20px;
   background: linear-gradient(160deg, rgba(var(--c1), 0.1), rgba(var(--c2b), 0.1));
   box-shadow: inset 0 0 0 1px rgba(var(--w), 0.1);
 }
-.efm-plan strong {
-  font-size: calc(18px * var(--ts, 1));
+.efm-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.4;
 }
-.efm-plan p {
-  margin: 0;
+.efm-steps svg {
+  color: var(--cyan-2);
+  flex: none;
+  margin-top: 3px;
+}
+.efm-context > .efm-q {
+  font-size: calc(15px * var(--ts, 1));
+  color: var(--ink);
+}
+.efm-more {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  width: 100%;
+  cursor: pointer;
+  color: var(--cyan-2);
+  font-weight: 700;
+}
+.efm-more:focus-visible {
+  outline: 2px solid var(--cyan-2);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.efm-fold {
+  display: grid;
+  gap: 18px;
+}
+.efm-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+.efm-links .linkish {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
 }
 .linkish {
   all: unset;
@@ -43,7 +87,7 @@
   display: grid;
   gap: 6px;
 }
-.efm-context span,
+.efm-context > span,
 .efm-field > span {
   font-size: calc(13px * var(--ts, 1));
   font-weight: 700;
@@ -167,4 +211,54 @@
   .efm-outro > button {
     flex: 1 1 100%;
   }
+}
+
+/* On a phone the window is a sheet from the bottom edge, its button always in reach. */
+.m-app .scrim:has(> .efm) {
+  place-items: end stretch;
+  padding: 0;
+}
+.m-app .dialog.efm {
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top));
+  margin: 0;
+  padding: 20px max(18px, env(safe-area-inset-left)) calc(16px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
+  gap: 16px;
+}
+html .m-app .efm h2 {
+  letter-spacing: -0.01em;
+  font-size: calc(26px * var(--ts, 1));
+  line-height: 1.15;
+}
+.m-app .efm .chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.m-app .efm .chip-btn {
+  min-height: 48px;
+  padding: 0 18px;
+  font-size: calc(16px * var(--ts, 1));
+}
+.m-app .efm .icon-btn.sm {
+  width: 44px;
+  height: 44px;
+}
+.m-app .efm .pill.sm {
+  min-height: 44px;
+  font-size: calc(15px * var(--ts, 1));
+}
+.m-app .efm .cta-wrap {
+  position: sticky;
+  bottom: calc(-16px - env(safe-area-inset-bottom));
+  margin: 0 -18px calc(-16px - env(safe-area-inset-bottom));
+  padding: 12px 18px calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--panel) 22%);
+  display: grid;
+}
+.m-app .efm .cta {
+  width: 100%;
+  min-height: 60px;
 }

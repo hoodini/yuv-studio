@@ -10,10 +10,12 @@ import { useMe } from '../me';
 import { ErrorNote } from './ErrorNote';
 import { type MemberRow, membersApi } from './Members';
 import { ReadyNote } from './Setup';
+import { nameDir, niceName } from '../../shared/names';
 
 interface Card {
   id: string;
   name: string;
+  createdAt?: string;
   updatedAt: string;
   clips: number;
   width?: number;
@@ -224,7 +226,7 @@ export function Home({
           <button className={`home-card${c.id === currentId ? ' current' : ''}`} onClick={() => onOpen(c.id)}>
             <span className="home-thumb">{c.thumb ? <img src={c.thumb} alt="" loading="lazy" /> : <Film size={28} />}</span>
             <span className="home-card-body">
-              <b dir="auto">{c.name}</b>
+              <b dir={nameDir(c.name)}>{niceName(c.name, c.createdAt || c.updatedAt, isHe)}</b>
               <small>
                 {[time(c.duration), c.width && c.height ? (c.width >= c.height ? '16:9' : '9:16') : '', when(c.updatedAt), c.usage?.cost != null ? L(`עלות AI: $${c.usage.cost.toFixed(2)}`, `AI cost: $${c.usage.cost.toFixed(2)}`) : ''].filter(Boolean).join(' · ')}
               </small>

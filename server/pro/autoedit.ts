@@ -22,7 +22,7 @@ export interface AutoPlan {
   /** What was found, for the creator. */
   media: { videos: number; images: number; seconds: number };
   /** The talk, for clips and polish. */
-  main?: { assetId: string; name: string; duration: number };
+  main?: { assetId: string; name: string; duration: number; /** Filmed sideways. */ wide: boolean };
   why: { he: string; en: string };
 }
 
@@ -51,14 +51,14 @@ export function autoPlan(p: Project, want?: string): AutoPlan {
   const isTalk = want !== 'reel' && !!talk && (want === 'clips' || talk.duration >= 20 && (media.length <= 2 || talk.duration >= 0.8 * seconds));
   if (!isTalk)
     return { kind: 'reel', media: info, why: { he: `${count(videos.length, 'סרטון אחד', 'סרטונים')}${images.length ? ` ו${images.length === 1 ? 'תמונה אחת' : `-${images.length} תמונות`}` : ''}: יוצא סרטון אחד מהיר עם סיפור.`, en: `${videos.length} ${videos.length === 1 ? 'clip' : 'clips'}${images.length ? ` and ${images.length} ${images.length === 1 ? 'photo' : 'photos'}` : ''}: one fast video with a story.` } };
-  const main = { assetId: talk.id, name: talk.name, duration: Math.round(talk.duration) };
+  const main = { assetId: talk.id, name: talk.name, duration: Math.round(talk.duration), wide: (talk.width || 0) > (talk.height || 0) };
   if (want === 'clips' && talk.duration < SHORTEST_TALK)
-    return { kind: 'polish', media: info, main, why: { he: `ההקלטה באורך ${main.duration} שניות: קצרה מדי לכמה קליפים, אז יוצא ממנה קליף אחד מלוטש.`, en: `The recording is ${main.duration} seconds long: too short for several clips, so it becomes one polished clip.` } };
+    return { kind: 'polish', media: info, main, why: { he: `ההקלטה באורך ${main.duration} שניות: קצרה מדי לכמה סרטונים, אז יוצא ממנה סרטון אחד ערוך.`, en: `The recording is ${main.duration} seconds long: too short for several videos, so it becomes one edited video.` } };
   if (want === 'clips' && talk.duration < LONG_TALK)
-    return { kind: 'clips', media: info, main, why: { he: `הקלטה של ${main.duration} שניות: קליפים קצרים מהרגעים החזקים שבה. מהקלטה ארוכה יותר יוצאים יותר קליפים.`, en: `A ${main.duration}-second recording: short clips of its strongest moments. A longer recording gives more clips.` } };
+    return { kind: 'clips', media: info, main, why: { he: `הקלטה של ${main.duration} שניות: סרטונים קצרים מהרגעים החזקים שבה. מהקלטה ארוכה יותר יוצאים יותר סרטונים.`, en: `A ${main.duration}-second recording: short clips of its strongest moments. A longer recording gives more clips.` } };
   if (talk.duration >= LONG_TALK)
-    return { kind: 'clips', media: info, main, why: { he: `דיבור של ${Math.round(talk.duration / 60)} דקות: קליפים מוכנים לפרסום, כמה שיש בו חזקים.`, en: `A ${Math.round(talk.duration / 60)}-minute talk: clips ready to post, as many strong ones as it holds.` } };
-  return { kind: 'polish', media: info, main, why: { he: 'דיבור קצר למצלמה: קליפ אחד מלוטש.', en: 'A short talk to the camera: one polished clip.' } };
+    return { kind: 'clips', media: info, main, why: { he: `דיבור של ${Math.round(talk.duration / 60)} דקות: כל רגע חזק הופך לסרטון קצר ומוכן.`, en: `A ${Math.round(talk.duration / 60)}-minute talk: clips ready to post, as many strong ones as it holds.` } };
+  return { kind: 'polish', media: info, main, why: { he: 'מדברים כאן כמה עשרות שניות: מתאים לסרטון אחד ערוך.', en: 'A short talk to the camera: right for one edited video.' } };
 }
 
 /** The creator's own voice can speak: a service is connected and a voice was chosen. */

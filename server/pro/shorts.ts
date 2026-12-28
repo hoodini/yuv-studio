@@ -22,6 +22,7 @@ import { projectDuration, uid } from '../../shared/types';
 import { completeText, modelSeesImages } from '../agent';
 import { brandTitleStyle, cleanBrand, DEFAULT_BRAND, rgba } from '../../shared/brand';
 import { addBrandBumper, applyBrand, brandWatermark, getBrand } from '../brands';
+import { isAutoName } from '../../shared/names';
 import { exportProject } from '../export';
 import { FFMPEG, assetCache, importAsset, run } from '../media';
 import { sfxPath } from '../sfx';
@@ -219,19 +220,23 @@ function parseJson(answer: string): any {
 
 const spanOf = (lines: Line[], segs: [number, number][]) => segs.reduce((s, [a, b]) => s + (lines[b - 1].end - lines[a - 1].start), 0);
 
-function choosePrompt(o: ShortsOptions, minSec: number) {
+function choosePrompt(o: ShortsOptions, minSec: number, count: number) {
   // More candidates than will be kept, strongest first: a check after this drops the ones that cannot open strong or
   // stand alone, and the best of the rest are kept.
   const how = o.count
     ? `Propose up to ${o.count + 3} candidate clips, strongest first; the best ${o.count} that pass a check will be kept. If the talk has fewer strong moments, return fewer and say why in "shortfall". Never pad with weak clips.`
     : 'Propose 6-10 candidate clips (fewer only when the talk is short), strongest first; a check keeps the ones that open strong and stand alone (up to 12). Quality over quantity: a weak clip hurts the creator.';
+  // One short video, kept whole: nothing is chosen, so nothing can be turned down.
+  if (o.whole) minSec = 0;
   return [
     'You are the best short-form video editor in the world, working for creators who talk to the camera: rabbis teaching Torah, lecturers, podcasters, coaches. You read the full timed transcript of a long talk and choose the moments that work as short videos on their own (Reels, TikTok, Shorts).',
-    'First understand the whole talk: its topic, its main ideas, its strongest original insight, its best story. Then choose.',
-    how,
-    `Each clip is ${minSec}-${o.maxSec} seconds long (count the times of its lines), and clips do not overlap.`,
-    'A good clip is ONE complete idea: its first sentence makes a stranger stop scrolling (a question, a bold claim, a surprise, a story opening, a number); the middle builds it; the last sentence lands the point. Never start mid-thought ("and so", "because of that", "as I said"), on filler, or on another voice (an ad or a video playing on screen, an audience question): the first line is the strongest sentence the speaker says himself. Never end before the payoff, and end right after it. Never pick the welcome, thanks, announcements, logistics or the sign-off.',
-    o.faithful
+    o.whole ? 'First understand the whole talk: its topic and its main idea.' : 'First understand the whole talk: its topic, its main ideas, its strongest original insight, its best story. Then choose.',
+    o.whole ? `The creator wants THIS recording, all of it, as one video. Return exactly ONE clip whose segments are every line, [[1, ${count}]], even when it is short, has pauses, or stops in the middle of a sentence. Never decline and never say it is unsuitable: "shortfall" stays "". The title is about what is actually said, and never promises what is not in it.` : how,
+    o.whole ? '' : `Each clip is ${minSec}-${o.maxSec} seconds long (count the times of its lines), and clips do not overlap.`,
+    o.whole ? '' : 'A good clip is ONE complete idea: its first sentence makes a stranger stop scrolling (a question, a bold claim, a surprise, a story opening, a number); the middle builds it; the last sentence lands the point. Never start mid-thought ("and so", "because of that", "as I said"), on filler, or on another voice (an ad or a video playing on screen, an audience question): the first line is the strongest sentence the speaker says himself. Never end before the payoff, and end right after it. Never pick the welcome, thanks, announcements, logistics or the sign-off.',
+    o.whole
+      ? ''
+      : o.faithful
       ? 'FAITHFUL MODE: each clip is ONE continuous range of lines, exactly as said. Do not combine distant parts. Never choose a range whose meaning changes without the lines around it; quote the speaker only in context.'
       : 'Each clip is usually one continuous range of lines. Only when the core message is spread out, you may join 2-3 ranges, in their original order, so it is said in one breath; the joined clip must mean exactly what the speaker meant.',
     'For religious content: keep holy names, verses and sources exactly as said, prefer the moments with a real teaching or a moving story, and keep a respectful tone in the titles.',
@@ -256,12 +261,12 @@ function choosePrompt(o: ShortsOptions, minSec: number) {
 export async function chooseClips(lines: Line[], o: ShortsOptions, update: Update) {
   const minSec = Math.min(20, Math.round(o.maxSec * 0.5));
   const total = lines[lines.length - 1].end;
-  if (total < minSec) throw fail(`The talk is ${Math.round(total)} seconds long; a clip needs at least ${minSec}.`);
+  if (!o.whole && total < minSec) throw fail(`The talk is ${Math.round(total)} seconds long; a clip needs at least ${minSec}.`);
   const transcript = lines.map((l) => `${l.id} [${l.start.toFixed(1)}-${l.end.toFixed(1)}] ${l.text}`).join('\n');
   let raw: any;
   for (let attempt = 0; ; attempt++) {
     try {
-      raw = parseJson(await completeText(choosePrompt(o, minSec), transcript, undefined, { effort: 'high' }));
+      raw = parseJson(await completeText(choosePrompt(o, minSec, lines.length), transcript, undefined, { effort: 'high' }));
       break;
     } catch (e: any) {
       if (e?.status || attempt >= 1) throw e?.status ? e : fail('The model did not answer with a list of clips. Try again, or pick a stronger model in the AI agent tab.', 502);
@@ -296,6 +301,12 @@ export async function chooseClips(lines: Line[], o: ShortsOptions, update: Updat
     })
     .filter(Boolean) as ClipPlan[];
 
+  // A short video stays whole: a person who filmed it gets it back edited, whatever the model thinks of it. The checks
+  // below choose between moments of a long talk, and turned down a 34-second clip that stopped mid-sentence (28.12.2026).
+  if (o.whole) {
+    const best: ClipPlan = plans[0] || { segments: [], title: '', hook: '', reason: '', refs: [], post: '', hashtags: [], emoji: [] };
+    return { topic: String(raw?.topic || '').slice(0, 300), genre: String(raw?.genre || 'other').toLowerCase().slice(0, 20), shortfall: '', plans: [{ ...best, segments: [[1, lines.length]] as [number, number][] }] };
+  }
   // The check: each clip read alone, with one line of context on each side it could take in.
   const text = (a: number, b: number) => lines.slice(a - 1, b).map((l) => `${l.id}: ${l.text}`).join('\n');
   const review = plans
@@ -685,7 +696,8 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
   // 0.3 s took the first syllable of the next sentence ("יו-" of the sign-off, a stray word) into finished clips.
   const keep = plan.segments.map(([a, b]) => [Math.max(0, lines[a - 1].start - 0.12, a > 1 ? lines[a - 2].end : 0), Math.min(total, lines[b - 1].end + 0.3, b < lines.length ? lines[b].start : Infinity)] as [number, number]);
   // The talk's name first: clips used to carry only their own title and were lost among the other projects.
-  const name = (plan.title && src.name && !plan.title.includes(src.name) ? `${src.name.slice(0, 40)} · ${plan.title}` : plan.title || src.name).slice(0, 100);
+  // A file name a phone made up says nothing: then the title stands alone.
+  const name = (plan.title && src.name && !isAutoName(src.name) && !plan.title.includes(src.name) ? `${src.name.slice(0, 40)} · ${plan.title}` : plan.title || src.name).slice(0, 100);
   const fresh = newProject(name, src.width, src.height, src.fps);
   const p: Project = { ...structuredClone(src), id: fresh.id, name: fresh.name, rev: 0, createdAt: fresh.createdAt, updatedAt: fresh.updatedAt } as Project;
   const remove: [number, number][] = [];
@@ -747,7 +759,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
   saveProject(p);
   // Its logo in its corner, and its colours and fonts on what is already there (the sources).
   if (kit) await applyBrand(p.id, kit.id, 'shorts');
-  update(0.15, M('חותך את הקטע', 'Cutting the moment'));
+  update(0.15, M('חותך', 'Cutting the moment'));
 
   // Fillers and long pauses out (the words move with the cuts, so the overlays above stay with what they label).
   if (o.tighten) {
@@ -767,7 +779,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
   }
   // Fast: the talk plays a little quicker (the voice keeps its pitch), and everything over it moves with it.
   if (o.pace !== 'calm') mutate(p.id, (d) => speedUpTalk(d, FAST_SPEED), 'shorts');
-  update(0.3, M('מתאים לצורה ועוקב אחרי הדובר', 'Fitting the shape, following the speaker'));
+  update(0.3, M('ממקם את הדובר במרכז', 'Fitting the shape, following the speaker'));
 
   // The new shape: follow the speaker's face; without face tracking, the whole picture over a blurred copy of itself.
   const [W, H] = SIZES[o.aspect];
@@ -786,7 +798,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
       notes.add(M('מעקב הפנים לא זמין (צריך Python עם OpenCV), אז התמונה נשמרה שלמה על רקע מטושטש.', 'Face tracking is not available (it needs Python with OpenCV), so the whole picture sits over a blurred backdrop.'));
     }
   }
-  update(0.62, M('זומים, כתוביות וכותרת', 'Zooms, captions and a title'));
+  update(0.62, M('מוסיף כתוביות וכותרת', 'Zooms, captions and a title'));
   const talk = src.assets.find((a) => a.id === Object.keys(tr)[0]);
   const burned = o.captions && talk ? await burnedCaptions(talk) : false;
   if (burned) notes.add(M('בסרטון כבר יש כתוביות צרובות בתמונה, אז לא הוספתי כתוביות נוספות (כדי שהמילים לא יופיעו פעמיים).', 'The video already has captions burned into the picture, so no more were added (the words would show twice).'));
@@ -865,7 +877,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
   // The creator's taste on top (server/pro/taste.ts): music under the voice, stickers on the strongest lines, the
   // sounds of the edit, the logo and the closing "follow". A calm talk gets a light touch.
   await finishWithTaste(p.id, plan, lines, toClipH, keep, o, music, portrait, bro, hookDur);
-  update(0.75, M('פתיח, סגיר וקאבר', 'Intro, outro and cover'));
+  update(0.75, M('מוסיף פתיחה וסיום', 'Intro, outro and cover'));
 
   // The cover: a strong frame (a second into the hook) with the title, rendered the way an export renders.
   let cover: string | undefined;
@@ -1198,16 +1210,16 @@ export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: s
   const M = (he: string, en: string) => (o.ui === 'en' ? en : he);
   let src = loadProject(sourceId);
   if (projectDuration(src) < 10) throw fail(M('הסרטון קצר מדי. צריך לפחות כמה דקות של דיבור.', 'The video is too short. It needs a few minutes of speech.'));
-  update(0.01, M('מתמלל את הסרטון', 'Transcribing the video'));
-  const heard = await talkWords(src, o.language, (f, m) => update(0.01 + f * 0.22, m || M('מתמלל את הסרטון', 'Transcribing the video')));
+  update(0.01, M('מקשיב לסרטון וכותב את המילים', 'Transcribing the video'));
+  const heard = await talkWords(src, o.language, (f) => update(0.01 + f * 0.22, M('מקשיב לסרטון וכותב את המילים', 'Transcribing the video')));
   // Whisper's misheard words fixed before anything is chosen or shown (server/pro/proofread.ts).
-  update(0.23, M('מגיה את התמלול', 'Proofreading the transcript'));
+  update(0.23, M('בודק שהמילים נכונות', 'Proofreading the transcript'));
   const { tr } = await proofread(heard.tr, { words: o.words, context: o.focus }, (f) => update(0.23 + f * 0.02));
   const words = timelineWords(src, tr);
   const lines = sentences(words);
-  if (lines.length < 3) throw fail(M('לא נמצא מספיק דיבור בסרטון.', 'Not enough speech was found in the video.'));
-  update(0.26, M('קורא את כל השיעור ובוחר את הרגעים', 'Reading the whole talk and choosing the moments'));
-  const chosen = await chooseClips(lines, o, (f) => update(0.26 + f * 0.14, M('בודק שכל קליף עומד בפני עצמו', 'Checking each clip stands on its own')));
+  if (lines.length < (o.whole ? 1 : 3)) throw fail(M('לא שמענו דיבור בסרטון. אפשר לערוך אותו כסרטון של תמונות ומוזיקה, תחת "לשנות משהו לפני שמתחילים".', 'No speech was heard in the video. It can be made as a video of pictures and music, under "Change something before starting".'));
+  update(0.26, o.whole ? M('מבין על מה הסרטון', 'Understanding what it is about') : M('בוחר את הרגעים החזקים', 'Reading the whole talk and choosing the moments'));
+  const chosen = await chooseClips(lines, o, (f) => update(0.26 + f * 0.14, M('בודק שכל רגע מובן גם לבד', 'Checking each clip stands on its own')));
   const { topic, genre, shortfall } = chosen;
   let plans = chosen.plans;
   if (!plans.length) throw fail(shortfall || M('לא נמצאו רגעים שעומדים בפני עצמם. אפשר לנסות אורך אחר או נושא לכוון.', 'No moments that stand on their own were found. Try another length or a focus.'));
@@ -1220,7 +1232,7 @@ export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: s
   // and message kept), opened with its strongest hook, then told in order to its conclusion. The reading above still
   // gives the title, sources and post. Without a story cut, every line stays.
   if (o.whole && plans.length) {
-    update(0.39, M('מבין את כל הסיפור ובוחר הוק', 'Understanding the whole story and choosing a hook'));
+    update(0.39, M('מבין את הסיפור ובוחר איך לפתוח', 'Understanding the whole story and choosing a hook'));
     const cut = await storyCut(lines.map((l) => ({ id: l.id, text: l.text, start: l.start, end: l.end })), { calm: o.style === 'respectful', lang: o.language === 'en' ? 'en' : 'he', context: o.focus });
     const story = cut ? (cut.hook ? cut.segments.slice(1) : cut.segments) : ([[1, lines.length]] as [number, number][]);
     // No usable hook from the story cut: the hook sentence the first reading chose, when it is not the opening line
@@ -1252,7 +1264,7 @@ export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: s
   // source, which each clip copies). On for a lively talk unless the style says otherwise; a class stays on the speaker.
   let bro: BrollOut | null = null;
   if (o.broll ?? o.style === 'energetic') {
-    update(0.4, M('מביא צילומים רשמיים של מה שמוזכר', 'Fetching official footage of what is named'));
+    update(0.4, M('מחפש תמונות של מה שהוזכר בסרטון', 'Fetching official footage of what is named'));
     try {
       const said = lines.map((l) => l.text).join(' ').slice(0, 3500);
       bro = await gatherBroll(sourceId, { context: `${topic}\n${o.focus ? `${o.focus}\n` : ''}What the speaker says: ${said}`, lang: o.language === 'en' ? 'en' : 'he', ui: o.ui }, () => {}, 10);
@@ -1268,7 +1280,7 @@ export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: s
   if (o.count && plans.length < o.count) notes.add(shortfall || M(`נמצאו ${plans.length} קליפים חזקים ולא ${o.count}: עדיף פחות קליפים טובים מאשר קליפים חלשים.`, `${plans.length} strong clips were found, not ${o.count}: fewer good clips beat weak ones.`));
   const clips: ClipResult[] = [];
   for (const [i, plan] of plans.entries()) {
-    const label = M(`בונה קליף ${i + 1} מתוך ${plans.length}: ${plan.title}`, `Building clip ${i + 1} of ${plans.length}: ${plan.title}`);
+    const label = plans.length === 1 ? M('עורך את הסרטון', 'Editing the video') : M(`עורך סרטון ${i + 1} מתוך ${plans.length}`, `Editing video ${i + 1} of ${plans.length}`);
     update(0.4 + (0.6 * i) / plans.length, label);
     clips.push(await buildClip(src, lines, tr, plan, o, base, (f, m) => update(0.4 + (0.6 * (i + f)) / plans.length, m ? `${label} · ${m}` : label), notes, music, bro));
   }
