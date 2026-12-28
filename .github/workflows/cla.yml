@@ -15,12 +15,13 @@ jobs:
   cla:
     runs-on: ubuntu-latest
     steps:
-      - if: github.event.issue.pull_request && (github.event.comment.body == 'recheck' || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA')
+      - if: github.event.issue.pull_request && (github.event.comment.body == 'recheck' || github.event.comment.body == 'I have read version 2 of the CLA and I hereby sign it')
         uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1, pinned to the commit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          path-to-signatures: signatures/cla.json
+          path-to-signatures: signatures/version2/cla.json # a new version of CLA.md gets a new file: everyone signs again
           path-to-document: https://github.com/hoodini/yuv-studio/blob/master/CLA.md
           branch: cla-signatures
+          custom-pr-sign-comment: I have read version 2 of the CLA and I hereby sign it
           allowlist: hoodini,dependabot[bot]

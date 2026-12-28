@@ -1,8 +1,8 @@
 # Contributor License Agreement
 
-Thank you for contributing to YUV.AI Studio. This agreement is between you and Yuval Avidani ("the maintainer"), who owns and maintains the project. It applies to every contribution you submit to the project: code, documentation, designs, translations or anything else.
+Thank you for contributing to YUV.AI Studio. This agreement is between you and Yuval Avidani, who owns and maintains the project ("the maintainer"; this includes anyone who later takes over his rights in the project, such as a company of his or a buyer). It applies to every contribution you submit to the project: code, documentation, designs, translations or anything else.
 
-**Why it exists.** YUV.AI Studio is published under the GNU Affero General Public License v3.0 (AGPL-3.0). The maintainer also offers the studio under a commercial license and runs a hosted version. To keep doing both with contributed code, the maintainer needs the right to license your contribution under terms other than the AGPL. You keep the copyright in what you wrote.
+**Why it exists.** YUV.AI Studio is published under the GNU Affero General Public License v3.0 (AGPL-3.0). The maintainer also offers the studio under a commercial license and runs a hosted version. To keep doing both with contributed code, and to be able to sell the project or the company behind it, the maintainer needs the right to license your contribution under terms other than the AGPL. You keep the copyright in what you wrote.
 
 ## 1. Definitions
 
@@ -12,7 +12,11 @@ Thank you for contributing to YUV.AI Studio. This agreement is between you and Y
 
 ## 2. Copyright license
 
-You grant the maintainer, and anyone who receives software from the maintainer, a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense and distribute your contributions and their derivative works, **under any license terms, including the AGPL-3.0 and proprietary or commercial terms.**
+You grant the maintainer, and anyone who receives software from the maintainer, a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense and distribute your contributions and their derivative works, **under any license terms, including the AGPL-3.0 and proprietary or commercial terms, for a fee or for free, with no payment owed to you.**
+
+The maintainer may transfer this license and this agreement, in whole or in part, to anyone, without asking you. They also bind your heirs and anyone who takes over your rights.
+
+As far as the law allows, you agree not to use moral rights in your contributions to prevent the uses this agreement permits. Credit for contributions is given in the changelog or the Git history where practical.
 
 ## 3. Patent license
 
@@ -36,6 +40,10 @@ Every contribution that is merged into the public repository remains available t
 
 On your first pull request, add this comment:
 
-> I have read the CLA Document and I hereby sign the CLA
+> I have read version 2 of the CLA and I hereby sign it
 
-That comment is your signature. It covers all your future contributions to this project.
+That comment is your signature, together with the date and your GitHub account. It covers this contribution and all your past and future contributions to this project.
+
+Code from someone who has not signed is not merged.
+
+*Version 2, 28 December 2026. A signature of version 1 does not cover this version.*

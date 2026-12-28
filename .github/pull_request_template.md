@@ -13,6 +13,6 @@
 
 Please sign the [CLA](https://github.com/hoodini/yuv-studio/blob/master/CLA.md) once, by adding this exact comment to the pull request after you open it. Without it the code cannot be merged:
 
-> I have read the CLA Document and I hereby sign the CLA
+> I have read version 2 of the CLA and I hereby sign it
 
 <!-- Screenshots or a short clip help a lot for anything visual. -->

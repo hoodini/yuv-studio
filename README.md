@@ -232,6 +232,7 @@ YUV.AI Studio is free and open-source software under the **[GNU Affero General P
 
 - **Need other terms?** A commercial license is available for companies that want to embed the studio in a closed product or offer it as a service without the AGPL's obligations. Open an issue or contact YUV.AI.
 - **Hosted version.** A hosted YUV.AI Studio, with rendering, transcription and the agent ready to use and nothing to install, is in the works.
+- **Who owns what.** Ownership, the commercial license and every third-party part: [docs/LICENSING.md](docs/LICENSING.md).
 - **Name and logo.** "YUV.AI" and "YUV.AI Studio" and the YUV.AI logos are trademarks, not covered by the AGPL; forks need their own name. See [TRADEMARK.md](TRADEMARK.md).
 
 ## ⭐ Star history

@@ -120,8 +120,8 @@ export function brandCaptionStyle(b: BrandStyle, presetId?: string): TextStyle {
 }
 
 /** Keep what a person set on a clip by hand (size, alignment, motion) when its colours and fonts change. */
-const keepOwn = (own: TextStyle | undefined, next: TextStyle): TextStyle =>
-  own ? { ...next, fontSize: own.fontSize, align: own.align, maxWidth: own.maxWidth, lineHeight: own.lineHeight, uppercase: own.uppercase, animIn: own.animIn, animOut: own.animOut, animDuration: own.animDuration, animOutDuration: own.animOutDuration } : next;
+const OWN_FIELDS = ['fontSize', 'align', 'maxWidth', 'lineHeight', 'uppercase', 'animIn', 'animOut', 'animDuration', 'animOutDuration'] as const;
+const keepOwn = (own: TextStyle | undefined, next: TextStyle): TextStyle => ({ ...next, ...(own && Object.fromEntries(OWN_FIELDS.map((k) => [k, own[k]]))) });
 
 /**
  * Put a brand look on the whole project: every caption track and title takes its colours and fonts, and new ones

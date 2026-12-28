@@ -148,7 +148,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [quality, setQuality] = useState('high');
   const [height, setHeight] = useState(0);
   const [fps, setFps] = useState(0);
-  const [audio, setAudio] = useState<'aac' | 'lossless'>('aac');
+  const [fullSound, setFullSound] = useState(false);
   // Several destinations can be picked: one export each, rendered one after the other.
   const [picked, setPicked] = useState<string[]>([]);
   const preset = picked.length === 1 ? picked[0] : '';
@@ -168,7 +168,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           (
             await api.exportVideo(project.id, {
               quality,
-              audio,
+              ...(fullSound && { audio: 'lossless' }),
               ...(height && { height }),
               ...(fps && { fps }),
             })
@@ -271,14 +271,13 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
                     ))}
                 </select>
               </label>
-              <label className="select">
-                <span>{t('audio')}</span>
-                <select value={audio} onChange={(e) => setAudio(e.target.value as 'aac' | 'lossless')}>
-                  <option value="aac">{isHe ? 'רגיל' : 'Standard'}</option>
-                  <option value="lossless">{isHe ? 'איכות מלאה, קובץ גדול' : 'Full quality, bigger file'}</option>
-                </select>
-              </label>
             </div>
+            {!picked.length && (
+              <label className="check">
+                <input type="checkbox" checked={fullSound} onChange={() => setFullSound(!fullSound)} />
+                <span>{isHe ? 'קול באיכות מלאה, לארכיון או להמשך עריכה (קובץ גדול יותר)' : 'Full-quality sound, for an archive or more editing (a bigger file)'}</span>
+              </label>
+            )}
             {error && <ErrorNote error={error} />}
             <div className="cta-wrap">
               <button className="cta" onClick={start} disabled={projectDuration(project) === 0}>

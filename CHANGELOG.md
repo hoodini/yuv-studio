@@ -1,5 +1,10 @@
 # What's new
 
+## 0.12.1 · 28 December 2026
+
+- **Licensing:** docs/LICENSING.md says who owns the code and what each third-party part allows. The contributor agreement (version 2) also covers a sale or transfer of the project. `npm run test:rights` checks the authors and the packages before every publication.
+- `STUDIO_GPL_MODEL=off` leaves out background removal, the only part that uses a GPL model.
+
 ## 0.12.0 · 28 December 2026
 
 **Finer control.** The first five come from ideas of [@oneguy9](https://github.com/oneguy9), written for the current code. Thank you.

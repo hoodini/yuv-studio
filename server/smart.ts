@@ -200,7 +200,8 @@ export async function makeShort(projectId: string, o: { start: number; end: numb
 
 /**
  * Robust Video Matting (Lin et al., GPL-3.0), the ONNX exports from its official release. Downloaded once on first
- * use into data/models and checked against these hashes, so a changed or corrupted file is never run.
+ * use into data/models and checked against these hashes, so a changed or corrupted file is never run. It is the only
+ * part under the GPL; STUDIO_GPL_MODEL=off leaves it out completely (docs/LICENSING.md).
  */
 const MATTE_MODELS = {
   quality: { file: 'rvm_resnet50_fp32.onnx', bytes: 107479165, sha256: '25db300fcb6ee27f941a1b52c97856e8d1f13c7f35817f81a612f89af0e8a85c' },
@@ -212,6 +213,7 @@ const MODEL_DIR = path.join(DATA, 'models');
 const sha256 = (file: string) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 async function matteModel(quality: MatteQuality, update: Update): Promise<string> {
+  if (process.env.STUDIO_GPL_MODEL === 'off') throw Object.assign(new Error('Background removal is turned off in this edition.'), { status: 400 });
   const m = MATTE_MODELS[quality];
   const file = path.join(MODEL_DIR, m.file);
   if (fs.existsSync(file) && fs.statSync(file).size === m.bytes && sha256(file) === m.sha256) return file;

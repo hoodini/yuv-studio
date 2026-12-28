@@ -117,6 +117,18 @@ export const FEATURES: FeatureGroup[] = [
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
   {
+    version: '0.12.1',
+    date: '2026-12-28',
+    title: w('בעלות ורישיונות, מסודר ובדוק', 'Ownership and licenses, in order and checked'),
+    added: [
+      w('מסמך שמסביר מי הבעלים של הקוד ומה מותר למכור.', 'A document that says who owns the code and what may be sold.'),
+      w('אפשר לכבות את הסרת הרקע במוצר סגור, כי המודל שלה לא מתאים לו.', 'Background removal can be turned off for a closed product, which its model does not allow.'),
+    ],
+    better: [
+      w('קול באיכות מלאה בשמירה הוא עכשיו תיבת סימון פשוטה.', 'Full-quality sound when saving is now a simple checkbox.'),
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-12-28',
     title: w('שליטה עדינה יותר, מרעיונות של הקהילה', 'Finer control, from ideas of the community'),
