@@ -238,6 +238,17 @@ Titles that play behind the person (the head covers part of the words) or in fro
 
 **API:** `POST /api/projects/:id/pro/depth/:clipId {depth, quality?}` and `POST /api/projects/:id/pro/depth-titles {count?, language?, quality?}`, both return a job; the second's result is `{titles: [{clipId, text, start, end, depth}], behind, front, cutOut}`.
 
-### Later
+### Words that land (`shared/wordEffect.ts`, `server/pro/wordEffect.ts`, `src/pro/WordEffect.tsx`)
+
+The words a speaker builds up to land one by one in metal when they are said, melt into a line, and the last one bursts out of it. At the top of the title panel; no AI model and no cost.
+
+- **One drawing for both:** `drawWordEffect(ctx, t, spec, W, H)` is a pure function of time. The panel plays it live; the server sends its text into the sealed page of `motion.ts` (`drawFrames`), draws it frame by frame and encodes a VP9 WebM with alpha (`data/media/words-<hash>.webm`, reused for the same words, times and colours). It must stay self-contained: nothing from outside the function.
+- **Plan (`planWords`):** 1-6 words of up to 24 letters, within 12 s. The last is the peak; a connector right before it (ובעיקר, אבל, but...) is drawn small and white. The peak holds 1.2-1.75 s, by when the next caption comes. Hebrew in Karantina, right to left; Latin and digits in Anton. A row that is too long becomes two.
+- **Colour (`metal`):** gold, silver, or shades mixed from one colour. Default: the brand's main colour, else gold.
+- **Place:** under the captions' line when they step aside, clear of them when they stay; moved sideways away from a corner logo. It does not look for the face: check, and move the clip if needed.
+- **Captions and sounds:** captions between the first and last chosen words are taken out, the next one waits for the peak to leave; the originals are kept on the asset (`Asset.words`), so removing the effect puts them back. Deleting the clip like any clip does not (undo does). Three existing sounds, optional.
+- **API:** `POST /api/projects/:id/pro/words-effect {words: [{text, t0?, t1?}] | [text], after?, color?, place?, hideCaptions?, sounds?, replace?}` returns a job (`{clipId, start, end, words, captionsReplaced}`); without times the words are found in the captions. `DELETE /api/projects/:id/pro/words-effect/:clipId`. MCP: `add_word_effect`, `remove_word_effect`. Test: `npm run test:words`.
+
+## Later
 
 - **Comment automation.** Sending the promised file to whoever comments the word happens outside the video, for example with ManyChat or Meta's API.

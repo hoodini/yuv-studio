@@ -1,5 +1,6 @@
 // Project templates: the canvas, layers, layout, titles and logo of a project, saved to start new ones from.
 // Media clips and captions are left out (they belong to one video); the logo file is kept with the template.
+import { currentMember } from './who';
 import fs from 'node:fs';
 import path from 'node:path';
 import { newProject } from '../shared/ops';
@@ -30,6 +31,8 @@ const file = (id: string) => {
 };
 
 export function listTemplates() {
+  // Templates are made from the owner's projects, so a customer gets none.
+  if (currentMember()) return [];
   return fs
     .readdirSync(DIR)
     .filter((f) => /^tp_[a-z0-9]+\.json$/.test(f))
@@ -96,7 +99,7 @@ export function removeTemplate(id: string) {
 /** A new project from a template: fresh ids, the same canvas, layers, layout and titles, and its own copy of the logo. */
 export async function projectFromTemplate(id: string, name: string, origin: string) {
   const f = file(id);
-  if (!fs.existsSync(f)) throw Object.assign(new Error('Unknown template'), { status: 404 });
+  if (!fs.existsSync(f) || currentMember()) throw Object.assign(new Error('Unknown template'), { status: 404 });
   const t: Template = JSON.parse(fs.readFileSync(f, 'utf8'));
   const p = newProject(name || t.name, t.width, t.height, t.fps);
   p.tracks = t.tracks.map((tr) => ({

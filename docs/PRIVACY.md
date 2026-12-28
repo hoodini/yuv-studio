@@ -15,7 +15,7 @@ A click is recorded as the button's id (for example `sidebar.export`), never as 
 When you open the studio it asks once. If you say no, nothing is sent, ever. If you say yes:
 
 - **An anonymous id**, made at random in your browser. It is not linked to any account.
-- **Screens and clicks**: which window you opened, which button you pressed.
+- **Screens and clicks**: which window you opened, which button you pressed, and where on the screen the press was (in percent), so we can see where people look for things. A press on something that is not a button is counted too. What is written or shown there is never recorded.
 - **Steps to a finished video**: uploaded, ran an automatic edit, got the result, exported, published. Times and counts only.
 - **Signs of trouble**: a button clicked three times in a second, an error in the page, an undo.
 - **Your thumbs** after an automatic edit, and the reason you chose if it was a thumbs down.

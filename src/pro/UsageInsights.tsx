@@ -2,6 +2,7 @@
 // server/analytics.ts). Who comes, how far they get on the way to a finished video, what they use and look for, where
 // they get stuck or annoyed, when they are happy, what AI agents do over MCP, who comes back, and the A/B tests.
 // Only people who agreed to measuring are counted; nothing here is content.
+import { ErrorNote } from '../components/ErrorNote';
 import { FlaskConical, Loader2, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT } from '../i18n';
@@ -10,6 +11,27 @@ interface Row {
   id: string;
   n: number;
 }
+/** Presses on one screen: where, how many, and how many hit nothing. */
+export interface Heat {
+  screen: string;
+  lang: string;
+  total: number;
+  cells: { x: number; y: number; n: number; dead: number }[];
+}
+const SCREENS: Record<string, [string, string]> = { home: ['מסך הבית', 'Home'], simple: ['העורך, תצוגה פשוטה', 'Editor, simple view'], full: ['העורך המלא', 'Full editor'], 'phone-home': ['טלפון: בית', 'Phone: home'], 'phone-video': ['טלפון: סרטון', 'Phone: video'] };
+
+/** One heat map: blue for a few presses, warm for many, a red ring where people pressed and nothing happened. */
+function HeatMap({ h, he }: { h: Heat; he: boolean }) {
+  const top = Math.max(...h.cells.map((c) => c.n + c.dead), 1);
+  return (
+    <div className="heat" role="img" aria-label={he ? `${h.total} לחיצות` : `${h.total} presses`}>
+      {h.cells.map((c) => {
+        const k = (c.n + c.dead) / top;
+        return <i key={`${c.x},${c.y}`} title={`${c.n + c.dead}${c.dead ? ` (${c.dead} ✕)` : ''}`} style={{ left: `${c.x}%`, top: `${c.y}%`, ['--h' as any]: Math.round(200 - 185 * k), width: `${7 + 7 * k}%`, ...(c.dead ? { outline: '2px solid var(--bad)' } : {}) }} />;
+      })}
+    </div>
+  );
+}
 interface Insights {
   totals: { users: number; newUsers: number; returning: number; sessions: number; events: number; mcpCalls: number };
   days: { day: string; users: number; sessions: number; events: number }[];
@@ -17,7 +39,8 @@ interface Insights {
   features: { name: string; count: number; users: number }[];
   views: Row[];
   clicks: Row[];
-  frustration: { rage: Row[]; errors: Row[]; undos: number };
+  frustration: { rage: Row[]; dead?: Row[]; errors: Row[]; undos: number };
+  heat?: Heat[];
   happiness: { up: number; down: number; byFeature: { feature: string; up: number; down: number }[]; reasons: Row[] };
   timeToFirstVideo: { people: number; medianMinutes: number | null };
   mcp: { tools: { tool: string; calls: number; success: number; medianMs: number | null }[]; clients: Row[] };
@@ -96,7 +119,7 @@ export function UsageInsights() {
       ))}
     </div>
   );
-  if (error && !d) return <p className="hint warn">{error}</p>;
+  if (error && !d) return <ErrorNote error={error} />;
   if (!d)
     return (
       <p className="hint">
@@ -113,7 +136,7 @@ export function UsageInsights() {
         <p className="hint">{L('רק מי שהסכימו למדידה נספרים. בלי תוכן: לא סרטונים, לא טקסט, לא שמות.', 'Only people who agreed to measuring are counted. No content: no videos, text or names.')}</p>
         {range}
       </div>
-      {error && <p className="hint warn">{error}</p>}
+      {error && <ErrorNote error={error} />}
 
       <div className="db-stats">
         <div className="db-stat">
@@ -175,6 +198,23 @@ export function UsageInsights() {
         </div>
       </section>
 
+      {!!d.heat?.length && (
+        <section>
+          <h3>{L('מפות חום: איפה לוחצים', 'Heat maps: where people press')}</h3>
+          <p className="hint">{L('כל מלבן הוא מסך אחד. חם = הרבה לחיצות. מסגרת אדומה = לחצו שם על משהו שלא עושה כלום.', 'Each frame is one screen. Warm = many presses. A red ring = people pressed there on something that does nothing.')}</p>
+          <div className="heat-grid">
+            {d.heat.slice(0, 8).map((h) => (
+              <figure key={h.screen + h.lang}>
+                <HeatMap h={h} he={isHe} />
+                <figcaption>
+                  {SCREENS[h.screen]?.[isHe ? 0 : 1] || h.screen.replace('window:', L('חלון: ', 'Window: '))} · {h.lang} · {h.total}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="ui-grid">
         <section>
           <h3>{L('פיצ׳רים בשימוש', 'Features used')}</h3>
@@ -191,7 +231,7 @@ export function UsageInsights() {
         <section>
           <h3>{L('איפה מתעצבנים', 'Where people get annoyed')}</h3>
           <p className="hint">{L(`לחיצות זעם (3 בשנייה), שגיאות, ו-${d.frustration.undos} ביטולים`, `Rage clicks (3 in a second), errors, and ${d.frustration.undos} undos`)}</p>
-          <Bars rows={[...d.frustration.rage.map((r) => ({ ...r, id: `⚡ ${r.id}` })), ...d.frustration.errors.map((r) => ({ ...r, id: `⚠ ${r.id}` }))]} empty={L('אין. יפה.', 'None. Good.')} />
+          <Bars rows={[...d.frustration.rage.map((r) => ({ ...r, id: `⚡ ${r.id}` })), ...(d.frustration.dead || []).map((r) => ({ ...r, id: `✕ ${r.id}` })), ...d.frustration.errors.map((r) => ({ ...r, id: `⚠ ${r.id}` }))]} empty={L('אין. יפה.', 'None. Good.')} />
         </section>
         <section>
           <h3>{L('למה לא היו מרוצים', 'Why people were unhappy')}</h3>

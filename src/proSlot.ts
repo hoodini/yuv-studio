@@ -9,7 +9,7 @@ export interface ProModule {
   /** Clips ready to post from the open long video (captions, zooms, title, sources, cover, post text). */
   ShortsWizard?: ComponentType<{ onClose: () => void }>;
   /** Connect networks, set what happens after approval, pair the Telegram bot, follow the publishing queue. */
-  PublishCenter?: ComponentType<{ onClose: () => void }>;
+  PublishCenter?: ComponentType<{ onClose: () => void; onDownload?: () => void }>;
   /** Opens the voice-over recorder: a wide button (the narration tab) or a round icon (the phone header). */
   VoiceOverButton?: ComponentType<{ variant?: 'panel' | 'icon' | 'transport' }>;
   /** The recorder and teleprompter, mounted once inside the stage. */
@@ -23,9 +23,9 @@ export interface ProModule {
   /** What is attached right now: `take` hands it to the message being sent and clears it. */
   agentAttachments?: { count: () => number; take: () => { ids: string[]; preview: string } };
   /** "Edit it for me": one window for any upload, run in the creator's taste; onDone opens the result. */
-  EditForMe?: ComponentType<{ projectId: string; initialContext?: string; initialShape?: '9:16' | '16:9'; autoStart?: boolean; onClose: () => void; onDone: (r: { kind: 'reel' | 'clips' | 'polish'; projectId: string; clips?: string[] }) => void }>;
+  EditForMe?: ComponentType<{ projectId: string; initialContext?: string; initialShape?: '9:16' | '16:9'; autoStart?: boolean; want?: 'reel' | 'clips'; onClose: () => void; onDone: (r: { kind: 'reel' | 'clips' | 'polish'; projectId: string; clips?: string[] }) => void }>;
   /** Every project in one grid (cost, runs, add media) and the analytics of tokens and spend. */
-  Dashboard?: ComponentType<{ onClose: () => void; onOpen?: (id: string) => void }>;
+  Dashboard?: ComponentType<{ initialTab?: 'projects' | 'clients'; onClose: () => void; onOpen?: (id: string) => void }>;
   /** What happened to every published video: numbers, what worked, and the edit behind it. */
   Results?: ComponentType<{ onClose: () => void; onOpen?: (id: string) => void }>;
   /** Search, type and order controls over the media list; renders the list it keeps through `render`. */
@@ -36,6 +36,8 @@ export interface ProModule {
   TextDepth?: ComponentType<{ clip: Clip; track: Track }>;
   /** Auto depth titles from the transcript, alternating behind and in front of the speaker (the Smart tab). */
   DepthTitles?: ComponentType<{ language: string }>;
+  /** Words that land as they are said, picked from the captions (the title panel). */
+  WordEffect?: ComponentType;
 }
 
 const found = import.meta.glob<ProModule>('./pro/index.tsx', { eager: true });

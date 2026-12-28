@@ -5,6 +5,8 @@ const fmtTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padS
 import { useEffect, useRef, useState } from 'react';
 import { agentFx } from '../agentFx';
 import { useT } from '../i18n';
+import { openSetup, useMe } from '../me';
+import { ErrorNote } from './ErrorNote';
 import { playback } from '../playback';
 import { useReviewChanges } from '../review';
 import { pro } from '../proSlot';
@@ -185,6 +187,7 @@ export function AgentTab() {
     window.addEventListener('studio-ask', on);
     return () => window.removeEventListener('studio-ask', on);
   }, []);
+  const owner = useMe((s) => s.owner);
   const [act, setAct] = useState<Activity | null>(null);
   const stop = useRef<AbortController | null>(null);
   /** The user cancelled the open plan: the next message tells the agent so. */
@@ -246,7 +249,12 @@ export function AgentTab() {
       .then((s: Settings) => {
         setSettings(s);
       });
-  useEffect(() => void load(), []);
+  useEffect(() => {
+    void load();
+    const on = () => void load();
+    window.addEventListener('studio:connected', on);
+    return () => window.removeEventListener('studio:connected', on);
+  }, []);
   useEffect(() => void setItems([]), [project.id]);
   // Follow the conversation as it grows (also while a reply types itself out), unless the user scrolled up to read.
   const pinned = useRef(true);
@@ -287,8 +295,8 @@ export function AgentTab() {
     const m = msg.trim() || (hasNotes ? L('תטפל בהערות שסימנתי על הפריים.', 'Please handle the notes I drew on the frame.') : attachCount ? L('צירפתי תמונה.', 'I attached an image.') : '');
     if (!m || busy) return;
     if (!ready) {
-      setShowSettings(true);
-      useStore.getState().notify(L('קודם מחברים מודל: ספק ומפתח, או מודל מקומי', 'Connect a model first: a provider and key, or a local model'));
+      if (owner) openSetup('ai');
+      else useStore.getState().notify(L('העוזר עוד לא מוכן אצלכם. כתבו למי שפתח לכם את הסטודיו.', 'The assistant is not ready for you yet. Write to whoever opened the studio for you.'));
       return;
     }
     setText('');
@@ -404,9 +412,9 @@ export function AgentTab() {
       <div className="engine-row">
         <span className={`engine-chip${ready ? '' : ' warn'}`}>
           <Bot size={14} />
-          <span dir="ltr">{provider ? `${provider.label} · ${settings.model || provider.defaultModel || L('בחרו מודל', 'pick a model')}` : ''}</span>
+          <span title={owner && provider ? `${provider.label} · ${settings.model || provider.defaultModel}` : undefined}>{ready ? L('העוזר מחובר', 'The assistant is connected') : L('העוזר עוד לא מחובר', 'The assistant is not connected yet')}</span>
         </span>
-        <button className="mini" onClick={() => setShowSettings(!showSettings)} aria-expanded={showSettings} title={L('הגדרות הסוכן', 'Agent settings')} aria-label={L('הגדרות הסוכן', 'Agent settings')}>
+        <button className="mini" hidden={!owner} onClick={() => setShowSettings(!showSettings)} aria-expanded={showSettings} title={L('הגדרות הסוכן', 'Agent settings')} aria-label={L('הגדרות הסוכן', 'Agent settings')}>
           <Settings2 size={15} />
         </button>
         <button className={`mini rules-btn${showRules ? ' active' : ''}`} onClick={() => setShowRules(!showRules)} aria-expanded={showRules} title={L('כללים קבועים לסוכן', 'Standing rules for the agent')} aria-label={L('כללים קבועים לסוכן', 'Standing rules for the agent')}>
@@ -527,10 +535,14 @@ export function AgentTab() {
           <div className="agent-connect">
             <Sparkles size={22} />
             <strong>{L('צ׳אט עם סוכן שעורך בשבילכם', 'Chat with an agent that edits for you')}</strong>
-            <p>{L('כותבים בשפה רגילה, למשל "תסיר את השתיקות ותוסיף כתוביות", והסוכן עורך את הפרויקט מול העיניים. קודם מחברים מודל: Claude, OpenAI או אחר עם מפתח משלכם, או מודל שרץ על המחשב (Ollama, LM Studio).', 'Write in plain words, for example "remove the silences and add captions", and the agent edits the project while you watch. First connect a model: Claude, OpenAI or another with your own key, or a model running on this computer (Ollama, LM Studio).')}</p>
-            <button className="pill-white" onClick={() => setShowSettings(true)}>
-              <KeyRound size={14} /> {L('חיבור מודל', 'Connect a model')}
-            </button>
+            <p>{L('כותבים בשפה רגילה, למשל "תסיר את השתיקות ותוסיף כתוביות", והסוכן עורך את הפרויקט מול העיניים. קודם מחברים לו AI. זה נעשה פעם אחת.', 'Write in plain words, for example "remove the silences and add captions", and the agent edits the project while you watch. First connect an AI. It is done once.')}</p>
+            {owner ? (
+              <button className="pill-white" onClick={() => openSetup('ai')}>
+                <KeyRound size={14} /> {L('לחבר AI', 'Connect an AI')}
+              </button>
+            ) : (
+              <p>{L('זה עוד לא מוכן אצלכם. כתבו למי שפתח לכם את הסטודיו.', 'This is not ready for you yet. Write to whoever opened the studio for you.')}</p>
+            )}
           </div>
         )}
         {!items.length && ready && (
@@ -630,8 +642,8 @@ export function AgentTab() {
               )}
             </section>
           ) : it.kind === 'error' ? (
-            <div key={i} className="msg msg-error" dir="auto">
-              {it.text}
+            <div key={i} className="msg msg-error">
+              <ErrorNote error={it.text} />
             </div>
           ) : (
             <details key={i} className={`tool-call${it.blocked ? ' blocked' : it.ok === false ? ' bad' : ''}`}>
@@ -718,7 +730,7 @@ export function AgentTab() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), void send())}
-          placeholder={ready ? L('מה לערוך? Enter לשליחה, Shift+Enter לשורה חדשה', 'What should I edit? Enter sends, Shift+Enter for a new line') : L('כתבו מה לערוך (קודם מחברים מודל)', 'Write what to edit (connect a model first)')}
+          placeholder={ready ? L('מה לערוך? Enter לשליחה, Shift+Enter לשורה חדשה', 'What should I edit? Enter sends, Shift+Enter for a new line') : L('כתבו מה לערוך (קודם מחברים AI)', 'Write what to edit (connect a model first)')}
         />
         {busy ? (
           <button className="send-btn" onClick={() => stop.current?.abort()} title={L('עצירה', 'Stop')} aria-label={L('עצירה', 'Stop')}>

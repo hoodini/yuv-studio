@@ -105,13 +105,27 @@ export function summarize(events: AEvent[], from: number, to: number, firstSeen?
   const byName = new Map<string, AEvent[]>();
   for (const e of people) byName.set(e.n, [...(byName.get(e.n) || []), e]);
   const features = [...byName.entries()]
-    .filter(([n]) => !['click', 'view', 'rage_click', 'error', 'consent'].includes(n))
+    .filter(([n]) => !['click', 'dead_click', 'view', 'rage_click', 'error', 'consent'].includes(n))
     .map(([n, es]) => ({ name: n, count: es.length, users: new Set(es.map((e) => e.u)).size }))
     .sort((a, b) => b.users - a.users || b.count - a.count);
 
   const clicks = count(people.filter((e) => e.n === 'click').map((e) => String(e.p?.id || e.p?.el || '?'))).slice(0, 40).map(([id, n]) => ({ id, n }));
   const views = count(people.filter((e) => e.n === 'view').map((e) => String(e.p?.screen || '?'))).map(([id, n]) => ({ id, n }));
   const rage = count(people.filter((e) => e.n === 'rage_click').map((e) => String(e.p?.id || e.p?.el || '?'))).slice(0, 20).map(([id, n]) => ({ id, n }));
+  const dead = count(people.filter((e) => e.n === 'dead_click').map((e) => `${String(e.p?.on || '?')} ${String(e.p?.el || '?')}`)).slice(0, 20).map(([id, n]) => ({ id, n }));
+  // The heat maps: presses per screen in cells of 4 percent, apart for each language (Hebrew mirrors the screen).
+  const cells = new Map<string, Map<string, { x: number; y: number; n: number; dead: number }>>();
+  for (const e of people) {
+    const { x, y, on } = e.p || {};
+    if ((e.n !== 'click' && e.n !== 'dead_click') || typeof x !== 'number' || typeof y !== 'number' || x < 0 || x > 100 || y < 0 || y > 100) continue;
+    const key = `${on}|${e.c?.lang === 'en' ? 'en' : 'he'}`;
+    const m = cells.get(key) || cells.set(key, new Map()).get(key)!;
+    const [cx, cy] = [Math.min(24, Math.floor(x / 4)) * 4 + 2, Math.min(24, Math.floor(y / 4)) * 4 + 2];
+    const c = m.get(`${cx},${cy}`) || { x: cx, y: cy, n: 0, dead: 0 };
+    c[e.n === 'click' ? 'n' : 'dead']++;
+    m.set(`${cx},${cy}`, c);
+  }
+  const heat = [...cells.entries()].map(([k, m]) => ({ screen: k.split('|')[0], lang: k.split('|')[1], cells: [...m.values()], total: [...m.values()].reduce((s, c) => s + c.n + c.dead, 0) })).sort((a, b) => b.total - a.total);
   const errors = count(people.filter((e) => e.n === 'error').map((e) => String(e.p?.where || e.p?.kind || '?'))).slice(0, 20).map(([id, n]) => ({ id, n }));
   const undos = people.filter((e) => e.n === 'undo').length;
 
@@ -189,7 +203,8 @@ export function summarize(events: AEvent[], from: number, to: number, firstSeen?
     features,
     views,
     clicks,
-    frustration: { rage, errors, undos },
+    frustration: { rage, dead, errors, undos },
+    heat,
     happiness: { up: ratings.filter((r) => r.p?.value === 'up').length, down: ratings.filter((r) => r.p?.value === 'down').length, byFeature: [...ratingBy.entries()].map(([feature, v]) => ({ feature, ...v })), reasons },
     timeToFirstVideo: { people: ttfv.length, medianMinutes: median(ttfv) },
     mcp: { tools: mcpTools, clients: mcpClients },

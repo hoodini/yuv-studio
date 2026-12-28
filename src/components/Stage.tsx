@@ -1,4 +1,7 @@
-import { Captions, ChevronFirst, ChevronLast, Diamond, Eye, EyeOff, Film, Image as ImageIcon, Layers, Maximize, Minimize, Pause, PenLine, Play, Stamp, StepBack, StepForward, Type, Volume1, Volume2, VolumeX, X } from 'lucide-react';
+import { useLayout } from '../layout';
+import { openTool } from '../tools';
+import { StageCorner } from './Splitter';
+import { Captions, ChevronFirst, ChevronLast, Diamond, Eye, EyeOff, Film, Image as ImageIcon, Layers, Expand, Maximize, Minimize, Shrink, Pause, PenLine, Play, Stamp, StepBack, StepForward, Type, Volume1, Volume2, VolumeX, X } from 'lucide-react';
 import { DrawLayer } from './DrawLayer';
 import { stage } from '../stageCapture';
 import { actions } from '../actions';
@@ -250,6 +253,7 @@ export function Stage() {
   const els = useRef(new Map<string, El>());
   const textBoxes = useRef(new Map<string, Box>());
   const [fit, setFit] = useState(0.3);
+  const big = useLayout((s) => s.big);
   const [fonts, setFonts] = useState(false);
   const [guides, setGuides] = useState({ v: false, h: false });
   /** Editing a title's or a caption's words right on the frame (double-click). */
@@ -404,6 +408,8 @@ export function Stage() {
     const hit = (selHit && inside(selHit.box, pt.x, pt.y, 6 / fit) && selHit) || hits.find((h) => inside(h.box, pt.x, pt.y, h.track.kind === 'video' ? 0 : 10 / fit));
     if (!hit) return select([]);
     select([hit.clip.id]);
+    // A press on a thing in the picture opens its settings beside it, in the simple view too.
+    if (hit.track.kind !== 'video') openTool('edit');
     const start = transformOf(hit);
     drag(e, (now) => {
       let x = start.x + (now.x - pt.x) / W;
@@ -550,6 +556,7 @@ export function Stage() {
               aria-label={isHe ? 'עריכת הטקסט' : 'Edit the text'}
             />
           )}
+          <StageCorner />
           {total === 0 && (
             // The empty stage is itself the way in: a click opens the file picker (the hint used to name a button
             // that is not on the screen in the simple view or on the phone).
@@ -623,7 +630,9 @@ export function Stage() {
         )}
       </div>
       <div className="transport" dir="ltr">
-        <span className="timecode">{timecode(t, project.fps)}</span>
+        <span className="timecode">
+          {timecode(t, project.fps)} <i>/ {timecode(total, project.fps)}</i>
+        </span>
         <div className="transport-buttons">
           <button className="icon-btn tp-edge" onClick={() => playback.seek(0)} aria-label={isHe ? 'לתחילת הסרטון' : 'To the start'}>
             <ChevronFirst size={20} />
@@ -638,8 +647,9 @@ export function Stage() {
             <StepForward size={18} />
           </button>
           {pro?.VoiceOverButton && <pro.VoiceOverButton variant="transport" />}
-          <button className={`icon-btn draw-btn${layersOpen ? ' active' : ''}`} onClick={() => toggleLayers(!layersOpen)} aria-pressed={layersOpen} title={isHe ? 'שכבות: כל מה שבפריים, לבחירה' : 'Layers: everything on the frame, to pick from'} aria-label={isHe ? 'שכבות' : 'Layers'}>
+          <button className={`icon-btn draw-btn layers-btn${layersOpen ? ' active' : ''}`} onClick={() => toggleLayers(!layersOpen)} aria-pressed={layersOpen} title={isHe ? 'שכבות: כל מה שבפריים, לבחירה' : 'Layers: everything on the frame, to pick from'} aria-label={isHe ? 'שכבות' : 'Layers'}>
             <Layers size={17} />
+            <em>{isHe ? 'שכבות' : 'Layers'}</em>
           </button>
           <button
             className={`icon-btn draw-btn${drawing ? ' active' : ''}`}
@@ -653,9 +663,11 @@ export function Stage() {
             aria-label={tr('draw')}
           >
             <PenLine size={17} />
+            <em>{isHe ? 'לסמן ל-AI' : 'Mark for AI'}</em>
           </button>
           <button className="icon-btn kf-stage" onClick={() => actions.toggleKeyframe()} title={tr('keyframe') + ' (K)'} aria-label={tr('keyframe')}>
             <Diamond size={17} />
+            <em>{isHe ? 'תנועה' : 'Motion'}</em>
           </button>
           <button className="icon-btn tp-edge" onClick={() => playback.seek(total)} aria-label={isHe ? 'לסוף הסרטון' : 'To the end'}>
             <ChevronLast size={20} />
@@ -666,6 +678,16 @@ export function Stage() {
           <span className="timecode muted">
             {timecode(total, project.fps)} · {W}×{H} · {project.fps}fps
           </span>
+          <button
+            className="icon-btn big-btn"
+            data-track="stage.big"
+            aria-pressed={big}
+            onClick={() => useLayout.getState().setLayout(big ? { leftOpen: true, rightOpen: true, tlOpen: true, stripOpen: true, big: false } : { leftOpen: false, rightOpen: false, tlOpen: false, stripOpen: false, big: true })}
+            title={isHe ? 'הסרטון בגדול, והכלים בצד. עוד לחיצה מחזירה' : 'The video large, the tools aside. Press again to go back'}
+          >
+            {big ? <Shrink size={17} /> : <Expand size={17} />}
+            <em>{big ? (isHe ? 'להחזיר' : 'Back') : isHe ? 'להגדיל' : 'Enlarge'}</em>
+          </button>
           <button className="icon-btn fs-btn" onClick={() => actions.toggleFullscreen()} title={`${fullscreen ? tr('exitFullscreen') : tr('fullscreen')} (F)`} aria-label={fullscreen ? tr('exitFullscreen') : tr('fullscreen')}>
             {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
           </button>

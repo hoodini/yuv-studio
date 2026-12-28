@@ -1,6 +1,7 @@
 import { Check, Copy, ExternalLink, Loader2, SendToBack, SquareTerminal, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ErrorNote } from './ErrorNote';
 import { useT } from '../i18n';
 import { playback } from '../playback';
 import { flushSave, useStore } from '../store';
@@ -188,8 +189,9 @@ export function SendToAgent({ text, onSent }: { text: string; onSent: () => void
                   </li>
                 ))}
               </ul>
+              {error && <ErrorNote error={error} />}
               <p className="handoff-note" role="status">
-                {error || note}
+                {note}
               </p>
             </div>
           </div>,

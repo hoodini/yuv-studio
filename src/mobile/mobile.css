@@ -5,12 +5,12 @@
   position: fixed;
   inset: 0;
   overflow: hidden auto;
-  color: #fff;
+  color: var(--ink);
   background:
-    radial-gradient(700px 420px at 100% -10%, rgba(23, 188, 207, 0.16), transparent 65%),
-    radial-gradient(760px 520px at -10% 110%, rgba(70, 69, 170, 0.38), transparent 65%),
-    #08080c;
-  font-family: Assistant, Inter, system-ui, sans-serif;
+    radial-gradient(700px 420px at 100% -10%, rgba(var(--c1), 0.16), transparent 65%),
+    radial-gradient(760px 520px at -10% 110%, rgba(var(--c2), 0.38), transparent 65%),
+    var(--bg);
+  font-family: var(--ui);
   font-size: calc(17px * var(--ts, 1));
   -webkit-tap-highlight-color: transparent;
 }
@@ -21,7 +21,7 @@
 }
 /* Not inside the stage or the editor's own dialogs: their white buttons carry dark text and icons,
    which this rule painted white (an empty circle, a blank pill). */
-.m-app :is(button, select, textarea, a):not(.m-stage *, .dialog *) {
+.m-app :is(button, select, textarea, a):not(.m-stage *, .dialog *, .err-note *, .ready-note *) {
   font: inherit;
   color: inherit;
 }
@@ -32,7 +32,7 @@
   font-size: max(16px, 1em) !important;
 }
 .m-app :focus-visible {
-  outline: 2px solid #17bccf;
+  outline: 2px solid var(--cyan);
   outline-offset: 2px;
 }
 /* The page only scrolls up and down. Nothing may push it sideways: a frame that is briefly too wide while a project
@@ -86,7 +86,7 @@ html.m-mode body {
   font-size: calc(13px * var(--ts, 1));
   font-weight: 700;
   letter-spacing: 0.26em;
-  color: #5de1ee;
+  color: var(--cyan-2);
 }
 .m-chip,
 .m-icon {
@@ -94,8 +94,8 @@ html.m-mode body {
   min-height: 44px;
   border: 0;
   border-radius: 999px;
-  background: #1d1d26;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.1);
   font-weight: 700;
   display: inline-grid;
   place-items: center;
@@ -110,8 +110,8 @@ html.m-mode body {
   margin-top: 18px;
   padding: 26px 20px;
   border-radius: 28px;
-  background: #14141b;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.07);
   display: grid;
   gap: 14px;
 }
@@ -126,8 +126,8 @@ html.m-mode body {
   padding: 0 28px;
   border: 0;
   border-radius: 999px;
-  background: #fff;
-  color: #08080c !important;
+  background: var(--pill);
+  color: var(--pill-ink) !important;
   font-size: calc(19px * var(--ts, 1)) !important;
   font-weight: 700 !important;
   text-decoration: none;
@@ -139,7 +139,7 @@ html.m-mode body {
   position: absolute;
   inset: -3px;
   border-radius: inherit;
-  background: conic-gradient(from var(--a, 0deg), #17bccf, #4645aa, #7a6bff, #4645aa, #17bccf);
+  background: conic-gradient(from var(--a, 0deg), var(--cyan), var(--violet), var(--violet-2), var(--violet), var(--cyan));
   z-index: -1;
   animation: m-spin 6s linear infinite;
 }
@@ -148,7 +148,7 @@ html.m-mode body {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: #fff;
+  background: var(--pill);
   z-index: -1;
 }
 .m-cta:disabled {
@@ -168,8 +168,8 @@ html.m-mode body {
   padding: 0 20px;
   border: 0;
   border-radius: 999px;
-  background: #1d1d26;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.12);
   font-weight: 700 !important;
   text-decoration: none;
   cursor: pointer;
@@ -182,26 +182,26 @@ html.m-mode body {
   min-height: 44px;
   border: 0;
   background: none;
-  color: #5de1ee !important;
+  color: var(--cyan-2) !important;
   font-weight: 700 !important;
   cursor: pointer;
   justify-self: center;
 }
 .m-hint {
   margin: 0;
-  color: #b9b9c9;
+  color: var(--ink-2);
   line-height: 1.5;
   font-size: calc(15px * var(--ts, 1));
 }
 .m-error {
   margin: 0;
-  color: #ff8a9d;
+  color: var(--bad);
   font-weight: 600;
   line-height: 1.45;
 }
 .m-ok {
   margin: 0;
-  color: #5de1ee;
+  color: var(--cyan-2);
   font-weight: 700;
 }
 .m-section {
@@ -220,7 +220,7 @@ html.m-mode body {
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #5de1ee;
+  color: var(--cyan-2);
 }
 .m-list {
   display: grid;
@@ -234,7 +234,7 @@ html.m-mode body {
   padding: 0 18px;
   border: 0;
   border-radius: 20px;
-  background: #14141b;
+  background: var(--panel);
   text-align: start;
   cursor: pointer;
 }
@@ -247,7 +247,7 @@ html.m-mode body {
   font-weight: 600;
 }
 .m-row small {
-  color: #8f8fa6;
+  color: var(--muted);
 }
 .m-foot {
   margin-top: auto;
@@ -263,7 +263,7 @@ html.m-mode body {
   gap: 10px;
   padding: 18px;
   border-radius: 22px;
-  background: #14141b;
+  background: var(--panel);
 }
 .m-progress-row {
   display: flex;
@@ -278,14 +278,14 @@ html.m-mode body {
 .m-bar {
   height: 8px;
   border-radius: 999px;
-  background: #1d1d26;
+  background: var(--panel-2);
   overflow: hidden;
 }
 .m-bar i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #17bccf, #7a6bff);
+  background: linear-gradient(90deg, var(--cyan), var(--violet-2));
   transition: width 0.3s;
 }
 .m-app .spin {
@@ -349,7 +349,7 @@ html.m-mode body {
   margin: 10px 0 0;
   padding: 4px;
   border-radius: 999px;
-  background: #14141b;
+  background: var(--panel);
 }
 .m-tabs button {
   display: grid;
@@ -360,14 +360,14 @@ html.m-mode body {
   border: 0;
   border-radius: 999px;
   background: none;
-  color: #b9b9c9;
+  color: var(--ink-2);
   font-size: calc(13px * var(--ts, 1));
   font-weight: 700;
   cursor: pointer;
 }
 .m-tabs button[aria-selected='true'] {
-  background: #fff;
-  color: #08080c;
+  background: var(--pill);
+  color: var(--pill-ink);
 }
 .m-body {
   flex: 1;
@@ -383,7 +383,7 @@ html.m-mode body {
   display: grid;
   gap: 6px;
   font-weight: 600;
-  color: #b9b9c9;
+  color: var(--ink-2);
   font-size: calc(15px * var(--ts, 1));
 }
 .m-app select {
@@ -392,9 +392,9 @@ html.m-mode body {
   padding: 0 16px;
   border: 0;
   border-radius: 16px;
-  background: #1d1d26;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.1);
+  color: var(--ink);
   font-size: calc(16px * var(--ts, 1));
 }
 .m-inline {
@@ -414,10 +414,10 @@ html.m-mode body {
   gap: 10px;
   padding: 10px 14px;
   border-radius: 16px;
-  background: #14141b;
+  background: var(--panel);
 }
 .m-line small {
-  color: #5de1ee;
+  color: var(--cyan-2);
   font-family: 'JetBrains Mono', monospace;
   font-size: calc(13px * var(--ts, 1));
   padding-top: 5px;
@@ -437,7 +437,7 @@ html.m-mode body {
   padding: 2px 0;
 }
 .m-line:focus-within {
-  box-shadow: inset 0 0 0 1.5px #17bccf;
+  box-shadow: inset 0 0 0 1.5px var(--cyan);
 }
 .m-grid {
   display: grid;
@@ -452,12 +452,12 @@ html.m-mode body {
   padding: 14px 8px;
   border: 0;
   border-radius: 20px;
-  background: linear-gradient(160deg, #2a2a58, #14141b);
+  background: linear-gradient(160deg, #2a2a58, var(--panel));
   cursor: pointer;
   position: relative;
 }
 .m-tile small {
-  color: #b9b9c9;
+  color: var(--ink-2);
   font-weight: 600;
 }
 .m-tile .spin {
@@ -480,14 +480,14 @@ html.m-mode body {
   padding: 0 18px;
   border: 0;
   border-radius: 18px;
-  background: #14141b;
+  background: var(--panel);
   text-align: start;
   font-weight: 600;
   cursor: pointer;
 }
 .m-choice[aria-checked='true'] {
-  box-shadow: inset 0 0 0 2px #17bccf;
-  background: rgba(23, 188, 207, 0.1);
+  box-shadow: inset 0 0 0 2px var(--cyan);
+  background: rgba(var(--c1), 0.1);
 }
 .m-done {
   display: grid;
@@ -497,7 +497,7 @@ html.m-mode body {
   text-align: center;
 }
 .m-done > svg {
-  color: #5de1ee;
+  color: var(--cyan-2);
 }
 .m-done h3 {
   margin: 0;
@@ -509,7 +509,7 @@ html.m-mode body {
   flex-direction: column;
   border-radius: 22px;
   overflow: hidden;
-  background: #14141b;
+  background: var(--panel);
 }
 .m-agent > * {
   flex: 1;
@@ -526,7 +526,7 @@ html.m-mode body {
   bottom: calc(16px + env(safe-area-inset-bottom));
   padding: 14px 18px;
   border-radius: 18px;
-  background: #1d1d26;
+  background: var(--panel-2);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
   font-weight: 600;
   z-index: 50;
@@ -558,6 +558,84 @@ html.m-mode body {
   min-width: 0;
 }
 .m-row-auto {
-  color: #5de1ee;
+  color: var(--cyan-2);
   flex: none;
+}
+/* One player: the controls under the picture, with a line to drag. The floating ones over it repeated them. */
+.m-stage .stage-hud {
+  display: none !important;
+}
+.m-scrub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px;
+  font-size: calc(14px * var(--ts, 1));
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.m-scrub input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  touch-action: none;
+}
+.m-scrub input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cyan) var(--p, 0%), rgba(var(--w), 0.2) var(--p, 0%));
+}
+.m-scrub input::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cyan) var(--p, 0%), rgba(var(--w), 0.2) var(--p, 0%));
+}
+.m-scrub input::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: var(--pill);
+}
+.m-scrub input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pill);
+}
+.m-more {
+  justify-content: center;
+}
+.m-app .err-note,
+.m-app .ready-note {
+  margin-block: 0 14px;
+}
+.m-top .m-chip > svg + span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* The time is on the line below. */
+.m-stage .transport > .timecode {
+  display: none;
+}
+.m-stage .transport {
+  flex-wrap: nowrap;
+}
+.m-stage .transport-buttons {
+  flex: 1 1 auto;
+}
+.m-stage .transport-end {
+  flex: none;
+}
+/* A phone has its own volume keys. */
+.m-stage .vol-ctl {
+  display: none;
 }

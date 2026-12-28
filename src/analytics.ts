@@ -113,6 +113,15 @@ function target(el: Element | null): { id: string; el: string } | null {
   return { id: tracked || `${area ? `${area} ` : ''}${kind}`, el: kind };
 }
 
+/** The screen a press belongs to: one heat map each. */
+export function screenNow() {
+  const d = document.querySelector('[role="dialog"][aria-modal="true"]');
+  if (d) return `window:${[...d.classList].find((c) => !['dialog', 'wide'].includes(c)) || 'other'}`.slice(0, 40);
+  if (document.querySelector('.m-app')) return document.querySelector('.m-project') ? 'phone-video' : 'phone-home';
+  if (document.querySelector('.home')) return 'home';
+  return document.querySelector('.app.simple') ? 'simple' : 'full';
+}
+
 /** Clicks, rage clicks, screens, errors and leaving: wired once at start. */
 export function startAnalytics() {
   if (consent() === 'yes') void loadExperiments();
@@ -121,8 +130,15 @@ export function startAnalytics() {
     'click',
     (e) => {
       const tg = target(e.target as Element);
-      if (!tg) return;
-      track('click', tg);
+      // Where on the screen, in percent, and on which screen: the heat map (docs/PRIVACY.md). Never what is there.
+      const at = { x: Math.round((e.clientX / innerWidth) * 100), y: Math.round((e.clientY / innerHeight) * 100), on: screenNow() };
+      if (!tg) {
+        // A press on something that does nothing: the person thought it was a button.
+        const el = e.target as Element;
+        if (e.detail > 0 && !el.closest('input, textarea, [contenteditable], .stage-area, .timeline, .scrim > :not(.dialog)')) track('dead_click', { ...at, el: `${el.tagName.toLowerCase()}${el.classList[0] ? `.${el.classList[0]}` : ''}` });
+        return;
+      }
+      track('click', { ...tg, ...at });
       // Three clicks on the same thing within a second: something is not answering.
       const now = Date.now();
       last = tg.id === last.id && now - last.t < 1000 ? { id: tg.id, t: now, n: last.n + 1 } : { id: tg.id, t: now, n: 1 };

@@ -8,6 +8,8 @@ import { UsageInsights } from './UsageInsights';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { actions } from '../actions';
 import { clientId } from '../api';
+import { ErrorNote } from '../components/ErrorNote';
+import { Members } from '../components/Members';
 import { NewProjectDialog } from '../components/NewProject';
 import { useT } from '../i18n';
 import { flushSave, useStore } from '../store';
@@ -82,11 +84,11 @@ const shape = (w: number, h: number) => {
   return `${w}×${h}`;
 };
 
-export function Dashboard({ onClose, onOpen }: { onClose: () => void; onOpen?: (id: string) => void }) {
+export function Dashboard({ onClose, onOpen, initialTab = 'projects' }: { /** The side menu's "Customers" opens there. */ initialTab?: 'projects' | 'clients'; onClose: () => void; onOpen?: (id: string) => void }) {
   const { isHe } = useT();
   const L = (h: string, e: string) => (isHe ? h : e);
   const current = useStore((s) => s.project?.id);
-  const [tab, setTab] = useState<'projects' | 'clients' | 'analytics' | 'users'>('projects');
+  const [tab, setTab] = useState<'projects' | 'clients' | 'analytics' | 'users'>(initialTab);
   /** The customers (server/pro/clients.ts), a project filter by customer, and the onboarding (new or edit). */
   const [clients, setClients] = useState<ClientView[] | null>(null);
   const [clientFilter, setClientFilter] = useState('');
@@ -212,7 +214,7 @@ export function Dashboard({ onClose, onOpen }: { onClose: () => void; onOpen?: (
       <div className="dialog wide reel-wizard dashboard" role="dialog" aria-modal="true" aria-label={L('הפרויקטים שלי', 'My projects')}>
         <header>
           <h2>
-            <LayoutDashboard size={20} /> {L('הפרויקטים שלי', 'My projects')} <span className="pro-badge">PRO</span>
+            <LayoutDashboard size={20} /> {tab === 'clients' ? L('לקוחות', 'Customers') : L('הפרויקטים שלי', 'My projects')} <span className="pro-badge">PRO</span>
           </h2>
           <button className="icon-btn sm" onClick={onClose} aria-label={L('סגירה', 'Close')}>
             <X size={18} />
@@ -229,7 +231,7 @@ export function Dashboard({ onClose, onOpen }: { onClose: () => void; onOpen?: (
               {clients ? ` · ${clients.length}` : ''}
             </button>
             <button role="tab" aria-selected={tab === 'analytics'} className={tab === 'analytics' ? 'active' : ''} onClick={() => setTab('analytics')}>
-              <BarChart3 size={15} /> {L('טוקנים ועלויות', 'Tokens and costs')}
+              <BarChart3 size={15} /> {L('עלויות', 'Costs')}
             </button>
             <button role="tab" aria-selected={tab === 'users'} className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>
               <Activity size={15} /> {L('משתמשים ושימוש', 'Users and usage')}
@@ -279,7 +281,7 @@ export function Dashboard({ onClose, onOpen }: { onClose: () => void; onOpen?: (
             </div>
           )}
         </div>
-        {err && <p className="hint warn">{err}</p>}
+        {err && <ErrorNote error={err} />}
         {tab === 'users' && <UsageInsights />}
 
         {tab === 'projects' && (
@@ -387,6 +389,7 @@ export function Dashboard({ onClose, onOpen }: { onClose: () => void; onOpen?: (
                 </article>
               ))}
             </div>
+            <Members />
           </>
         )}
 

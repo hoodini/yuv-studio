@@ -16,21 +16,23 @@ export interface A11y {
 
 /** The sizes offered: compact, regular (the default: 10% over the original design), large, very large. */
 export const TEXT_SIZES = [1, 1.1, 1.25, 1.45] as const;
-const DEFAULT: A11y = { text: 1.1, contrast: false, calm: false, big: false };
+/** Any size between these: the slider in the panel. Under 1 text would go below 13 px. */
+export const TEXT_RANGE = [1, 1.7] as const;
+export const DEFAULT_A11Y: A11y = { text: 1.1, contrast: false, calm: false, big: false };
 const KEY = 'studio.a11y';
 
 export function loadA11y(): A11y {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || '{}');
     return {
-      text: TEXT_SIZES.includes(v.text) ? v.text : DEFAULT.text,
+      text: v.text >= TEXT_RANGE[0] && v.text <= TEXT_RANGE[1] ? Number(v.text) : DEFAULT_A11Y.text,
       // The system's own settings are the starting point until the person chooses.
       contrast: typeof v.contrast === 'boolean' ? v.contrast : matchMedia('(prefers-contrast: more)').matches,
       calm: typeof v.calm === 'boolean' ? v.calm : matchMedia('(prefers-reduced-motion: reduce)').matches,
       big: v.big === true,
     };
   } catch {
-    return { ...DEFAULT };
+    return { ...DEFAULT_A11Y };
   }
 }
 

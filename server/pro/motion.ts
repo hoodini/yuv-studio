@@ -51,15 +51,19 @@ function parseJson(answer: string): any {
 /** The fonts the drawings may use, embedded (the page loads nothing from outside). */
 function fontFaces() {
   const base = path.join(process.cwd(), 'node_modules', '@fontsource');
-  const faces: [string, number, string][] = [
+  const HE = 'U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F';
+  const LATIN = 'U+0000-00FF,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+20AC';
+  const faces: [string, number, string, string?][] = [
     ['Assistant', 800, 'assistant/files/assistant-hebrew-800-normal.woff2'],
     ['Assistant', 800, 'assistant/files/assistant-latin-800-normal.woff2'],
     ['Assistant', 700, 'assistant/files/assistant-hebrew-700-normal.woff2'],
-    ['Karantina', 700, 'karantina/files/karantina-hebrew-700-normal.woff2'],
+    ['Karantina', 700, 'karantina/files/karantina-hebrew-700-normal.woff2', HE],
+    ['Karantina', 700, 'karantina/files/karantina-latin-700-normal.woff2', LATIN],
+    ['Anton', 400, 'anton/files/anton-latin-400-normal.woff2'],
   ];
   return faces
     .filter(([, , f]) => fs.existsSync(path.join(base, f)))
-    .map(([family, weight, f]) => `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(base, f)).toString('base64')}) format('woff2');}`)
+    .map(([family, weight, f, range]) => `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(base, f)).toString('base64')}) format('woff2');${range ? `unicode-range:${range};` : ''}}`)
     .join('\n');
 }
 
@@ -112,7 +116,7 @@ async function writeCode(idea: MotionIdea, lang: string, calm: boolean, notes = 
 }
 
 /** Draw every frame of the code in a sealed page; returns the PNG frames' folder and a review image (JPEG, base64). */
-export async function drawFrames(code: string, P: Palette, dur: number, W = MOTION_W, H = MOTION_H) {
+export async function drawFrames(code: string, P: Palette, dur: number, W = MOTION_W, H = MOTION_H, o: { maxMs?: number; onFrame?: (done: number, total: number) => void } = {}) {
   const frames = path.join(DIRS.tmp, uid('mot_'));
   fs.mkdirSync(frames, { recursive: true });
   // The code is the model's (and the model read a transcript), so it runs sealed: Chrome's own sandbox on (no
@@ -128,7 +132,7 @@ export async function drawFrames(code: string, P: Palette, dur: number, W = MOTI
     ignoreDefaultArgs: ['--disable-popup-blocking'],
     args: ['--disable-gpu', '--force-color-profile=srgb', '--disable-extensions', '--proxy-server=http://127.0.0.1:9', '--proxy-bypass-list=<-loopback>', '--host-resolver-rules=MAP * ~NOTFOUND', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--block-new-web-contents'],
   });
-  const deadline = setTimeout(() => browser.process()?.kill('SIGKILL'), 90_000);
+  const deadline = setTimeout(() => browser.process()?.kill('SIGKILL'), o.maxMs ?? 90_000);
   try {
     const page = await browser.newPage();
     browser.on('targetcreated', (t) => {
@@ -144,7 +148,8 @@ export async function drawFrames(code: string, P: Palette, dur: number, W = MOTI
     await page.evaluate(async () => {
       await (document as any).fonts.load('800 40px Assistant');
       await (document as any).fonts.load('700 40px Assistant');
-      await (document as any).fonts.load('700 40px Karantina');
+      await (document as any).fonts.load('700 40px Karantina', 'אב 12');
+      await (document as any).fonts.load('400 40px Anton');
     });
     const ok = await page.evaluate((src: string) => {
       // No way out of the page from the drawing code.
@@ -208,6 +213,7 @@ export async function drawFrames(code: string, P: Palette, dur: number, W = MOTI
       if (r.empty && t > 0.6 && t < dur - 0.6) blank++;
       if (r.jpg) review = r.jpg;
       fs.writeFileSync(path.join(frames, `${String(i).padStart(4, '0')}.png`), Buffer.from(r.png, 'base64'));
+      o.onFrame?.(i + 1, n);
     }
     if (blank > n * 0.3) throw new Error('the drawing is empty most of the time');
     return { frames, review };

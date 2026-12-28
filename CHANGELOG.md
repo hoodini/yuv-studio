@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+**Words that land**
+
+- **Title → Words that land:** press up to six words of what is being said, and they land in sculpted metal exactly as they are said; the last one bursts out big. Gold, silver, the brand's colours or any colour. It plays in the panel before you add it, keeps clear of the logo, and takes a few seconds, with no AI and no cost.
+- **The captions that say the same words step aside** and come back exactly when the effect is removed there. Words, colour and place can be changed later.
+- For agents: `add_word_effect` and `remove_word_effect`.
+
+**An editor you can find your way in**
+
+- **Every everyday tool by its everyday name**, beside the video in the simple view: ask the AI, cut, captions, title, music, my files, narration, free footage, logo. Nothing switches the view behind your back.
+- **Cut in plain words:** remove the beginning, the end, a part from the middle, or all the silences. Undo is a button at the top.
+- **A larger video, and sizes you can pull:** drag the corner of the picture, the bars between the parts, or the edge of the menu. "Enlarge" clears everything aside in one press. A panel used to stop at a quarter of the window however far it was dragged.
+- **Music** starts with a song from the computer or a free one; it held short effects only.
+- **Heat maps** in Users and usage: where people press on each screen, and where they press and nothing happens.
+
+**Yours to use: colours, text size, and everything the usability test found**
+
+- **Personalise:** interface colours (six sets, or any two of your own, always kept readable), a black, graphite, night-blue or light page, text size on a slider, the interface font, language, and which editor opens first. In the side menu, live, kept in the browser, one press back to the defaults. The video itself never changes.
+- **Customers with a private entrance:** each customer signs in with their own link (or their Cloudflare Access email) and sees only their own videos. See docs/REMOTE.md.
+- **Errors in plain words**, with the button that fixes them. The technical text is under "Details".
+- **What is missing is said first:** the home screen says when AI or transcription is not connected, and connects it in one small window.
+- **Uploads:** the browser warns before you leave, and after a reload the studio says what came in and takes the rest. A damaged file leaves no empty project.
+- **Clips from a talk** gives clips, also from a short recording; the edit step is ticked only after an edit; captions have a button in the simple view; projects are deleted from the home screen.
+- **On the phone:** one player with a line to drag, and failures where you can see them.
+- **Export works with ffmpeg 6** (Ubuntu 24.04), where it always failed.
+- **On a laptop** the settings panel fits and the preview is larger. First visit follows the browser's language.
+
 **Agents that see, and work sent to them and back**
 
 - **Eyes:** `look_at_video` and `look_at_media` give an AI agent pictures of the finished frame, so it checks its own work. The built-in assistant has them too.

@@ -1,9 +1,11 @@
 // PRO: the publishing center. Connect the networks (directly, with your own developer apps), set what happens after
 // you approve a clip (the default accounts and timing: the anchor), pair the Telegram bot, and follow the queue.
 // Nothing is ever published without approval.
-import { Bot, Check, Clock, ExternalLink, Link2, Loader2, Plus, RotateCcw, Send, Trash2, X } from 'lucide-react';
+import { Bot, Check, Clock, Download, ExternalLink, Link2, Loader2, Plus, RotateCcw, Send, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { projectDuration } from '../../shared/types';
+import { PostLinks } from '../components/PostLinks';
+import { ErrorNote } from '../components/ErrorNote';
 import { useT } from '../i18n';
 import { useStore } from '../store';
 import { ApproveBox } from './ApproveBox';
@@ -47,12 +49,12 @@ function AppSetup({ network, he, onSaved }: { network: string; he: boolean; onSa
       <button className="pill strong" onClick={() => void save()} disabled={!id || !secret}>
         <Check size={15} /> {L('שמירה (מוצפן במחשב שלך)', 'Save (encrypted on your computer)')}
       </button>
-      {err && <p className="hint warn">{err}</p>}
+      {err && <ErrorNote error={err} />}
     </div>
   );
 }
 
-export function PublishCenter({ onClose }: { onClose: () => void }) {
+export function PublishCenter({ onClose, onDownload }: { onClose: () => void; /** Save the open video as a file. */ onDownload?: () => void }) {
   const { isHe } = useT();
   const L = (h: string, e: string) => (isHe ? h : e);
   const [s, setS] = useState<PublishState | null>(null);
@@ -89,6 +91,8 @@ export function PublishCenter({ onClose }: { onClose: () => void }) {
     }
   };
   if (!s || !bot || !rules) return null;
+  /** Somewhere real to post to, or posts already in the queue. */
+  const connected = s.accounts.length > 0 || s.posts.length > 0;
   const ST = isHe ? STATUS_HE : STATUS_EN;
   const DAYS = isHe ? DAYS_HE : DAYS_EN;
   const label = (id: string) => s.accounts.find((a) => a.id === id)?.label || id;
@@ -104,12 +108,34 @@ export function PublishCenter({ onClose }: { onClose: () => void }) {
             <X size={18} />
           </button>
         </header>
+        {!connected && (
+          // Posting by itself needs an app of your own at each network: hours of a developer's work. Until then,
+          // the way that works today comes first, and the setup waits below.
+          <section className="pc-this">
+            <h3>{L('להוריד ולהעלות לרשתות', 'Download it and upload it')}</h3>
+            {onDownload && open && projectDuration(open) > 0 ? (
+              <>
+                <p className="hint" dir="auto">
+                  {open.name}
+                </p>
+                <button className="pill strong" onClick={onDownload}>
+                  <Download size={16} /> {L('להוריד את הסרטון', 'Download the video')}
+                </button>
+              </>
+            ) : (
+              <p className="hint">{L('פותחים סרטון, ושומרים אותו מהכפתור "ייצוא" (בטלפון: "שמירה ושיתוף").', 'Open a video and save it with "Export" (on a phone: "Save & share").')}</p>
+            )}
+            <PostLinks />
+          </section>
+        )}
+        <details className="pc-auto" open={connected || undefined}>
+          <summary>{connected ? L('פרסום ותזמון מהסטודיו', 'Posting and scheduling from the studio') : L('מתקדם: פרסום ותזמון ישר מהסטודיו (דורש הגדרה של מפתח)', 'Advanced: posting and scheduling straight from the studio (needs a developer to set up)')}</summary>
         <p className="pc-rule">
           <Check size={15} /> {L('שום דבר לא מתפרסם בלי האישור שלך. אחרי שאישרת, ברירת המחדל שלמטה מחליטה לאן ומתי. אם אין ברירת מחדל, תישאל.', 'Nothing is published without your approval. Once you approve, the defaults below decide where and when. Without defaults, you are asked.')}
         </p>
-        {err && <p className="hint warn">{err}</p>}
+        {err && <ErrorNote error={err} />}
 
-        {open && projectDuration(open) > 0 && (
+        {connected && open && projectDuration(open) > 0 && (
           // The video that is open: the center only had accounts, defaults and the queue, and no way to say "post
           // this one, on Thursday at nine". Approving here goes through the same approval as a ready clip.
           <section className="pc-this">
@@ -355,6 +381,7 @@ export function PublishCenter({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         </section>
+        </details>
       </div>
     </div>
   );

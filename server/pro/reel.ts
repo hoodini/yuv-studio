@@ -16,6 +16,7 @@ import { clipEnd, uid } from '../../shared/types';
 import { completeText, modelSeesImages, textModel } from '../agent';
 import { FFMPEG, assetCache, importAsset, run } from '../media';
 import { voiceConfig } from '../settings';
+import { currentMember } from '../who';
 import { brandWatermark } from '../brands';
 import { BEAT, ensureBeat } from './beat';
 import { type BrollOut, gatherBroll } from './broll';
@@ -498,6 +499,8 @@ export async function checkNarration(kind: ReelOptions['narration']['voice'], la
 }
 
 async function pickVoice(kind: ReelOptions['narration']['voice'], lang: Lang): Promise<string> {
+  // "My voice" is the owner's cloned voice: a customer never speaks in it.
+  if (currentMember() && kind === 'mine') throw Object.assign(new Error('No voice of your own is set. Choose (or clone) your voice in the Voice tab first, or pick a male or female voice.'), { status: 400 });
   if (kind === 'mine') {
     const id = voiceConfig().voiceId;
     if (!id) throw Object.assign(new Error('No voice of your own is set. Choose (or clone) your voice in the Voice tab first, or pick a male or female voice.'), { status: 400 });

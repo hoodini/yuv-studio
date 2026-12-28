@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Job, Project } from '../shared/types';
 import { uid } from '../shared/types';
+import { currentMember, type Member } from './who';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Always absolute: a relative STUDIO_DATA (like ./data in .env.example) is read from the studio folder, and paths
@@ -26,13 +27,40 @@ bus.setMaxListeners(200);
 const cache = new Map<string, Project>();
 const file = (id: string) => path.join(DIRS.projects, `${id.replace(/[^\w-]/g, '')}.json`);
 
-export function loadProject(id: string): Project {
+const notFound = (id: string) => Object.assign(new Error(`Project not found: ${id}`), { status: 404 });
+function read(id: string): Project {
   const hit = cache.get(id);
   if (hit) return hit;
-  if (!fs.existsSync(file(id))) throw Object.assign(new Error(`Project not found: ${id}`), { status: 404 });
+  if (!fs.existsSync(file(id))) throw notFound(id);
   const p = JSON.parse(fs.readFileSync(file(id), 'utf8')) as Project;
   cache.set(id, p);
   return p;
+}
+/** The owner sees every project; a customer sees theirs. Another customer's reads as one that does not exist. */
+const mayOpen = (p: { owner?: string }, m: Member | null) => !m || p.owner === m.id;
+
+export function loadProject(id: string): Project {
+  const p = read(id);
+  if (!mayOpen(p, currentMember())) throw notFound(id);
+  return p;
+}
+/** May this customer (null = the owner) follow what happens to this project? Never throws. */
+export function mayFollow(id: string, m: Member | null) {
+  if (!m) return true;
+  try {
+    return mayOpen(read(id), m);
+  } catch {
+    return false;
+  }
+}
+/** Give a project to a customer, or take it back (null). */
+export function assignProject(id: string, member: string | null) {
+  const p = { ...read(id) };
+  if (member) p.owner = member;
+  else delete p.owner;
+  cache.set(id, p);
+  fs.writeFileSync(file(id) + '.tmp', JSON.stringify(p));
+  fs.renameSync(file(id) + '.tmp', file(id));
 }
 
 /** A frame size or rate as a number in a sane range (a project arrives over REST and MCP as it was sent). */
@@ -49,6 +77,14 @@ export function saveProject(p: Project, origin = 'server') {
   p.fps = sized(p.fps, 30, 1, 120);
   // A name is a label, not a document: a 10 MB name made every project list 10 MB.
   p.name = String(p.name ?? '').slice(0, 200) || 'Untitled';
+  // Whose it is never comes from the data being saved: a stored project keeps its owner, a new one belongs to whoever
+  // is asking (a copy the owner makes of a customer's project stays with that customer).
+  const stored = cache.get(p.id) || (fs.existsSync(file(p.id)) ? read(p.id) : undefined);
+  const me = currentMember();
+  if (stored && !mayOpen(stored, me)) throw notFound(p.id);
+  const owner = stored ? stored.owner : me ? me.id : p.owner;
+  if (owner) p.owner = owner;
+  else delete p.owner;
   p.rev = (p.rev || 0) + 1;
   p.updatedAt = new Date().toISOString();
   cache.set(p.id, p);
@@ -75,7 +111,7 @@ export function listProjects() {
     .map((f) => {
       try {
         const p = loadProject(f.slice(0, -5));
-        return { id: p.id, name: p.name, width: p.width, height: p.height, fps: p.fps, updatedAt: p.updatedAt, clips: p.tracks.reduce((n, t) => n + t.clips.length, 0) };
+        return { id: p.id, owner: p.owner, name: p.name, width: p.width, height: p.height, fps: p.fps, updatedAt: p.updatedAt, clips: p.tracks.reduce((n, t) => n + t.clips.length, 0) };
       } catch {
         return null;
       }
@@ -85,6 +121,7 @@ export function listProjects() {
 }
 
 export function deleteProject(id: string) {
+  if (currentMember()) loadProject(id);
   cache.delete(id);
   fs.rmSync(file(id), { force: true });
 }
@@ -97,6 +134,8 @@ export const jobScope: { run: <T>(job: Job, fn: () => T) => T } = { run: (_job, 
 
 export function startJob(kind: Job['kind'], projectId: string, run: (update: (progress: number, message?: string) => void, job: Job) => Promise<any>): Job {
   const job: Job = { id: uid('j_'), kind, projectId, status: 'running', progress: 0, message: '', createdAt: new Date().toISOString() };
+  const me = currentMember();
+  if (me) job.owner = me.id;
   jobs.set(job.id, job);
   let lastEmit = 0;
   const update = (progress: number, message?: string) => {

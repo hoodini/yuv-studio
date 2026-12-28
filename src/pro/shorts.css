@@ -54,11 +54,11 @@
   font-size: calc(14px * var(--ts, 1));
   font-weight: 600;
   color: var(--muted);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--w), 0.04);
 }
 .sw-steps li.now {
-  color: #fff;
-  background: rgba(23, 188, 207, 0.14);
+  color: var(--ink);
+  background: rgba(var(--c1), 0.14);
 }
 .sw-steps li.done {
   color: var(--cyan-2);
@@ -102,7 +102,7 @@
   padding: 12px;
   border-radius: 22px;
   background: var(--panel-2, #1d1d26);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.07);
   min-width: 0;
 }
 .sw-cover {
@@ -134,7 +134,7 @@
   text-align: center;
   font-weight: 800;
   font-size: calc(13px * var(--ts, 1));
-  background: linear-gradient(160deg, rgba(23, 188, 207, 0.25), rgba(122, 107, 255, 0.25));
+  background: linear-gradient(160deg, rgba(var(--c1), 0.25), rgba(var(--c2b), 0.25));
 }
 .sw-num,
 .sw-dur {
@@ -142,7 +142,7 @@
   top: 6px;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(8, 8, 12, 0.75);
+  background: rgba(var(--k), 0.75);
   font: 700 calc(13px * var(--ts, 1))/1.2 Inter, sans-serif;
 }
 .sw-num {
@@ -166,7 +166,7 @@
 .sw-hook {
   margin: 0;
   font-size: calc(15px * var(--ts, 1));
-  color: #fff;
+  color: var(--ink);
   font-style: italic;
 }
 .sw-body .hint {
@@ -189,14 +189,14 @@
   font-size: calc(13px * var(--ts, 1));
   font-weight: 700;
   color: var(--cyan-2);
-  background: rgba(23, 188, 207, 0.12);
+  background: rgba(var(--c1), 0.12);
 }
 .sw-post {
   display: grid;
   gap: 4px;
   padding: 10px 12px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--w), 0.04);
 }
 .sw-post p {
   margin: 0;

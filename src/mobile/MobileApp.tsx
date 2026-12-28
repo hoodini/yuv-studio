@@ -2,8 +2,13 @@
 // it is transcribed and captioned (optionally translated), you fix the text, pick a look, and export for Reels,
 // TikTok, Shorts or YouTube, then download or share. The AI agent chat is one tab away. The heavy work runs on the
 // computer that hosts the studio; the phone is the remote.
+import { guardLeave } from '../actions';
 import { A11yButton } from '../components/A11yPanel';
-import { ArrowLeft, Bot, Captions, Check, Download, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, Monitor, Palette, Plus, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { ErrorNote } from '../components/ErrorNote';
+import { ReadyNote } from '../components/Setup';
+import { useMe } from '../me';
+import { playback, usePlayhead } from '../playback';
+import { ArrowLeft, Bot, Captions, Check, ChevronDown, Download, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, Monitor, Palette, Plus, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS } from '../../shared/presets';
 import type { Job, Project } from '../../shared/types';
@@ -29,7 +34,7 @@ const S = {
   cancel: { he: 'ביטול', en: 'Cancel' },
   captions: { he: 'כתוביות', en: 'Captions' },
   style: { he: 'עיצוב', en: 'Style' },
-  agent: { he: 'סוכן AI', en: 'AI agent' },
+  agent: { he: 'לבקש מה-AI', en: 'Ask the AI' },
   export: { he: 'שמירה ושיתוף', en: 'Save & share' },
   speech: { he: 'שפת הדיבור', en: 'Spoken language' },
   auto: { he: 'זיהוי אוטומטי', en: 'Detect' },
@@ -62,7 +67,6 @@ const S = {
   downloadAgain: { he: 'הורדה שוב', en: 'Download again' },
   share: { he: 'שיתוף (וואטסאפ ועוד)', en: 'Share (WhatsApp and more)' },
   fullEditor: { he: 'לעורך המלא', en: 'Full editor' },
-  failed: { he: 'משהו נכשל', en: 'Something failed' },
   sharedAsk: { he: 'לערוך את הסרטון ששיתפתם?', en: 'Edit the video you shared?' },
   sharedYes: { he: 'העלאה ועריכה', en: 'Upload and edit' },
   pickedAsk: { he: 'זה הסרטון להעלות?', en: 'Upload this video?' },
@@ -206,6 +210,8 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [list, setList] = useState<{ id: string; name: string; updatedAt: string; clips: number }[] | null>(null);
   const [up, setUp] = useState<{ label: string; value: number } | null>(null);
   const [error, setError] = useState('');
+  const owner = useMe((s) => s.owner);
+  const [more, setMore] = useState(false);
   /** A file picked from the gallery or shared to the studio: shown first, uploaded only after a tap. */
   const [pending, setPending] = useState<{ file: File; from: 'pick' | 'share' } | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -251,18 +257,29 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const start = async (file: File) => {
     setError('');
     abort.current = new AbortController();
+    const free = guardLeave();
+    let made = '';
     try {
       setUp({ label: t('uploading'), value: 0 });
       const name = file.name.replace(/\.[^.]+$/, '').slice(0, 60) || t('newVideo');
-      const p = await api.create(name);
+      const taken = new Set((list || []).map((x) => x.name));
+      let title = name;
+      for (let n = 2; taken.has(title); n++) title = `${name} ${n}`;
+      const p = await api.create(title);
+      made = p.id;
       const a = await uploadChunked(p.id, file, (sent, total) => setUp({ label: `${t('uploading')} · ${(sent / 1048576).toFixed(0)} / ${(total / 1048576).toFixed(0)} MB`, value: sent / total }), abort.current.signal);
+      made = '';
       setUp({ label: t('preparing'), value: 1 });
       await api.op(p.id, 'add_clip', { assetId: a.id });
       setUp(null);
       onOpen(p.id);
     } catch (e: any) {
       setUp(null);
+      // A file that did not come in leaves no empty project behind.
+      if (made) await api.remove(made).catch(() => {});
       if (e.message !== 'Cancelled') setError(String(e.message || e));
+    } finally {
+      free();
     }
   };
 
@@ -285,12 +302,14 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
           <b>YUV.AI</b>
           <span>STUDIO</span>
         </div>
-        <A11yButton className="m-chip" />
+        <A11yButton className="m-chip" phone />
         <button className="m-chip" onClick={() => useStore.setState({ lang: he ? 'en' : 'he' })} aria-label="Language">
           {he ? 'EN' : 'עב'}
         </button>
       </header>
 
+      {error && <ErrorNote error={error} jump />}
+      {pro && <ReadyNote />}
       <section className="m-hero">
         <input
           ref={input}
@@ -351,24 +370,29 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
                 <Sparkles size={20} /> {he ? 'סרטון אוטומטי מכמה קליפים' : 'Auto reel from many clips'}
               </button>
             )}
-            {pro?.PublishCenter && (
+            {pro && owner && (
+              // What a first video does not need waits behind one row.
+              <button className="m-link m-more" onClick={() => setMore(!more)} aria-expanded={more}>
+                {he ? 'עוד: פרסום, תוצאות ועלויות' : 'More: publishing, results and costs'} <ChevronDown size={18} className={`nav-more${more ? ' open' : ''}`} />
+              </button>
+            )}
+            {more && pro?.PublishCenter && (
               <button className="m-cta m-reel" onClick={() => setPublishing(true)}>
                 <Send size={20} /> {he ? 'מרכז הפרסום' : 'Publishing center'}
               </button>
             )}
-            {pro?.Results && (
+            {more && pro?.Results && (
               <button className="m-cta m-reel" data-track="m.results" onClick={() => setResults(true)}>
                 <TrendingUp size={20} /> {he ? 'תוצאות' : 'Results'}
               </button>
             )}
-            {pro?.Dashboard && (
+            {more && pro?.Dashboard && (
               <button className="m-cta m-reel" onClick={() => setDashboard(true)}>
-                <LayoutDashboard size={20} /> {he ? 'פרויקטים, עלויות וטוקנים' : 'Projects, costs and tokens'}
+                <LayoutDashboard size={20} /> {he ? 'פרויקטים, לקוחות ועלויות' : 'Projects, customers and costs'}
               </button>
             )}
           </>
         )}
-        {error && <p className="m-error" dir="auto">{t('failed')}: {error}</p>}
       </section>
 
       <section className="m-section">
@@ -468,6 +492,7 @@ function CaptionsPanel({ project }: { project: Project }) {
   if (busy) return <Progress label={busy.label} value={busy.value} />;
   return (
     <div className="m-panel">
+      {error && <ErrorNote error={error} jump />}
       {!track ? (
         <>
           <label className="m-field">
@@ -531,7 +556,6 @@ function CaptionsPanel({ project }: { project: Project }) {
         </>
       )}
       {note && <p className="m-ok">{note}</p>}
-      {error && <p className="m-error" dir="auto">{t('failed')}: {error}</p>}
     </div>
   );
 }
@@ -662,6 +686,7 @@ function ExportPanel({ project }: { project: Project }) {
   if (busy) return <Progress label={busy.label} value={busy.value} />;
   return (
     <div className="m-panel">
+      {error && <ErrorNote error={error} onRetry={() => void go()} jump />}
       {done ? (
         <div className="m-done">
           <Check size={28} />
@@ -709,7 +734,38 @@ function ExportPanel({ project }: { project: Project }) {
           </button>
         </>
       )}
-      {error && <p className="m-error" dir="auto">{t('failed')}: {error}</p>}
+    </div>
+  );
+}
+
+/** Drag to any moment of the video. The phone had play and pause only. */
+function Scrubber({ project }: { project: Project }) {
+  const { he } = useL();
+  const t = usePlayhead();
+  const end = projectDuration(project);
+  const was = useRef(false);
+  const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  if (!end) return null;
+  return (
+    <div className="m-scrub" dir="ltr">
+      <span>{fmt(Math.min(t, end))}</span>
+      <input
+        type="range"
+        min={0}
+        max={end}
+        step={0.05}
+        value={Math.min(t, end)}
+        aria-label={he ? 'המקום בסרטון' : 'Place in the video'}
+        aria-valuetext={`${fmt(t)} / ${fmt(end)}`}
+        style={{ ['--p' as any]: `${(Math.min(t, end) / end) * 100}%` }}
+        onPointerDown={() => {
+          was.current = playback.playing;
+          playback.pause();
+        }}
+        onPointerUp={() => was.current && playback.play()}
+        onChange={(e) => playback.seek(Number(e.target.value))}
+      />
+      <span>{fmt(end)}</span>
     </div>
   );
 }
@@ -747,6 +803,7 @@ function ProjectScreen({ onBack }: { onBack: () => void }) {
       <div className="m-stage">
         <Stage />
       </div>
+      <Scrubber project={project} />
       {pro && raw && (
         <button className="m-cta m-reel m-auto" onClick={() => setAuto(true)}>
           <Sparkles size={20} /> {he ? `ערוך לי את ${media === 1 ? 'הסרטון' : `${media} הקבצים`}` : `Edit ${media === 1 ? 'it' : `the ${media} files`} for me`}

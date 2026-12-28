@@ -112,3 +112,17 @@ A page on your site (for example an AI Labs page) can simply link to `https://st
 - Requests whose `Host` is not on the allowed list are refused, and so are requests sent by other websites.
 - The connection is encrypted by Cloudflare up to the tunnel; the last hop is inside your PC.
 - This is built for one person. There are no user accounts and no per-project permissions.
+
+## Customers with their own entrance
+
+By default everyone who signs in is the owner and sees everything. To let a customer in, open **Customers** in the side menu (from the studio's internet address) and choose **Open one**. You get a personal link; it is shown once. The customer opens it and sees their own videos only.
+
+- **What a customer can do:** make projects, upload, edit, caption, use the assistant and export, in their own projects.
+- **What a customer never sees:** your projects or another customer's, keys and settings, costs, publishing, your voice, your brand kits other than the one you tied to them.
+- **Give them an existing project:** the three dots on its card at home, then "Belongs to".
+- **A new link** closes the old one and signs out their browsers. **Closing the entrance** keeps their projects with you.
+- **The usage is on your account:** a customer's AI and transcription run on the services you connected.
+
+With **Cloudflare Access**, add the customer's email to their entrance: they are recognised by it, with no link. **Important:** anyone your Access policy lets in who is not listed as a customer is treated as the owner. Set `STUDIO_OWNER_EMAILS=you@example.com` so that only the addresses in it are owners, and everyone else must be a customer.
+
+The logins are in `data/members.json` (a hash of each code, never the code). The rules are in `server/who.ts`, and `npm run test:members` tries every way across.

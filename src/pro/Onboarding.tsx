@@ -2,6 +2,7 @@
 // logo and where it sits, their colours and captions, their social accounts, and their end slide. A live 9:16 preview
 // shows the result as they choose. After it, every video uploaded for them comes out in this look
 // (server/pro/clients.ts). Also edits an existing customer.
+import { ErrorNote } from '../components/ErrorNote';
 import { Check, ChevronLeft, ChevronRight, ImagePlus, Loader2, UserPlus, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { track } from '../analytics';
@@ -263,7 +264,7 @@ export function Onboarding({ client, onClose, onDone }: { client?: ClientView | 
                 {client?.look && client.look.from !== 'onboarding' && <p className="hint">{L('ללקוח יש עיצוב ששמרת מפרויקט, והוא נשאר. השינויים כאן חלים על הלוגו, הצבעים ושקף הסיום.', 'This customer has a look you saved from a project, and it stays. Changes here apply to the logo, colours and end slide.')}</p>}
               </>
             )}
-            {error && <p className="error">{error}</p>}
+            {error && <ErrorNote error={error} />}
           </div>
 
           <div className="ob-preview" aria-hidden="true" style={{ ['--ob-primary' as any]: primary, ['--ob-dark' as any]: dark, ['--ob-hl' as any]: caption.highlight, ['--ob-hlt' as any]: caption.text }}>

@@ -29,6 +29,25 @@ export function run(cmd: string, args: string[], opts: { onStdout?: (s: string) 
   });
 }
 
+let graphFlag: Promise<string[]> | null = null;
+/**
+ * How this ffmpeg reads a long filter graph from a file. From 7.0 it is "-/filter_complex FILE"; before it,
+ * "-filter_complex_script FILE" (removed in 8). Asked once: Ubuntu 24.04 still ships 6.1.1, where every export failed.
+ */
+export async function graphArgs(file: string): Promise<string[]> {
+  graphFlag ??= run(FFMPEG, ['-hide_banner', '-version']).then(({ stdout }) => {
+    const v = /version\s+n?(\d+)\.(\d+)/.exec(stdout.toString());
+    // A build without a release number (a nightly) is a new one.
+    return v && Number(v[1]) < 7 ? ['-filter_complex_script'] : ['-/filter_complex'];
+  });
+  try {
+    return [...(await graphFlag), file];
+  } catch (e) {
+    graphFlag = null;
+    throw e;
+  }
+}
+
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif']);
 const AUDIO_EXT = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.opus', '.wma']);
 const BROWSER_VIDEO = new Set(['h264', 'vp8', 'vp9', 'av1']);

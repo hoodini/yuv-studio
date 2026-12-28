@@ -9,6 +9,7 @@ import { api, thumbUrl } from '../api';
 import { loadFonts } from '../fonts';
 import { useT } from '../i18n';
 import { playback } from '../playback';
+import { openTool } from '../tools';
 import { pro } from '../proSlot';
 import { useStore } from '../store';
 import { AgentTab } from './AgentTab';
@@ -17,6 +18,7 @@ import { CaptionsTab } from './CaptionsTab';
 import { FontsBox } from './FontsBox';
 import { SmartTab } from './SmartTab';
 import { StockTab } from './StockTab';
+import { CutTab } from './CutTab';
 import { VoiceTab } from './VoiceTab';
 
 /** A small live rendering of a text style, drawn with the real renderer. */
@@ -63,7 +65,7 @@ function MediaTab() {
     setBusy(false);
   };
   // Newest first: what was just uploaded is on top (the project keeps them in the order they came in).
-  const assets = project.assets.filter((a) => !a.name.startsWith('SFX · ')).reverse();
+  const assets = project.assets.filter((a) => !a.name.startsWith('SFX · ') && !a.words).reverse();
   return (
     <div className="tab-body">
       <button className="drop" onClick={() => input.current?.click()} disabled={busy}>
@@ -143,6 +145,7 @@ function TextTab() {
   const brand = useStore((s) => s.project?.brand);
   return (
     <div className="tab-body">
+      {pro?.WordEffect && <pro.WordEffect />}
       <p className="hint">{brand ? (isHe ? `הכותרות במראה של "${brand.name}"` : `Titles in the look of "${brand.name}"`) : t('titlesHint')}</p>
       <div className="preset-grid">
         {TITLE_PRESETS.map((p) => (
@@ -157,11 +160,53 @@ function TextTab() {
   );
 }
 
+/** Music, first: people who look for a song open this tab, and it held short effects only. */
+function Music2() {
+  const { isHe } = useT();
+  const L = (he: string, en: string) => (isHe ? he : en);
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <section className="music-ways">
+      <h4>{L('מוזיקה', 'Music')}</h4>
+      <button className="cut-act" onClick={() => input.current?.click()}>
+        <Upload size={22} />
+        <span>
+          <b>{L('שיר מהמחשב', 'A song from the computer')}</b>
+          <small>{L('נכנס לסרטון מההתחלה', 'Goes into the video from the start')}</small>
+        </span>
+      </button>
+      <button className="cut-act" onClick={() => openTool('stock', 'audio')}>
+        <Music size={22} />
+        <span>
+          <b>{L('מוזיקה חינם', 'Free music')}</b>
+          <small>{L('חיפוש במאגר שמותר להשתמש בו', 'Search a library you may use')}</small>
+        </span>
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept="audio/*"
+        hidden
+        onChange={async (e) => {
+          const files = [...(e.target.files || [])];
+          e.target.value = '';
+          const was = new Set(useStore.getState().project?.assets.map((a) => a.id));
+          const empty = !useStore.getState().project?.tracks.some((x) => x.clips.length);
+          if (!files.length || !(await actions.upload(files)).added || empty) return;
+          for (const a of useStore.getState().project!.assets) if (!was.has(a.id)) actions.addAsset(a.id, { start: 0 });
+        }}
+      />
+    </section>
+  );
+}
+
 function SoundsTab() {
   const { t, isHe } = useT();
   const play = (id: string) => void new Audio(`/sfx/${id}.wav`).play().catch(() => {});
   return (
     <div className="tab-body">
+      <Music2 />
+      <h4>{isHe ? 'אפקטים קצרים' : 'Short effects'}</h4>
       <p className="hint">{t('sfxHint')}</p>
       {SFX_GROUPS.map((g) => (
         <section key={g.id} className="sfx-group">
@@ -186,15 +231,16 @@ function SoundsTab() {
 }
 
 const TABS = [
-  { id: 'agent', icon: Bot, C: AgentTab },
+  // In the order the work goes: what I have, words on it, sound, more footage, then the look and the automatic tools.
   { id: 'media', icon: Film, C: MediaTab },
-  { id: 'stock', icon: Clapperboard, C: StockTab },
-  { id: 'text', icon: Type, C: TextTab },
   { id: 'captions', icon: Captions, C: CaptionsTab },
-  { id: 'smart', icon: Sparkles, C: SmartTab },
-  { id: 'brand', icon: Palette, C: BrandTab },
-  { id: 'voice', icon: Mic, C: VoiceTab },
+  { id: 'text', icon: Type, C: TextTab },
   { id: 'sounds', icon: Music, C: SoundsTab },
+  { id: 'voice', icon: Mic, C: VoiceTab },
+  { id: 'stock', icon: Clapperboard, C: StockTab },
+  { id: 'brand', icon: Palette, C: BrandTab },
+  { id: 'smart', icon: Sparkles, C: SmartTab },
+  { id: 'agent', icon: Bot, C: AgentTab },
 ];
 
 /** `only`: show just that tab, with no tab bar (the simple view docks the assistant alone beside the video). */
@@ -204,7 +250,8 @@ export function LeftPanel({ only }: { only?: string } = {}) {
   const setTab = (id: string) => (useStore.getState().set({ leftTab: id }), localStorage.setItem('studio.leftTab', id));
   // the agent tab's chat survives switching tabs: it is hidden, not unmounted
   const { t } = useT();
-  const Body = (TABS.find((x) => x.id === tab) || TABS[1]).C;
+  // Cutting has its own panel in the simple view; in the full editor it is on the timeline.
+  const Body = tab === 'cut' ? CutTab : (TABS.find((x) => x.id === tab) || TABS[0]).C;
   return (
     <aside className={`panel left-panel${only ? ' docked' : ''}`} aria-label={only === 'agent' ? t('agent') : undefined}>
       <div className="tabs" role="tablist" hidden={!!only}>

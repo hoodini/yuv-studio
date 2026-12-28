@@ -1,0 +1,42 @@
+// The simple view's tools: every everyday thing to do to a video, by its everyday name, always on the screen. The name
+// opens its panel beside the video, and the view stays as it is. (Until now the simple view offered the assistant
+// only: cutting, a title, music and a logo were found in the full editor, which most people never opened.)
+import { Bot, Captions, Clapperboard, Film, Mic, Music, Palette, Scissors, SlidersHorizontal, Sparkles, Type } from 'lucide-react';
+import type { ComponentType } from 'react';
+import { useT } from '../i18n';
+import { useStore } from '../store';
+import { Inspector } from './Inspector';
+import { LeftPanel } from './LeftPanel';
+
+export const TOOLS: { id: string; icon: ComponentType<{ size?: number }>; he: string; en: string }[] = [
+  { id: 'agent', icon: Bot, he: 'לבקש מה-AI', en: 'Ask the AI' },
+  { id: 'cut', icon: Scissors, he: 'לחתוך', en: 'Cut' },
+  { id: 'captions', icon: Captions, he: 'כתוביות', en: 'Captions' },
+  { id: 'text', icon: Type, he: 'כותרת', en: 'Title' },
+  { id: 'sounds', icon: Music, he: 'מוזיקה', en: 'Music' },
+  { id: 'media', icon: Film, he: 'הקבצים שלי', en: 'My files' },
+  { id: 'voice', icon: Mic, he: 'קריינות', en: 'Narration' },
+  { id: 'stock', icon: Clapperboard, he: 'צילומים חינם', en: 'Free footage' },
+  { id: 'brand', icon: Palette, he: 'לוגו ומיתוג', en: 'Logo and brand' },
+  { id: 'smart', icon: Sparkles, he: 'שיפורים', en: 'Auto fixes' },
+];
+
+export function ToolDock({ tool, onTool }: { tool: string; onTool: (id: string) => void }) {
+  const { isHe } = useT();
+  const chosen = useStore((s) => s.selection.length === 1);
+  const items = chosen ? [{ id: 'edit', icon: SlidersHorizontal, he: 'מה שנבחר', en: 'Selected' }, ...TOOLS] : TOOLS;
+  const now = tool === 'edit' && !chosen ? 'agent' : tool;
+  return (
+    <div className="dock">
+      {now === 'edit' ? <Inspector /> : <LeftPanel only={now} />}
+      <nav className="dock-rail" aria-label={isHe ? 'מה עושים לסרטון' : 'What to do to the video'}>
+        {items.map(({ id, icon: Icon, he, en }) => (
+          <button key={id} data-track={`tool.${id}`} aria-pressed={now === id} className={now === id ? 'active' : ''} onClick={() => onTool(id)}>
+            <Icon size={22} />
+            <span>{isHe ? he : en}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}

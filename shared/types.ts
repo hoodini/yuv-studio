@@ -27,6 +27,21 @@ export interface Asset {
   broll?: string;
   /** When it came into the project (ISO). Older assets have none: their place in the list is their order. */
   addedAt?: string;
+  /** Words that land (shared/wordEffect.ts): what it was made of, to change it, and what it replaced, to put it back. */
+  words?: WordEffectInfo;
+}
+
+export interface WordEffectInfo {
+  /** The words with their times from the start of the clip. */
+  list: Word[];
+  color: string;
+  place: 'auto' | 'top' | 'middle' | 'bottom';
+  sounds: boolean;
+  hideCaptions: boolean;
+  /** The effect's own sound clips. */
+  soundClips: string[];
+  /** Captions taken out (or shortened) while it plays, as they were; `start` counts from the start of the clip. */
+  captions: { trackId: string; clip: Clip }[];
 }
 
 /** How a video layer mixes with what is under it. `screen` keeps the light (light leaks, dust, flares on black). */
@@ -231,6 +246,8 @@ export interface Project {
   layout?: string;
   /** The frame size was chosen on purpose: the first video dropped in does not change it. */
   sizeLocked?: boolean;
+  /** The customer it belongs to (server/members.ts); absent = the studio's owner. Set by the server only. */
+  owner?: string;
   rev: number;
   createdAt: string;
   updatedAt: string;
@@ -245,6 +262,8 @@ export interface Job {
   message: string;
   result?: any;
   error?: string;
+  /** The customer who started it, if any. */
+  owner?: string;
   createdAt: string;
 }
 

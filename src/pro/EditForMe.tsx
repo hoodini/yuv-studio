@@ -7,7 +7,10 @@ import { Onboarding } from './Onboarding';
 import { useEffect, useRef, useState } from 'react';
 import { track } from '../analytics';
 import { askRating } from '../RateEdit';
+import { ErrorNote } from '../components/ErrorNote';
+import { ReadyNote } from '../components/Setup';
 import { useT } from '../i18n';
+import { useMe, useReady } from '../me';
 import { useStore } from '../store';
 import './editforme.css';
 
@@ -55,7 +58,7 @@ const req = async (method: string, url: string, body?: any) => {
   return j;
 };
 
-export function EditForMe({ projectId, initialContext, initialShape, autoStart, onClose, onDone }: { projectId: string; /** Written on the home screen. */ initialContext?: string; initialShape?: '9:16' | '16:9'; /** Run at once when the project has no media (a video from the prompt alone). */ autoStart?: boolean; onClose: () => void; onDone: (r: EditDone) => void }) {
+export function EditForMe({ projectId, initialContext, initialShape, autoStart, want: asked, onClose, onDone }: { projectId: string; /** Chosen on the home screen: one video, or clips from a talk. */ want?: 'reel' | 'clips'; /** Written on the home screen. */ initialContext?: string; initialShape?: '9:16' | '16:9'; /** Run at once when the project has no media (a video from the prompt alone). */ autoStart?: boolean; onClose: () => void; onDone: (r: EditDone) => void }) {
   const { isHe } = useT();
   const L = (he: string, en: string) => (isHe ? he : en);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -71,6 +74,11 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   const [styleId, setStyleId] = useState<string | null>(null);
   const style = styles.find((s) => s.id === styleId);
   const followName = follow ?? (typeof style?.house.follow === 'string' ? style.house.follow : taste?.follow ? taste.creator : '');
+  /** What to make, when the person chooses it rather than taking the suggestion. */
+  const [want, setWant] = useState<'reel' | 'clips' | undefined>(asked);
+  const [voiceReady, setVoiceReady] = useState(false);
+  const owner = useMe((s) => s.owner);
+  const ready = useReady((s) => s.ready);
   const [tasteOpen, setTasteOpen] = useState(false);
   /** The onboarding of a new customer, opened from the customer row. */
   const [onboard, setOnboard] = useState(false);
@@ -78,11 +86,11 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
-    req('GET', `/api/projects/${projectId}/pro/auto`)
-      .then((r) => (setPlan(r.plan), setTaste(r.taste), setStyles(r.styles || []), setStyleId(r.styleId || null)))
+    req('GET', `/api/projects/${projectId}/pro/auto${want ? `?want=${want}` : ''}`)
+      .then((r) => (setPlan(r.plan), setTaste(r.taste), setVoiceReady(!!r.voiceReady), setStyles(r.styles || []), setStyleId((x) => x || r.styleId || null)))
       .catch((e) => setError(String(e.message || e)));
     return () => void (live.current = false);
-  }, [projectId]);
+  }, [projectId, want]);
 
   /** Set the chosen style's end slide from a file; it is used from the next edit on. */
   const uploadOutro = async (f?: File) => {
@@ -116,7 +124,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
     const t0 = Date.now();
     track('auto_edit_start', { plan: String(plan?.kind || ''), styled: !!styleId, aspect });
     try {
-      const job = await req('POST', `/api/projects/${projectId}/pro/auto`, { context: context.trim(), aspect, ui: isHe ? 'he' : 'en', follow: followName.trim(), ...(styleId ? { brandId: styleId } : {}), ...(initialContext !== undefined ? { inPlace: true } : {}) });
+      const job = await req('POST', `/api/projects/${projectId}/pro/auto`, { context: context.trim(), aspect, ui: isHe ? 'he' : 'en', follow: followName.trim(), ...(want ? { want } : {}), ...(styleId ? { brandId: styleId } : {}), ...(initialContext !== undefined ? { inPlace: true } : {}) });
       for (;;) {
         const j = await req('GET', `/api/jobs/${job.id}?wait=1`);
         if (!live.current) return;
@@ -139,13 +147,15 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   };
 
   const fromPrompt = plan?.kind === 'prompt';
+  /** It cannot work yet: the note above the button says what to connect, before the wait and not after it. */
+  const missing = !!ready && (!ready.ai || (!ready.transcription && !ready.checking && (plan?.kind === 'clips' || plan?.kind === 'polish')));
   // From the home screen with only a prompt: nothing to choose, so it starts as soon as the plan says "from a prompt".
   useEffect(() => {
-    if (autoStart && !started.current && plan?.kind === 'prompt' && context.trim().length >= 12) {
+    if (autoStart && !started.current && plan?.kind === 'prompt' && ready?.ai && context.trim().length >= 12) {
       started.current = true;
       void go();
     }
-  }, [plan]);
+  }, [plan, ready]);
 
   const what = fromPrompt ? L('סרטון מפרומפט', 'A video from a prompt') : plan?.kind === 'reel' ? L('סרטון אחד מהיר עם סיפור', 'One fast story video') : plan?.kind === 'clips' ? L('קליפים מוכנים לפרסום', 'Clips ready to post') : L('קליף אחד מלוטש', 'One polished clip');
   return (
@@ -167,10 +177,20 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
             <div className="efm-plan">
               <strong>{what}</strong>
               <p>{isHe ? plan.why.he : plan.why.en}</p>
+              {plan.media.videos > 0 && (
+                <div className="chip-row wrap" role="radiogroup" aria-label={L('מה לעשות מזה', 'What to make of it')}>
+                  <button role="radio" aria-checked={plan.kind === 'reel'} className={`chip-btn${plan.kind === 'reel' ? ' active' : ''}`} onClick={() => setWant('reel')}>
+                    {L('סרטון אחד מהכול', 'One video of it all')}
+                  </button>
+                  <button role="radio" aria-checked={plan.kind !== 'reel'} className={`chip-btn${plan.kind !== 'reel' ? ' active' : ''}`} onClick={() => setWant('clips')}>
+                    {L('קליפים מהדיבור', 'Clips from the talk')}
+                  </button>
+                </div>
+              )}
               {taste && (
                 <p className="hint">
                   {[
-                    (plan.kind === 'reel' || fromPrompt) && (taste.narration === 'mine' ? L('בקול שלך', 'in your voice') : taste.narration === 'record' ? L('תסריט להקלטה שלך', 'a script for you to record') : L('בלי קריינות', 'no narration')),
+                    (plan.kind === 'reel' || fromPrompt) && (taste.narration === 'mine' && voiceReady ? L('בקול שלך', 'in your voice') : taste.narration === 'record' ? L('תסריט להקלטה שלך', 'a script for you to record') : L('בלי קריינות', 'no narration')),
                     taste.music === 'compose' ? L('מוזיקה מולחנת', 'composed music') : taste.music === 'beat' ? L('ביט', 'a beat') : L('בלי מוזיקה', 'no music'),
                     (style?.house.fx || taste.fx) === 'full' ? L('אפקטים מלאים', 'full effects') : (style?.house.fx || taste.fx) === 'light' ? L('אפקטים עדינים', 'light effects') : L('בלי אפקטים', 'no effects'),
                     style ? L(`הלוגו והעיצוב של ${style.name}`, `${style.name}'s logo and look`) : taste.logo && L('לוגו', 'logo'),
@@ -179,10 +199,12 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
                   ]
                     .filter(Boolean)
                     .join(' · ')}
-                  {' · '}
-                  <button className="linkish" onClick={() => setTasteOpen(true)}>
-                    {L('הטעם שלי', 'My taste')}
-                  </button>
+                  {owner && ' · '}
+                  {owner && (
+                    <button className="linkish" onClick={() => setTasteOpen(true)}>
+                      {L('הטעם שלי', 'My taste')}
+                    </button>
+                  )}
                 </p>
               )}
             </div>
@@ -196,11 +218,13 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
                       <span dir="auto">{s.name}</span>
                     </button>
                   ))}
-                  <button className="chip-btn" onClick={() => setOnboard(true)}>
-                    <UserPlus size={15} /> {L('לקוח חדש', 'New customer')}
-                  </button>
+                  {owner && (
+                    <button className="chip-btn" onClick={() => setOnboard(true)}>
+                      <UserPlus size={15} /> {L('לקוח חדש', 'New customer')}
+                    </button>
+                  )}
                 </div>
-                {style && (
+                {style && owner && (
                   <div className="efm-outro">
                     {style.outroUrl ? style.outroKind === 'video' ? <video src={style.outroUrl} muted playsInline /> : <img src={style.outroUrl} alt="" /> : null}
                     <span>{style.outroUrl ? L('שקף הסיום הקבוע של הסגנון, נוסף לכל סרטון', "The style's fixed end slide, added to every video") : L('אין שקף סיום קבוע. אפשר להעלות תמונה או סרטון קצר, והוא יתווסף לכל סרטון בסגנון הזה', 'No fixed end slide. Upload an image or a short video and it is added to every video in this style')}</span>
@@ -210,7 +234,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
                     </label>
                   </div>
                 )}
-                {style && (
+                {style && owner && (
                   <div className="efm-outro">
                     <span>
                       {style.lookFrom
@@ -242,9 +266,9 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
                 16:9 · {L('יוטיוב', 'YouTube')}
               </button>
             </div>
-            {error && <p className="error">{error}</p>}
+            {error ? <ErrorNote error={error} onRetry={() => void go()} jump /> : <ReadyNote need={plan.kind === 'reel' || fromPrompt ? ['ai'] : ['transcription', 'ai']} />}
             <div className="cta-wrap">
-              <button className="cta" disabled={fromPrompt && context.trim().length < 12} onClick={() => void go()}>
+              <button className="cta" disabled={(fromPrompt && context.trim().length < 12) || missing} onClick={() => void go()}>
                 <Sparkles size={20} /> {L('לערוך', 'Edit it')}
               </button>
             </div>
@@ -259,7 +283,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
           </div>
         )}
         {tasteOpen && taste && <TasteEditor taste={taste} onSaved={(t) => (setTaste(t), setTasteOpen(false))} onCancel={() => setTasteOpen(false)} />}
-        {!plan && error && <p className="error">{error}</p>}
+        {!plan && error && <ErrorNote error={error} />}
       </div>
       {onboard && (
         <Onboarding

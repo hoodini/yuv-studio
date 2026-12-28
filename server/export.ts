@@ -1,4 +1,5 @@
 import { BLEND_MODES } from '../shared/ops';
+import { currentMember, memberPrefix } from './who';
 import type { BlendMode } from '../shared/types';
 // Export: one ffmpeg run builds the whole timeline. Video and image layers are stacked with overlay
 // filters, audio is mixed, and the text layer comes from pictures rendered in headless Chrome with
@@ -12,7 +13,7 @@ import { EXPORT_PRESETS } from '../shared/presets';
 import { overlaySegments, textBands } from '../shared/renderText';
 import type { Clip, Ease, Keyframe, Project, Transition } from '../shared/types';
 import { audioFades, clipEnd, projectDuration, uid } from '../shared/types';
-import { FFMPEG, hasNvenc, run } from './media';
+import { FFMPEG, graphArgs, hasNvenc, run } from './media';
 import { DIRS } from './store';
 
 export interface ExportOpts {
@@ -558,7 +559,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
     const list = path.join(work, 'graph.txt');
     fs.writeFileSync(list, filters.join(';\n'));
     try {
-      const r = await run(FFMPEG, ['-hide_banner', '-v', 'error', ...inputs, '-/filter_complex', list, '-map', '[vout]', '-frames:v', '1', '-c:v', 'mjpeg', '-pix_fmt', 'yuvj420p', '-q:v', '4', '-f', 'image2pipe', '-'], { binary: true });
+      const r = await run(FFMPEG, ['-hide_banner', '-v', 'error', ...inputs, ...(await graphArgs(list)), '-map', '[vout]', '-frames:v', '1', '-c:v', 'mjpeg', '-pix_fmt', 'yuvj420p', '-q:v', '4', '-f', 'image2pipe', '-'], { binary: true });
       still.jpeg = r.stdout;
     } finally {
       fs.rmSync(work, { recursive: true, force: true });
@@ -572,7 +573,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const safe = (opts.filename || p.name || 'export').replace(/[^\w\u0590-\u05FF.-]+/g, '_').replace(/\.mp4$/i, '') || 'export';
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 13);
   // The platform goes into the name, and a file never replaces another (several exports can finish in one minute).
-  const base0 = `${safe}${preset ? `-${preset.id}` : ''}-${stamp}`;
+  const base0 = `${memberPrefix(currentMember())}${safe}${preset ? `-${preset.id}` : ''}-${stamp}`;
   let outFile = path.join(DIRS.exports, `${base0}.mp4`);
   for (let i = 2; fs.existsSync(outFile); i++) outFile = path.join(DIRS.exports, `${base0}-${i}.mp4`);
   const q = opts.quality || 'high';
@@ -584,7 +585,7 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const a = Math.max(0, opts.start ?? 0);
   const b = Math.min(D, opts.end ?? D);
   const span = Math.max(1 / fps, b - a);
-  const args = ['-hide_banner', '-v', 'error', '-progress', 'pipe:1', ...inputs, '-/filter_complex', graph, '-map', '[vout]', '-map', '[aout]', ...(a > 0 ? ['-ss', n(a)] : []), '-t', n(span), '-r', String(fps), ...codec, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-y', outFile];
+  const args = ['-hide_banner', '-v', 'error', '-progress', 'pipe:1', ...inputs, ...(await graphArgs(graph)), '-map', '[vout]', '-map', '[aout]', ...(a > 0 ? ['-ss', n(a)] : []), '-t', n(span), '-r', String(fps), ...codec, '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-y', outFile];
   const base = textList ? 0.15 : 0;
   update(base, 'Encoding');
   try {

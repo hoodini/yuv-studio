@@ -25,7 +25,7 @@ import { downloadMedia } from './fetchUrl';
 import { assetCache, buildThumbs, getPeaks, importAsset, mediaExt, thumbTime, run, FFMPEG } from './media';
 import { createMcp } from './mcp';
 import { ensureSfx, sfxPath } from './sfx';
-import { DATA, DIRS, ROOT, bus, deleteProject, jobs, listProjects, loadProject, mutate, saveProject, startJob } from './store';
+import { DATA, DIRS, ROOT, bus, deleteProject, jobs, listProjects, loadProject, mutate, saveProject, startJob, assignProject, mayFollow } from './store';
 import { assignments as abAssignments, experiments as listExperiments, forget as forgetEvents, ingest as ingestEvents, ingestHome as ingestHomeEvents, readEvents, saveExperiment } from './analytics';
 import { summarize as summarizeEvents } from './insights';
 import { loadSettings, publicSettings, saveSettings } from './settings';
@@ -34,6 +34,8 @@ import type { Lang } from './transcribe';
 import { cloneVoice, listVoices, speak, voicePreview } from './voice';
 import { autoReframe, enhanceVoice, findShorts, makeShort, removeBackground } from './smart';
 import { cutRanges, findFillers, wordCutRanges } from '../shared/smart';
+import { createMember, listMembers, memberByCode, memberByEmail, memberById, removeMember, renewMember, seen } from './members';
+import { actAs, currentMember, memberFile, memberMay, type Member } from './who';
 
 const PORT = Number(process.env.PORT || 5177);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -127,24 +129,41 @@ const failed = (req: express.Request) => {
 const SESSION_AGE = 30 * 24 * 3600 * 1000;
 const SESSION_FILE = path.join(DATA, 'sessions.json');
 const hash = (v: string) => crypto.createHash('sha256').update(v).digest('hex');
-/** sha256(session id) -> expiry. Only hashes are stored, so the file is useless to someone who reads it. */
-let sessions: Record<string, number> = {};
+/** sha256(session id) -> expiry, and the customer it belongs to (none = the owner). Only hashes are stored, so the file is useless to someone who reads it. */
+interface Session {
+  exp: number;
+  member?: string;
+}
+let sessions: Record<string, Session> = {};
 /** Sessions belong to the token that opened them: change STUDIO_TOKEN and every old session is gone. */
 const TOKEN_MARK = hash(`yuv-studio-session:${TOKEN}`);
 const saveSessions = () => fs.writeFileSync(SESSION_FILE, JSON.stringify({ token: TOKEN_MARK, sessions }));
 try {
   const saved = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8'));
-  if (TOKEN && saved.token === TOKEN_MARK) sessions = saved.sessions || {};
+  // Sessions saved before customers had logins are plain expiry numbers: the owner's.
+  if (TOKEN && saved.token === TOKEN_MARK) sessions = Object.fromEntries(Object.entries(saved.sessions || {}).map(([k, v]: [string, any]) => [k, typeof v === 'number' ? { exp: v } : v]));
   else saveSessions();
 } catch {}
-function newSession(age = SESSION_AGE) {
+function newSession(age = SESSION_AGE, member?: Member | null) {
   const id = crypto.randomBytes(32).toString('base64url');
-  const live = Object.entries(sessions).filter(([, exp]) => exp > Date.now()).sort((x, y) => y[1] - x[1]).slice(0, 19);
-  sessions = Object.fromEntries([...live, [hash(id), Date.now() + Math.min(age, SESSION_AGE)]]);
+  // Twenty open browsers for each person: a customer signing in often never signs the owner out.
+  const open = Object.entries(sessions).filter(([, s]) => s.exp > Date.now()).sort((x, y) => y[1].exp - x[1].exp);
+  const mine = open.filter(([, s]) => s.member === member?.id).slice(0, 19);
+  sessions = Object.fromEntries([...open.filter(([, s]) => s.member !== member?.id), ...mine, [hash(id), { exp: Date.now() + Math.min(age, SESSION_AGE), ...(member ? { member: member.id } : {}) }]]);
   saveSessions();
   return id;
 }
-const validSession = (id: string) => !!id && (sessions[hash(id)] || 0) > Date.now();
+/** Who this browser signed in as: undefined = nobody, null = the owner. A removed customer's session is nobody's. */
+function sessionWho(id: string): Member | null | undefined {
+  const s = id ? sessions[hash(id)] : undefined;
+  if (!s || s.exp <= Date.now()) return undefined;
+  return s.member ? memberById(s.member) || undefined : null;
+}
+const validSession = (id: string) => sessionWho(id) !== undefined;
+const endSessionsOf = (member: string) => {
+  sessions = Object.fromEntries(Object.entries(sessions).filter(([, s]) => s.member !== member));
+  saveSessions();
+};
 
 // Cloudflare Access in front of the public address. Access signs in the visitor (e.g. a one-time code to an allowed
 // email) and adds a signed JWT to every request it lets through. A valid one stands in for the token, so there is
@@ -153,6 +172,10 @@ const validSession = (id: string) => !!id && (sessions[hash(id)] || 0) > Date.no
 const ACCESS_TEAM = (process.env.STUDIO_ACCESS_TEAM || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '').toLowerCase();
 const ACCESS_AUD = process.env.STUDIO_ACCESS_AUD || '';
 const ACCESS_EMAILS = (process.env.STUDIO_ACCESS_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+/** Who is the owner among the people Access lets in. Unset: everyone who is not a customer in server/members.ts. */
+const OWNER_EMAILS = (process.env.STUDIO_OWNER_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+/** An Access user as a customer, as the owner (null), or as nobody (undefined: let in by Access, unknown here). */
+const accessWho = (user: string): Member | null | undefined => memberByEmail(user) || (OWNER_EMAILS.length && !OWNER_EMAILS.includes(user) ? undefined : null);
 let accessCerts: { keys: any[]; at: number } = { keys: [], at: 0 };
 async function accessKeys(refresh = false) {
   if (refresh || !accessCerts.keys.length || Date.now() - accessCerts.at > 3600e3) {
@@ -216,8 +239,11 @@ const appPage = (file: string) => withTags(file, HEAD_TAGS);
 /** The home page keeps its own title and description and gets the same preview card, under its own address. */
 const homePage = (file: string) => withTags(file, previewTags('/home/'));
 
+// A customer's personal link is /login#CODE: what follows the # stays in the browser, so it is in no request line and
+// no log. It is taken out of the address and sent like a typed code.
+const LINK_LOGIN = `<script>var c=decodeURIComponent(location.hash.slice(1));if(/^[\\w-]{24,64}$/.test(c)){history.replaceState(null,'','/login');var f=document.getElementById('f');f.token.value=c;f.submit()}</script>`;
 const loginPage = (msg = '') =>
-  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08080C"><title>YUV.AI Studio</title>${HEAD_TAGS}<body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:Inter,system-ui,sans-serif;color:#fff;background:radial-gradient(900px 520px at 85% 0%,rgba(23,188,207,.22),transparent 65%),radial-gradient(900px 600px at 10% 100%,rgba(70,69,170,.4),transparent 65%),#08080C"><form method="post" action="/login" style="background:#14141B;padding:36px 40px;border-radius:16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);display:grid;gap:18px;width:min(400px,88vw)"><a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit"><img src="/brand/mark-128.png" alt="" width="34" height="34"><strong style="font-size:15px;letter-spacing:.22em">YUV.AI</strong><span style="font-size:12px;font-weight:700;letter-spacing:.26em;color:#5DE1EE">STUDIO</span></a><label style="display:grid;gap:8px;font-size:14px;color:#B9B9C9">Access token<input name="token" type="password" autocomplete="current-password" autofocus required style="font:inherit;font-size:16px;color:#fff;padding:13px 18px;border-radius:999px;border:0;background:#1D1D26;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);outline-color:#17BCCF"></label>${msg ? `<span style="color:#E08BE4;font-weight:600">${msg}</span>` : ''}<button style="font:inherit;font-weight:600;font-size:17px;min-height:54px;border:0;border-radius:999px;background:#fff;color:#08080C;cursor:pointer">Open the studio</button></form></body></html>`;
+  `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08080C"><title>YUV.AI Studio</title>${HEAD_TAGS}<body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:Assistant,Inter,system-ui,sans-serif;color:#fff;background:radial-gradient(900px 520px at 85% 0%,rgba(23,188,207,.22),transparent 65%),radial-gradient(900px 600px at 10% 100%,rgba(70,69,170,.4),transparent 65%),#08080C"><form method="post" action="/login" id="f" style="background:#14141B;padding:36px 40px;border-radius:16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);display:grid;gap:18px;width:min(400px,88vw)"><a href="/" dir="ltr" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit"><img src="/brand/mark-128.png" alt="" width="34" height="34"><strong style="font-size:15px;letter-spacing:.22em">YUV.AI</strong><span style="font-size:12px;font-weight:700;letter-spacing:.26em;color:#5DE1EE">STUDIO</span></a><label style="display:grid;gap:8px;font-size:14px;color:#B9B9C9">הקוד האישי שקיבלתם · Your access code<input name="token" dir="ltr" type="password" autocomplete="current-password" autofocus required style="font:inherit;font-size:16px;color:#fff;padding:13px 18px;border-radius:999px;border:0;background:#1D1D26;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);outline-color:#17BCCF"></label>${msg ? `<span style="color:#FFB4B4;font-weight:600">${msg}</span>` : ''}<button style="font:inherit;font-weight:600;font-size:17px;min-height:54px;border:0;border-radius:999px;background:#fff;color:#08080C;cursor:pointer">כניסה לסטודיו · Enter</button></form>${msg ? '' : LINK_LOGIN}</body></html>`;
 /** The home page, the brand images, and the app manifest and service worker (no data in either) are the only things a visitor without the token may read. */
 /** The marketing home page is optional (it is not part of the open-source edition). */
 const HAS_HOME = fs.existsSync(path.join(ROOT, DEV ? 'public' : 'dist', 'home', 'index.html'));
@@ -231,14 +257,16 @@ app.get('/login', async (req, res) => {
   // (the address itself, for the home page) know this browser too. Without it the visitor met the token form.
   // The session ends when the Access sign-in does (its JWT's exp), never later: signing out of Access, or being
   // taken off its policy, closes the studio too within that time.
-  if (await accessUser(req)) {
+  const visitor = await accessUser(req);
+  const as = visitor ? accessWho(visitor) : undefined;
+  if (as !== undefined) {
     let exp = 0;
     try {
       exp = Number(JSON.parse(Buffer.from(String(req.headers['cf-access-jwt-assertion']).split('.')[1], 'base64url').toString()).exp) * 1000;
     } catch {}
     const age = exp - Date.now();
     if (age > 60e3) {
-      res.setHeader('set-cookie', `studio_session=${newSession(age)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(Math.min(age, SESSION_AGE) / 1000)}; Secure`);
+      res.setHeader('set-cookie', `studio_session=${newSession(age, as)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(Math.min(age, SESSION_AGE) / 1000)}; Secure`);
       return res.redirect('/');
     }
   }
@@ -247,18 +275,23 @@ app.get('/login', async (req, res) => {
 app.post('/login', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
   if (!TOKEN) return void res.status(403).send(loginPage('Remote access is not set up.'));
   if (lockedOut(req)) return void res.status(429).send(loginPage('Too many wrong attempts. Try again in a few minutes.'));
-  if (!same(String(req.body?.token || ''), TOKEN)) {
+  const given = String(req.body?.token || '').trim();
+  const member = same(given, TOKEN) ? null : memberByCode(given);
+  if (!member && !same(given, TOKEN)) {
     failed(req);
-    return void res.status(401).send(loginPage('That token is not correct.'));
+    return void res.status(401).send(loginPage('הקוד לא נכון · That code is not correct'));
   }
-  res.setHeader('set-cookie', `studio_session=${newSession()}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_AGE / 1000}${(req as any).remote ? '; Secure' : ''}`);
+  res.setHeader('set-cookie', `studio_session=${newSession(SESSION_AGE, member)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_AGE / 1000}${(req as any).remote ? '; Secure' : ''}`);
   res.redirect('/');
 });
 /** Sign this browser out, or with ?all=1 every browser (e.g. after losing a phone). */
 app.post('/logout', (req, res) => {
   const id = sessionCookie(req);
-  const all = req.query.all != null && (validSession(id) || !(req as any).remote);
-  if (all) sessions = {};
+  // "Everywhere" is every browser of the same person: a customer cannot sign the owner out.
+  const me = sessionWho(id);
+  const all = req.query.all != null && (me !== undefined || !(req as any).remote);
+  if (all && me) endSessionsOf(me.id);
+  else if (all) sessions = {};
   else if (id) delete sessions[hash(id)];
   saveSessions();
   res.setHeader('set-cookie', 'studio_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
@@ -276,10 +309,20 @@ app.post('/api/a/home', express.json({ limit: '4kb' }), (req, res) => {
 app.use(async (req, res, next) => {
   if (!(req as any).remote) return next();
   if (req.method === 'GET' && isPublic(req.path)) return next();
-  if (await accessUser(req)) return next();
+  const visitor = await accessUser(req);
+  if (visitor) {
+    const who = accessWho(visitor);
+    if (who === undefined) return void res.status(403).json({ error: 'Forbidden: this email is not a customer of the studio yet' });
+    (req as any).member = who;
+    return next();
+  }
   // Forwarded requests are never trusted without a token, even when no public host is configured.
   if (!TOKEN) return void res.status(403).json({ error: 'Forbidden: remote access is not set up (STUDIO_TOKEN)' });
-  if (validSession(sessionCookie(req))) return next();
+  const who = sessionWho(sessionCookie(req));
+  if (who !== undefined) {
+    (req as any).member = who;
+    return next();
+  }
   const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (bearer) {
     if (lockedOut(req)) return void res.status(429).json({ error: 'Too many wrong tokens. Try again in a few minutes.' });
@@ -291,6 +334,22 @@ app.use(async (req, res, next) => {
   // A visitor who opens the address itself meets the home page; any other page asks for the token.
   if (req.path === '/' && HAS_HOME) return void res.redirect('/home/');
   res.status(401).send(loginPage());
+});
+// What a customer may reach, before anything reads the request (server/who.ts). The assistant's own calls arrive from
+// this computer and name the customer it works for: that header only ever narrows what a local request may do.
+app.use((req, res, next) => {
+  let m: Member | null = (req as any).member ?? null;
+  const as = req.headers['x-studio-as'];
+  if (as && !(req as any).remote) {
+    m = memberById(String(as));
+    if (!m) return void res.status(401).json({ error: 'Unknown client' });
+  }
+  (req as any).member = m;
+  if (!m) return next();
+  const exported = /^\/exports(\/|$)/i.test(req.path);
+  if (exported ? !memberFile(m, req.path) : !memberMay(req.method, req.path)) return void res.status(403).json({ error: 'This is open only to the owner of the studio' });
+  seen(m.id);
+  next();
 });
 app.use(express.json({ limit: '50mb' }));
 // A body that is not JSON, or is too large, answers like every other error: { error }, never an HTML page with a
@@ -335,9 +394,13 @@ function assertSound(p: Project) {
 }
 
 const origin = (req: express.Request) => String(req.headers['x-client-id'] || 'api');
+// The customer is set here again, not only by the middleware: a body read from a stream (an upload) loses the context.
 const wrap = (fn: (req: express.Request, res: express.Response) => any) => async (req: express.Request, res: express.Response) => {
   try {
-    const out = await fn(req, res);
+    const out = await actAs((req as any).member ?? null, async () => {
+      if (currentMember() && req.params.id && /^\/api\/projects\//i.test(req.path)) loadProject(String(req.params.id));
+      return fn(req, res);
+    });
     if (!res.headersSent) res.json(out ?? { ok: true });
   } catch (e: any) {
     if (!res.headersSent) res.status(e.status || 400).json({ error: String(e.message || e) });
@@ -366,7 +429,36 @@ const BUILD = (() => {
 })();
 app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'yuv-studio', build: BUILD }));
 app.get('/api/presets', (_req, res) => void res.json({ captions: CAPTION_PRESETS, titles: TITLE_PRESETS, transitions: TRANSITIONS, fx: FX_PRESETS, sfx: SFX }));
+// Everything after the body is read runs as the person who asked.
+app.use((req, _res, next) => actAs((req as any).member ?? null, next));
 app.get('/api/projects', wrap(() => listProjects()));
+/** Who this browser is, for the screens to show only what works for them. */
+app.get('/api/me', wrap((req) => ({ owner: !currentMember(), name: currentMember()?.name || '', remote: !!(req as any).remote, signedIn: validSession(sessionCookie(req)) })));
+/** What is connected, asked before a person puts work in and not after it. */
+app.get(
+  '/api/ready',
+  wrap(async () => {
+    const t = transcriptionStatus();
+    const v = loadSettings().voice;
+    const m = textModel();
+    return { ai: m.ok, transcription: !!t.willUse, checking: t.checking && !t.willUse, voice: !!publicSettings().voice.hasKey && !!v.voiceId && !currentMember() };
+  }),
+);
+// ---------- customers with their own login (server/members.ts) ----------
+app.get('/api/members', wrap(() => listMembers()));
+app.post('/api/members', wrap((req) => createMember(req.body || {})));
+app.post('/api/members/:mid/renew', wrap((req) => (endSessionsOf(String(req.params.mid)), renewMember(String(req.params.mid)))));
+app.delete('/api/members/:mid', wrap((req) => (endSessionsOf(String(req.params.mid)), removeMember(String(req.params.mid)))));
+/** Move a project to a customer (member: their id), or back to the owner alone (null). */
+app.put(
+  '/api/projects/:id/owner',
+  wrap((req) => {
+    const to = req.body?.member == null ? null : memberById(String(req.body.member))?.id || fail('Unknown client');
+    loadProject(pid(req));
+    assignProject(pid(req), to);
+    return { owner: to };
+  }),
+);
 app.post(
   '/api/projects',
   wrap(async (req) => {
@@ -736,7 +828,9 @@ app.post(
 );
 mountHandoff(app, { wrap, base: BASE, snapshot: (id) => takeSnapshot(id, loadProject(id)) });
 
-app.get('/api/agent/settings', wrap(() => publicAgentSettings()));
+/** A customer uses the studio's connections and never sees which key or service is behind them. */
+const hideKeys = (v: any): any => (!currentMember() ? v : JSON.parse(JSON.stringify(v, (k, x) => (k === 'keyHint' || k === 'baseUrl' || k === 'voiceName' || k === 'voiceId' ? '' : k === 'rules' ? [] : x))));
+app.get('/api/agent/settings', wrap(() => hideKeys(publicAgentSettings())));
 app.put('/api/agent/settings', wrap((req) => saveAgentSettings(req.body || {})));
 app.get('/api/agent/models', wrap(() => listModels()));
 app.delete('/api/projects/:id/chat', wrap((req) => (resetChat(pid(req)), { ok: true })));
@@ -784,7 +878,7 @@ app.post('/api/projects/:id/chat', async (req, res) => {
   emit({ type: 'start', snapshot });
   try {
     const ctx = { playhead: Number(req.body?.playhead) || 0, selection: Array.isArray(req.body?.selection) ? req.body.selection.slice(0, 20).map(String) : [], approve: req.body?.approve === true, declined: req.body?.declined === true, marks: req.body?.marks, runToken: typeof req.body?.runToken === 'string' ? req.body.runToken : undefined, attachments: Array.isArray(req.body?.attachments) ? req.body.attachments.slice(0, 8).map(String) : undefined };
-    await chat(id, text, ctx, emit, stop.signal, BASE, TOKEN);
+    await actAs((req as any).member ?? null, () => chat(id, text, ctx, emit, stop.signal, BASE, TOKEN));
   } catch (e: any) {
     emit({ type: 'error', error: String(e?.message || e) });
   }
@@ -849,7 +943,7 @@ app.get(
 app.get('/api/admin/experiments', wrap(() => listExperiments()));
 app.post('/api/admin/experiments', wrap((req) => saveExperiment(req.body || {})));
 
-app.get('/api/settings', wrap(() => ({ ...publicSettings(), status: transcriptionStatus() })));
+app.get('/api/settings', wrap(() => hideKeys({ ...publicSettings(), status: transcriptionStatus() })));
 app.put('/api/settings', wrap((req) => (saveSettings(req.body || {}), { ...publicSettings(), status: transcriptionStatus() })));
 
 app.post(
@@ -1036,12 +1130,14 @@ app.post(
     });
   }),
 );
-app.get('/api/jobs', wrap(() => [...jobs.values()].slice(-50)));
+/** A job as this person may see it: a customer sees their own, without where the file lies on the server. */
+const jobFor = (j: any, m: Member | null) => (!m ? j : j.owner === m.id || (j.projectId && mayFollow(j.projectId, m)) ? { ...j, ...(j.result?.file ? { result: { ...j.result, file: path.basename(String(j.result.file)) } } : {}) } : null);
+app.get('/api/jobs', wrap(() => [...jobs.values()].map((j) => jobFor(j, currentMember())).filter(Boolean).slice(-50)));
 app.get(
   '/api/jobs/:id',
   wrap(async (req) => {
     const job = jobs.get(String(req.params.id));
-    if (!job) throw Object.assign(new Error('Job not found'), { status: 404 });
+    if (!job || !jobFor(job, currentMember())) throw Object.assign(new Error('Job not found'), { status: 404 });
     // ?wait=1 holds the request until the job finishes (or 25 s pass).
     if (req.query.wait && job.status === 'running') {
       await new Promise<void>((resolve) => {
@@ -1055,7 +1151,7 @@ app.get(
         bus.on('job', done);
       });
     }
-    return job;
+    return jobFor(job, currentMember());
   }),
 );
 
@@ -1064,9 +1160,14 @@ app.get('/api/events', (req, res) => {
   res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
   res.flushHeaders();
   const send = (event: string, data: any) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-  const onProject = (id: string, from: string, rev: number) => send('project', { id, origin: from, rev });
-  const onJob = (job: any) => send('job', job);
-  const onActivity = (a: any) => send('activity', a);
+  // Kept here, not asked for on each event: an event runs in the context of whoever caused it.
+  const me: Member | null = (req as any).member ?? null;
+  const onProject = (id: string, from: string, rev: number) => mayFollow(id, me) && send('project', { id, origin: from, rev });
+  const onJob = (job: any) => {
+    const j = jobFor(job, me);
+    if (j) send('job', j);
+  };
+  const onActivity = (a: any) => mayFollow(String(a.projectId || ''), me) && send('activity', a);
   bus.on('project', onProject);
   bus.on('job', onJob);
   bus.on('activity', onActivity);
@@ -1087,6 +1188,7 @@ app.post(
     const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined);
     const tool = str(b.tool, 60);
     const projectId = str(b.projectId, 64);
+    if (projectId && currentMember()) loadProject(projectId);
     if (!tool || !projectId || !/^[\w-]+$/.test(tool)) throw new Error('tool and projectId are required');
     const hint: Record<string, string | number | boolean | string[]> = {};
     const src = b.hint && typeof b.hint === 'object' && !Array.isArray(b.hint) ? b.hint : {};

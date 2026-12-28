@@ -100,7 +100,7 @@
   gap: 0;
   margin: 0;
   padding: 4px 0;
-  border-block: 1px solid rgba(255, 255, 255, 0.1);
+  border-block: 1px solid rgba(var(--w), 0.1);
 }
 .rs-tiles > div {
   display: flex;
@@ -109,7 +109,7 @@
   padding: 14px 18px;
 }
 .rs-tiles > div + div {
-  border-inline-start: 1px solid rgba(255, 255, 255, 0.1);
+  border-inline-start: 1px solid rgba(var(--w), 0.1);
 }
 .rs-tiles dt {
   color: var(--muted);
@@ -147,7 +147,7 @@ html:not([lang='en']) .rs-facts dd {
 .rs-finds p {
   margin: 0;
   font-size: calc(14px * var(--ts, 1));
-  color: var(--ink-2, #b9b9c9);
+  color: var(--ink-2);
 }
 /* The two sides of a finding: a line for each number, the better one marked by weight and colour. */
 .rs-vs {
@@ -168,17 +168,17 @@ html:not([lang='en']) .rs-facts dd {
   vertical-align: bottom;
 }
 .rs-vs tbody tr {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid rgba(var(--w), 0.1);
 }
 .rs-vs tbody th {
-  color: var(--ink-2, #b9b9c9);
+  color: var(--ink-2);
 }
 .rs-vs tbody td {
   padding: 8px 10px;
   text-align: start;
   font-size: calc(18px * var(--ts, 1));
   font-variant-numeric: tabular-nums;
-  color: var(--ink-2, #b9b9c9);
+  color: var(--ink-2);
 }
 html:not([lang='en']) .rs-vs tbody td {
   text-align: right;
@@ -196,7 +196,7 @@ html:not([lang='en']) .rs-vs tbody td {
   gap: 4px;
   justify-items: center;
   font-size: calc(13px * var(--ts, 1));
-  color: var(--ink-2, #b9b9c9);
+  color: var(--ink-2);
 }
 .rs-refs .rs-cover {
   width: 48px;
@@ -225,7 +225,7 @@ html:not([lang='en']) .rs-vs tbody td {
   display: grid;
   gap: 6px;
   font-size: calc(14px * var(--ts, 1));
-  color: var(--ink-2, #b9b9c9);
+  color: var(--ink-2);
 }
 .rs-sort {
   display: flex;
@@ -265,14 +265,14 @@ html:not([lang='en']) .rs-vs tbody td {
   border-radius: 8px;
 }
 .rs-grid {
-  stroke: rgba(255, 255, 255, 0.1);
+  stroke: rgba(var(--w), 0.1);
 }
 .rs-tick {
   fill: var(--muted);
   font: 500 calc(12px * var(--ts, 1)) Inter, Assistant, sans-serif;
 }
 .rs-usual {
-  stroke: rgba(255, 255, 255, 0.55);
+  stroke: rgba(var(--w), 0.55);
   stroke-dasharray: 5 5;
 }
 .rs-dot {
@@ -282,14 +282,14 @@ html:not([lang='en']) .rs-vs tbody td {
 }
 .rs-dot.young {
   fill-opacity: 0.15;
-  stroke: #b9b9c9;
+  stroke: var(--ink-2);
 }
 .rs-dot:focus-visible {
   outline: none;
-  stroke: #fff;
+  stroke: var(--ink);
 }
 .rs-cross {
-  stroke: rgba(255, 255, 255, 0.35);
+  stroke: rgba(var(--w), 0.35);
 }
 .rs-tip {
   position: absolute;
@@ -298,9 +298,9 @@ html:not([lang='en']) .rs-vs tbody td {
   max-width: min(260px, 70%);
   padding: 10px 12px;
   border-radius: 12px;
-  background: #08080c;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  color: #fff;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.16);
+  color: var(--ink);
   font-size: calc(14px * var(--ts, 1));
   pointer-events: none;
   direction: rtl;
@@ -314,7 +314,7 @@ html[lang='en'] .rs-tip {
 .rs-tip small,
 .rs-tip-title {
   display: block;
-  color: #b9b9c9;
+  color: var(--ink-2);
 }
 .rs-tip-title {
   overflow: hidden;
@@ -357,11 +357,11 @@ html[lang='en'] .rs-tip {
   min-height: 28px;
 }
 .rs-table th[aria-sort='descending'] {
-  color: #fff;
+  color: var(--ink);
 }
 .rs-table td {
   padding: 8px 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(var(--w), 0.08);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -424,8 +424,8 @@ html:not([lang='en']) .rs-table td {
   width: min(440px, calc(100vw - 24px));
   max-height: none;
   align-content: start;
-  background: #1d1d26;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 24px 80px rgba(0, 0, 0, 0.7);
+  background: var(--panel-2);
+  box-shadow: 0 0 0 1px rgba(var(--w), 0.12), 0 24px 80px rgba(0, 0, 0, 0.7);
 }
 .dialog.results-one header {
   align-items: flex-start;
@@ -456,7 +456,7 @@ html:not([lang='en']) .rs-table td {
 }
 .rs-one-top p {
   margin: 0;
-  color: var(--ink-2, #b9b9c9);
+  color: var(--ink-2);
 }
 .rs-facts {
   display: grid;
@@ -487,7 +487,7 @@ html:not([lang='en']) .rs-table td {
     border-inline-start: 0;
   }
   .rs-tiles > div:nth-child(n + 3) {
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid rgba(var(--w), 0.1);
   }
 }
 @media (max-width: 640px) {
@@ -510,7 +510,7 @@ html:not([lang='en']) .rs-table td {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 10px 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid rgba(var(--w), 0.08);
   }
   .rs-table td {
     border: 0;

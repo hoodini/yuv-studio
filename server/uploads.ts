@@ -45,11 +45,14 @@ const status = (m: Meta) => {
 
 function load(id: string): Meta {
   if (!/^u_[a-f0-9]{32}$/.test(id)) throw Object.assign(new Error('Unknown upload'), { status: 404 });
+  let m: Meta;
   try {
-    return JSON.parse(fs.readFileSync(metaFile(id), 'utf8'));
+    m = JSON.parse(fs.readFileSync(metaFile(id), 'utf8'));
   } catch {
     throw Object.assign(new Error('That upload is gone. Start it again.'), { status: 404 });
   }
+  loadProject(m.projectId); // an upload into someone else's project is not there
+  return m;
 }
 function drop(id: string) {
   fs.rmSync(metaFile(id), { force: true });

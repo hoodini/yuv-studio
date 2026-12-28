@@ -11,7 +11,7 @@
   height: 52px;
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: inset 0 0 0 1.5px rgba(93, 225, 238, 0.6);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--c1b), 0.6);
 }
 .attach-chip img {
   width: 100%;
@@ -28,9 +28,9 @@
   min-width: 0;
   padding: 0;
   border-radius: 999px;
-  background: rgba(8, 8, 12, 0.75);
+  background: rgba(var(--k), 0.75);
 }
 .agent-input.attach-over {
-  box-shadow: inset 0 0 0 2px #5de1ee;
+  box-shadow: inset 0 0 0 2px var(--cyan-2);
   border-radius: 18px;
 }

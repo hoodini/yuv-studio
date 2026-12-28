@@ -29,7 +29,7 @@
   width: 22px;
   height: 22px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--w), 0.08);
   font-size: 12px;
 }
 .ob-steps .on button {
@@ -39,7 +39,7 @@
 .ob-steps .on b,
 .ob-steps .done b {
   background: var(--cyan);
-  color: #08080c;
+  color: var(--on-accent);
 }
 .ob-body {
   display: grid;
@@ -99,7 +99,7 @@
   gap: 10px;
   padding: 22px;
   border-radius: 20px;
-  border: 1.5px dashed rgba(255, 255, 255, 0.2);
+  border: 1.5px dashed rgba(var(--w), 0.2);
   color: var(--ink-2);
   cursor: pointer;
   text-align: center;

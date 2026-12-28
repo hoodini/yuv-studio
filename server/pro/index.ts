@@ -7,30 +7,33 @@ import { deleteProject, listProjects, loadProject, mutate, saveProject, startJob
 import { mcpExtensions } from '../mcp';
 import { mountConcepts } from './concepts';
 import { mountDepth } from './depth';
+import { mountWordEffect } from './wordEffect';
 import { cleanShortsOptions, lastRun, makeReadyClips, saveRun } from './shorts';
 import { mountGooglePhotos } from './gphotos';
 import { mountPublish } from './publish/routes';
 import { mountResults } from './results';
 import { resultsTools } from './results/mcp';
 import { buildReel, checkNarration, cleanReelOptions, type ReelOptions } from './reel';
-import { autoPlan, autoRequest } from './autoedit';
+import { autoPlan, autoRequest, voiceReady } from './autoedit';
 import { raw as expressRaw } from 'express';
 import { captureLook, getLook, removeLook } from './look';
 import { clientView, createClient, listClients, refreshLook, updateClient } from './clients';
 import { addOutroSlide, lastStyle, listStyles, outroFromAsset, outroPath, pickStyle, rememberStyle, removeOutro, saveHouse, setOutro, stripStyle } from './house';
 import { addTasteNote, getTaste, saveTaste } from './taste';
+import { currentMember } from '../who';
 import { mountUsage, withUsage } from './usage';
 
 type Wrap = (fn: (req: express.Request, res: express.Response) => any) => express.RequestHandler;
 
 export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.Request) => string; base: string; token: string }) {
-  app.get('/api/pro', h.wrap(() => ({ features: ['reel', 'gphotos', 'shorts', 'concepts', 'publish', 'depth'] })));
+  app.get('/api/pro', h.wrap(() => ({ features: ['reel', 'gphotos', 'shorts', 'concepts', 'publish', 'depth', 'words'] })));
   mountGooglePhotos(app, h);
   mountConcepts(app, h);
   mountPublish(app, h);
   mountResults(app, h);
   resultsTools(h.base);
   mountDepth(app, h);
+  mountWordEffect(app, h);
   mountUsage(app, h);
 
   // ----- clips ready to post (server/pro/shorts.ts) -----
@@ -133,7 +136,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
       // The style to offer first: the project's own brand, else the one last used for an automatic edit, else the default.
       const styles = listStyles();
       const own = styles.find((s) => s.id === p.brand?.id)?.id || styles.find((s) => s.id === lastStyle())?.id || styles.find((s) => s.isDefault)?.id || null;
-      return { plan: autoPlan(p), taste: getTaste(), styles, styleId: own };
+      return { plan: autoPlan(p, String(req.query.want || '')), taste: getTaste(), voiceReady: voiceReady(), styles, styleId: own };
     }),
   );
   /** Run it: the auto reel, or clips from the talk, with the creator's taste, in the chosen house style. */
@@ -142,13 +145,13 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
     h.wrap(async (req) => {
       const id = h.pid(req);
       const b = req.body || {};
-      const plan = autoPlan(loadProject(id));
+      const plan = autoPlan(loadProject(id), String(b.want || ''));
       let context = typeof b.context === 'string' ? b.context.slice(0, 4000) : '';
       // "בסגנון של סטודיו נגה" in the context works as well as choosing it; the words then leave the context, so they
       // do not steer what the edit is about.
       const brandId = pickStyle({ brandId: b.brandId, style: b.style, context });
       if (brandId) context = stripStyle(context, brandId);
-      if (brandId) rememberStyle(brandId);
+      if (brandId && !currentMember()) rememberStyle(brandId);
       const r = autoRequest(id, plan, { context, aspect: b.aspect, ui: b.ui, brandId, ...(typeof b.follow === 'string' ? { follow: b.follow.slice(0, 60) } : {}) });
       if (plan.kind === 'prompt' && String(b.context || '').trim().length < 12) throw Object.assign(new Error(b.ui === 'en' ? 'Write what the video is about (a sentence or two).' : 'כתבו על מה הסרטון (משפט או שניים).'), { status: 400 });
       if (r.kind === 'reel') return startReel(id, r.options, { ...b, brandId }, String(req.headers['x-client-id'] || 'api'));

@@ -9,7 +9,7 @@
   letter-spacing: 0.14em;
   padding: 5px 8px;
   border-radius: 999px;
-  color: #08080c;
+  color: var(--on-accent);
   background: linear-gradient(90deg, var(--cyan), var(--violet-2));
 }
 .reel-drop {
@@ -19,15 +19,15 @@
   padding: 26px 18px;
   text-align: center;
   border-radius: 26px;
-  border: 1.5px dashed rgba(93, 225, 238, 0.4);
-  background: rgba(23, 188, 207, 0.05);
+  border: 1.5px dashed rgba(var(--c1b), 0.4);
+  background: rgba(var(--c1), 0.05);
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s;
 }
 .reel-drop:hover,
 .reel-drop:focus-visible,
 .reel-drop.over {
-  background: rgba(23, 188, 207, 0.12);
+  background: rgba(var(--c1), 0.12);
   border-color: var(--cyan-2);
   outline: none;
 }
@@ -69,7 +69,7 @@
   gap: 10px;
   margin-top: 10px;
   padding-inline-start: 12px;
-  border-inline-start: 2px solid rgba(122, 107, 255, 0.45);
+  border-inline-start: 2px solid rgba(var(--c2b), 0.45);
 }
 .reel-sub.two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -95,7 +95,7 @@
   font: inherit;
 }
 .hint.warn {
-  color: #ffb4c0;
+  color: var(--bad);
 }
 .reel-progress {
   display: grid;
@@ -111,7 +111,7 @@
   width: 100%;
   height: 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--w), 0.08);
   overflow: hidden;
 }
 .reel-bar i {
@@ -136,10 +136,10 @@
   color: var(--cyan-2);
 }
 .reel-files .up-state.busy {
-  color: #fff;
+  color: var(--ink);
 }
 .reel-files .up-state.err {
-  color: #ffc74e;
+  color: var(--warn);
 }
 
 /* The media tray (src/pro/ReelMedia.tsx): one sharp tile per pick, with its own state */
@@ -199,7 +199,7 @@
   filter: brightness(0.35) grayscale(0.7);
 }
 .rm-tile.done .rm-open {
-  box-shadow: inset 0 0 0 1.5px rgba(93, 225, 238, 0.55);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--c1b), 0.55);
 }
 .rm-open:hover img {
   transform: scale(1.04);
@@ -270,7 +270,7 @@
   stroke-width: 3.5;
 }
 .rm-ring .track {
-  stroke: rgba(255, 255, 255, 0.16);
+  stroke: rgba(var(--w), 0.16);
 }
 .rm-ring .bar {
   stroke: url(#rmg);
@@ -286,7 +286,7 @@
   border-radius: 999px;
   display: grid;
   place-items: center;
-  color: #08080c;
+  color: var(--on-accent);
   background: linear-gradient(135deg, var(--cyan-2), var(--violet-2));
   animation: rm-pop 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
 }
@@ -336,7 +336,7 @@
   gap: 6px;
   padding: 8px;
   color: var(--cyan-2);
-  background: linear-gradient(160deg, rgba(23, 188, 207, 0.14), rgba(122, 107, 255, 0.14));
+  background: linear-gradient(160deg, rgba(var(--c1), 0.14), rgba(var(--c2b), 0.14));
 }
 .rm-audio span {
   color: #fff;
@@ -403,8 +403,8 @@
   margin-top: 14px;
   padding: 14px;
   border-radius: 24px;
-  background: #14141b;
-  box-shadow: inset 0 0 0 1px rgba(93, 225, 238, 0.3);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px rgba(var(--c1b), 0.3);
 }
 .m-gp .m-link {
   justify-self: center;
@@ -430,7 +430,7 @@
   border-radius: inherit;
   padding: 2.5px;
   pointer-events: none;
-  background: conic-gradient(from 0deg, var(--cyan-2), var(--violet-2) var(--p), rgba(255, 255, 255, 0.1) var(--p));
+  background: conic-gradient(from 0deg, var(--cyan-2), var(--violet-2) var(--p), rgba(var(--w), 0.1) var(--p));
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -452,7 +452,7 @@
   margin-top: 12px;
   padding: 14px;
   border-radius: 22px;
-  background: linear-gradient(160deg, rgba(23, 188, 207, 0.08), rgba(122, 107, 255, 0.08));
+  background: linear-gradient(160deg, rgba(var(--c1), 0.08), rgba(var(--c2b), 0.08));
   animation: rm-in 0.3s ease-out both;
 }
 .rm-now-pics {
@@ -466,7 +466,7 @@
   aspect-ratio: 4 / 5;
   border-radius: 16px;
   overflow: hidden;
-  background: #14141b;
+  background: var(--panel);
 }
 .rm-now-pic img {
   width: 100%;
@@ -481,7 +481,7 @@
   z-index: 4;
   padding: 3px 7px;
   border-radius: 999px;
-  background: rgba(8, 8, 12, 0.75);
+  background: rgba(var(--k), 0.75);
   font: 700 calc(13px * var(--ts, 1))/1 Inter, sans-serif;
 }
 .rm-now-text {
@@ -527,7 +527,7 @@
 }
 .err-box > svg {
   flex: none;
-  color: #ffc74e;
+  color: var(--warn);
   margin-top: 2px;
 }
 .err-body {
@@ -548,7 +548,7 @@
   margin: 6px 0 0;
   padding: 8px 10px;
   border-radius: 10px;
-  background: #08080c;
+  background: var(--well);
   color: var(--ink-2);
   font: 500 calc(13px * var(--ts, 1))/1.5 'JetBrains Mono', monospace;
   white-space: pre-wrap;
@@ -576,8 +576,8 @@
   margin-bottom: 14px;
   padding: 12px 16px;
   border-radius: 20px;
-  background: rgba(23, 188, 207, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(93, 225, 238, 0.3);
+  background: rgba(var(--c1), 0.08);
+  box-shadow: inset 0 0 0 1px rgba(var(--c1b), 0.3);
   font-size: calc(15px * var(--ts, 1));
 }
 .reel-note > span {
@@ -640,7 +640,7 @@
 .re-bar {
   height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--w), 0.08);
   overflow: hidden;
 }
 .re-bar i {
@@ -673,7 +673,7 @@
   font-size: calc(14px * var(--ts, 1));
   font-weight: 600;
   color: var(--muted);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--w), 0.04);
   transition: color 0.3s, background 0.3s;
 }
 .re-steps .dot {
@@ -685,8 +685,8 @@
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
 .re-steps li.now {
-  color: #fff;
-  background: rgba(23, 188, 207, 0.12);
+  color: var(--ink);
+  background: rgba(var(--c1), 0.12);
 }
 .re-steps li.now .dot {
   box-shadow: inset 0 0 0 1.5px var(--cyan-2);
@@ -696,14 +696,14 @@
   50% {
     box-shadow:
       inset 0 0 0 1.5px var(--cyan-2),
-      0 0 0 5px rgba(93, 225, 238, 0.18);
+      0 0 0 5px rgba(var(--c1b), 0.18);
   }
 }
 .re-steps li.done {
   color: var(--cyan-2);
 }
 .re-steps li.done .dot {
-  color: #08080c;
+  color: var(--on-accent);
   background: var(--cyan-2);
   box-shadow: none;
 }
@@ -725,10 +725,10 @@
   margin-top: 14px;
   min-height: 52px;
   background: transparent;
-  color: #fff !important;
+  color: var(--ink) !important;
 }
 .m-cta.m-reel::after {
-  background: #14141b;
+  background: var(--panel);
 }
 .m-app .reel-wizard {
   max-height: calc(100dvh - 24px);
@@ -756,7 +756,7 @@
 .gp-wait {
   padding: 12px 16px;
   border-radius: 20px;
-  background: rgba(23, 188, 207, 0.08);
+  background: rgba(var(--c1), 0.08);
   font-weight: 600;
 }
 .gp-wait span {
@@ -773,8 +773,8 @@
   gap: 10px;
   padding: 16px;
   border-radius: 22px;
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  background: rgba(var(--w), 0.04);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.1);
 }
 .gp-setup .pill {
   justify-self: start;
@@ -783,7 +783,7 @@
   display: block;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #08080c;
+  background: var(--well);
   color: var(--cyan-2);
   font: 600 calc(13px * var(--ts, 1))/1.4 'JetBrains Mono', monospace;
   overflow-wrap: anywhere;

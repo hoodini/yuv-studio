@@ -10,7 +10,7 @@ Edit in the browser on your own machine. Or tell Claude, Codex or Cursor what yo
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-17BCCF?style=flat-square)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/hoodini/yuv-studio?style=flat-square&color=7A6BFF)](https://github.com/hoodini/yuv-studio/stargazers)
-[![MCP tools](https://img.shields.io/badge/MCP_tools-109-5DE1EE?style=flat-square)](docs/MCP.md)
+[![MCP tools](https://img.shields.io/badge/MCP_tools-111-5DE1EE?style=flat-square)](docs/MCP.md)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522-4645AA?style=flat-square)](https://nodejs.org)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-17BCCF?style=flat-square)](CONTRIBUTING.md)
 
@@ -34,11 +34,11 @@ Edit in the browser on your own machine. Or tell Claude, Codex or Cursor what yo
 
 Video editors were built for hands on a mouse. AI agents can write code, but they can't open Premiere.
 
-YUV.AI Studio makes **every edit an API call**. The same operations sit behind the editor, a REST API and 109 MCP tools, so an agent can do anything a person can do in the interface, and you see it happen on the timeline. When it's wrong, you undo it like any other edit.
+YUV.AI Studio makes **every edit an API call**. The same operations sit behind the editor, a REST API and 111 MCP tools, so an agent can do anything a person can do in the interface, and you see it happen on the timeline. When it's wrong, you undo it like any other edit.
 
 - **Yours.** It runs on `127.0.0.1`. Your footage never leaves your computer unless you choose a cloud service.
 - **Agent-native.** Not a chat bolted onto an editor: the editor *is* the API.
-- **Free, all of it.** Everything that runs on your computer is free: the editor, the automatic edits, customers and styles, all 109 MCP tools. AGPL-3.0, no watermark, no account, no credits, no export limits. Only what runs on our cloud is paid.
+- **Free, all of it.** Everything that runs on your computer is free: the editor, the automatic edits, customers and styles, all 111 MCP tools. AGPL-3.0, no watermark, no account, no credits, no export limits. Only what runs on our cloud is paid.
 - **Hebrew and English.** Right-to-left captions done right, word-by-word highlight, in both languages.
 
 I released it on my birthday, 23 November 2026, as a gift to everyone who makes videos. If it saves you an evening, [a ⭐ helps other people find it](https://github.com/hoodini/yuv-studio/stargazers).
@@ -97,7 +97,7 @@ No agent? The editor has its own AI chat: bring a key for Claude, OpenAI, Grok, 
 | 🎨 **Brand kits** | Your logo, colours and fonts once; every title, caption, intro and outro follows them, in every project. One kit per client. |
 | 🧩 **Ready-made templates** | YouTube video, Reel · Short · TikTok, Podcast clip, Tutorial, Feed post: the canvas, layout, captions and titles in place, in your brand. |
 | 🤖 **AI agent** | A chat inside the editor that edits while you watch. Its replies stream word by word, and a live line shows what it is doing (thinking, writing, running a tool), the seconds and the tokens. A glow around the frame and a guided cursor show each step. Plans to approve, changes to review. |
-| 🔌 **MCP + REST** | 109 MCP tools and a REST API over the same operations. Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI. |
+| 🔌 **MCP + REST** | 111 MCP tools and a REST API over the same operations. Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI. |
 | 💬 **Captions** | Hebrew and English, transcribed locally (faster-whisper) or in the cloud. Word-by-word highlight, 9 styles, an editor to fix mistakes. Captions follow your cuts. |
 | 🌍 **Translated captions** | Into Hebrew, English, Spanish, French, German, Italian, Portuguese or Russian, timing kept. Two languages at once: the translation sits just under the main captions, smaller and lighter (in capitals for Latin-script languages). Every caption layer can be picked and removed. |
 | 🎙️ **Voice** | Narration from text in Hebrew or English. A voice library, or clone your own from a clip you choose. |
@@ -177,7 +177,7 @@ flowchart LR
   end
 
   you -- "UI" --> gate
-  agent -- "/mcp · 109 tools" --> gate
+  agent -- "/mcp · 111 tools" --> gate
   script -- "/api" --> gate
 
   ops -- "live events" --> you
@@ -211,7 +211,7 @@ Projects, uploads, exports and settings live in `data/`, which is not committed.
 | [Transcription](docs/TRANSCRIPTION.md) | Local Whisper, cloud providers, fixing captions |
 | [Voice and AI clips](docs/VOICE.md) | Narration and voice cloning, importing generated clips by link |
 | [AI agent](docs/AGENT.md) | The chat in the editor, providers and keys, plans, reviewing its changes |
-| [MCP server](docs/MCP.md) | Connect an AI client; the 109 tools; example prompts |
+| [MCP server](docs/MCP.md) | Connect an AI client; the 111 tools; example prompts |
 | [REST API](docs/API.md) | Endpoints and edit operations |
 | [Use it from anywhere](docs/REMOTE.md) | A private address on your own domain through a Cloudflare Tunnel |
 | [Architecture](docs/ARCHITECTURE.md) | Diagrams of the logic and the infrastructure |

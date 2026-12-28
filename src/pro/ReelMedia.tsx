@@ -2,6 +2,8 @@
 // going to the studio right away: local files upload (one at a time, each in parallel pieces), Google Photos picks
 // download straight from Google into the project (two at a time). Each tile shows its own state: waiting, a progress
 // ring, a check when it is in, or a retry when it failed. A tap opens it big.
+import { friendly } from '../../shared/errors';
+import { openSetup, useMe } from '../me';
 import { AlertTriangle, Check, Copy, Film, Music, RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Job } from '../../shared/types';
@@ -109,6 +111,9 @@ export async function waitJob(id: string, onUpdate: (j: Job) => void, signal: Ab
 /** A failure the user can read, copy and act on. */
 export function ErrorBox({ error, he, onRetry }: { error: { message: string; detail?: string }; he: boolean; onRetry?: () => void }) {
   const [copied, setCopied] = useState(false);
+  const member = !useMe((s) => s.owner);
+  const f = friendly(error.message, he, member);
+  const detail = [f.details, error.detail].filter(Boolean).join('\n\n');
   const text = `${error.message}${error.detail ? `\n\n${error.detail}` : ''}`;
   const copy = async () => {
     try {
@@ -127,11 +132,16 @@ export function ErrorBox({ error, he, onRetry }: { error: { message: string; det
     <div className="err-box" role="alert">
       <AlertTriangle size={18} />
       <div className="err-body">
-        <strong dir="auto">{error.message}</strong>
-        {error.detail && (
+        <strong dir="auto">{f.text}</strong>
+        {(f.fix === 'ai' || f.fix === 'transcription' || f.fix === 'voice') && (
+          <button className="pill strong" onClick={() => openSetup(f.fix as 'ai')}>
+            {f.fix === 'ai' ? (he ? 'לחבר AI' : 'Connect an AI') : f.fix === 'transcription' ? (he ? 'לחבר תמלול' : 'Connect transcription') : he ? 'לבחור קול' : 'Choose a voice'}
+          </button>
+        )}
+        {detail && !member && (
           <details>
-            <summary>{he ? 'פרטים טכניים' : 'Technical details'}</summary>
-            <pre dir="ltr">{error.detail}</pre>
+            <summary>{he ? 'פרטים' : 'Details'}</summary>
+            <pre dir="ltr">{detail}</pre>
           </details>
         )}
         <div className="err-actions">

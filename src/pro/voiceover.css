@@ -32,7 +32,7 @@
   background: rgba(10, 10, 16, 0.92);
   -webkit-backdrop-filter: blur(18px) saturate(1.3);
   backdrop-filter: blur(18px) saturate(1.3);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.1), 0 24px 60px rgba(0, 0, 0, 0.55);
   color: var(--ink);
   font-family: var(--ui);
   font-size: calc(15px * var(--ts, 1));
@@ -59,10 +59,10 @@
   margin: 0;
 }
 .vo-panel.ph-recording {
-  box-shadow: inset 0 0 0 1.5px rgba(93, 225, 238, 0.55), 0 0 0 4px rgba(23, 188, 207, 0.12), 0 24px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--c1b), 0.55), 0 0 0 4px rgba(var(--c1), 0.12), 0 24px 60px rgba(0, 0, 0, 0.55);
 }
 .vo-panel.ph-paused {
-  box-shadow: inset 0 0 0 1.5px rgba(122, 107, 255, 0.55), 0 24px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--c2b), 0.55), 0 24px 60px rgba(0, 0, 0, 0.55);
 }
 @keyframes vo-in {
   from {
@@ -163,8 +163,8 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: 14px;
-  background: rgba(122, 107, 255, 0.14);
-  color: #fff;
+  background: rgba(var(--c2b), 0.14);
+  color: var(--ink);
   font-size: calc(15px * var(--ts, 1));
   line-height: 1.45;
 }
@@ -176,7 +176,7 @@
   padding: 14px 18px 16px;
   border-radius: 20px;
   background: rgba(0, 0, 0, 0.45);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.06);
 }
 .vo-prompter.vo-empty {
   color: var(--ink-2);
@@ -202,23 +202,23 @@
   unicode-bidi: plaintext;
 }
 .vo-w {
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(var(--w), 0.4);
   transition: color 0.25s ease, text-shadow 0.25s ease;
 }
 .vo-w.done {
-  color: #fff;
+  color: var(--ink);
 }
 .vo-w.now {
   color: var(--cyan-2);
-  text-shadow: 0 0 22px rgba(93, 225, 238, 0.5);
+  text-shadow: 0 0 22px rgba(var(--c1b), 0.5);
 }
 .vo-line.waiting .vo-w {
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(var(--w), 0.72);
 }
 .vo-bar {
   height: 3px;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--w), 0.08);
   overflow: hidden;
 }
 .vo-bar i {
@@ -306,7 +306,7 @@
   height: 6px;
   border-radius: 6px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--w), 0.08);
 }
 .vo-track i {
   display: block;
@@ -379,7 +379,7 @@
   place-items: center;
   border-radius: 50%;
   background: rgba(8, 8, 12, 0.6);
-  box-shadow: 0 0 60px rgba(23, 188, 207, 0.35);
+  box-shadow: 0 0 60px rgba(var(--c1), 0.35);
   animation: vo-pop 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .vo-count-ring::before {

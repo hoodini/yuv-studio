@@ -2,6 +2,7 @@
 import { addMediaClip, addTextClip, cutRange, deleteClips, detachAudio, duplicateClip, removeKeyframes, setClipSpeed, setKeyframe, splitAt } from '../shared/ops';
 import type { Clip, Track } from '../shared/types';
 import { clipEnd, projectDuration } from '../shared/types';
+import { friendly } from '../shared/errors';
 import { api } from './api';
 import { getDefaultFont } from './customFonts';
 import { input, modal } from './dialogs';
@@ -9,6 +10,35 @@ import { monitor, playback, timecode } from './playback';
 import { flushSave, useStore } from './store';
 
 const S = () => useStore.getState();
+
+/** Files that were on their way up when the page closed. The browser cannot reopen them: the person picks them again. */
+export interface PendingUpload {
+  projectId: string;
+  names: string[];
+  done: number;
+}
+const PENDING = 'studio.pending';
+export const pendingUpload = {
+  get(): PendingUpload | null {
+    try {
+      const v = JSON.parse(localStorage.getItem(PENDING) || 'null');
+      return v?.projectId && Array.isArray(v.names) && v.done < v.names.length ? v : null;
+    } catch {
+      return null;
+    }
+  },
+  set(p: PendingUpload | null) {
+    try {
+      p ? localStorage.setItem(PENDING, JSON.stringify(p)) : localStorage.removeItem(PENDING);
+    } catch {}
+  },
+};
+/** The browser asks before leaving while something is on its way up. */
+export function guardLeave() {
+  const ask = (e: BeforeUnloadEvent) => (e.preventDefault(), (e.returnValue = ''));
+  window.addEventListener('beforeunload', ask);
+  return () => window.removeEventListener('beforeunload', ask);
+}
 
 /** A subtitle file, by its name: SubRip or WebVTT. */
 export const isSubtitleFile = (f: File) => /\.(srt|vtt)$/i.test(f.name);
@@ -214,28 +244,61 @@ export const actions = {
       notify(String(e.message || e));
     }
   },
-  async upload(all: File[]) {
+  /** Resolves to how many files came in; the reason of a failure is in `failed` (and shown, unless `quiet`). */
+  async upload(all: File[], opts: { quiet?: boolean; /** Carrying on after a reload: what came in before it goes on the timeline too. */ resumed?: boolean } = {}): Promise<{ added: number; failed?: string }> {
     // A subtitle file dropped with (or without) the video goes to the captions, not to the media.
     const subs = all.filter(isSubtitleFile);
     const files = all.filter((f) => !isSubtitleFile(f));
-    if (subs.length && !files.length) return actions.importSubtitles(subs);
+    if (subs.length && !files.length) return await actions.importSubtitles(subs), { added: 0 };
     const { project, notify, reload } = S();
-    if (!project || !files.length) return;
+    if (!project || !files.length) return { added: 0 };
+    let added = 0;
+    let failed: string | undefined;
+    const free = guardLeave();
+    const names = files.map((f) => f.name);
+    pendingUpload.set({ projectId: project.id, names, done: 0 });
+    const wasEmpty = projectDuration(project) === 0;
     try {
       await flushSave();
-      const wasEmpty = projectDuration(project) === 0;
       const ctrl = new AbortController();
       const startedAt = Date.now();
       const base = { index: 0, count: files.length, sent: 0, total: files.reduce((n, f) => n + f.size, 0), startedAt, cancel: () => ctrl.abort() };
       S().set({ upload: { ...base, name: files[0].name } });
-      const assets = await api.upload(project.id, files, (sent, total, f, index) => S().set({ upload: { ...base, name: f.name, index, sent, total } }), ctrl.signal).finally(() => S().set({ upload: null }));
-      await reload();
-      // A first drop goes straight onto the timeline so there is something to cut right away.
-      if (wasEmpty) for (const a of assets) actions.addAsset(a.id);
+      const ids: string[] = [];
+      try {
+        // One file at a time, so a damaged one does not take the others with it.
+        let before = 0;
+        for (const [index, file] of files.entries()) {
+          try {
+            const [a] = await api.upload(project.id, [file], (sent, _t, f) => S().set({ upload: { ...base, name: f.name, index, sent: before + sent } }), ctrl.signal);
+            ids.push(a.id);
+          } catch (e: any) {
+            if (ctrl.signal.aborted) throw e;
+            const why = friendly(e, S().lang === 'he').text;
+            failed = files.length > 1 ? `${file.name}: ${why}` : why;
+          }
+          before += file.size;
+          pendingUpload.set({ projectId: project.id, names, done: index + 1 });
+        }
+      } finally {
+        S().set({ upload: null });
+        added = ids.length;
+        // The person may have opened another project while it went up.
+        if (added && S().project?.id === project.id) {
+          await reload();
+          // A first drop goes straight onto the timeline so there is something to cut right away.
+          if (wasEmpty) for (const id of opts.resumed ? S().project!.assets.filter((a) => a.kind !== 'audio' || ids.includes(a.id)).map((a) => a.id) : ids) actions.addAsset(id);
+        }
+      }
       if (subs.length) await actions.importSubtitles(subs);
     } catch (e: any) {
-      if (e.message !== 'Cancelled') notify(String(e.message || e));
+      if (e.message !== 'Cancelled') failed = String(e.message || e);
+    } finally {
+      free();
+      pendingUpload.set(null);
     }
+    if (failed && !opts.quiet) notify(failed);
+    return { added, failed };
   },
 };
 

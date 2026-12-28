@@ -9,6 +9,7 @@ import { applyStarter, STARTERS } from '../shared/starters';
 import type { BrandStyle, Project } from '../shared/types';
 import { uid } from '../shared/types';
 import { FFMPEG, importAsset, run } from './media';
+import { currentMember } from './who';
 import { DATA, DIRS, loadProject, mutate, saveProject } from './store';
 
 const DIR = path.join(DATA, 'brands');
@@ -39,16 +40,19 @@ export const logoPath = (k: BrandKit) => (k.logo ? path.join(kitDir(k.id), k.log
 
 export function getBrand(id: string): BrandKit {
   const f = kitFile(id);
-  if (!fs.existsSync(f)) throw Object.assign(new Error(`Unknown brand kit: ${id}`), { status: 404 });
+  // A customer sees their own kit only (server/who.ts).
+  const me = currentMember();
+  if (!fs.existsSync(f) || (me && me.brandId !== id)) throw Object.assign(new Error(`Unknown brand kit: ${id}`), { status: 404 });
   return JSON.parse(fs.readFileSync(f, 'utf8'));
 }
 
 const view = (k: BrandKit) => ({ ...k, logoUrl: k.logo ? `/api/brands/${k.id}/logo?v=${encodeURIComponent(k.updatedAt)}` : null });
 
 export function listBrands() {
+  const me = currentMember();
   return fs
     .readdirSync(DIR)
-    .filter((f) => /^br_[a-z0-9]+\.json$/.test(f))
+    .filter((f) => /^br_[a-z0-9]+\.json$/.test(f) && (!me || f === `${me.brandId}.json`))
     .map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')) as BrandKit)
     .sort((a, b) => Number(!!b.isDefault) - Number(!!a.isDefault) || a.name.localeCompare(b.name))
     .map(view);
@@ -209,7 +213,7 @@ export const listStarters = () => STARTERS.map(({ titles: _t, ...s }) => s);
 /** A brand kit id from a request: a kit id, "default" for the default kit, or nothing. */
 export function resolveBrandId(id: unknown) {
   if (!id || id === 'none') return undefined;
-  if (id === 'default') return listBrands().find((k) => k.isDefault)?.id;
+  if (id === 'default') return (listBrands().find((k) => k.isDefault) || (currentMember() ? listBrands()[0] : undefined))?.id;
   return getBrand(String(id)).id;
 }
 

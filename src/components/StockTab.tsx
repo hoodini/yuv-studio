@@ -1,3 +1,5 @@
+import { stockStart } from '../tools';
+import { ErrorNote } from './ErrorNote';
 import { Check, Copy, ExternalLink, Film, Image as ImageIcon, KeyRound, Layers, Loader2, Music, Plus, Search, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { actions } from '../actions';
@@ -75,7 +77,11 @@ export function StockTab() {
   const jobs = useStore((s) => s.jobs);
   const { isHe } = useT();
   const L = (he: string, en: string) => (isHe ? he : en);
-  const [kind, setKind] = useState<Kind>('video');
+  const [kind, setKind] = useState<Kind>(() => {
+    const k = stockStart.kind;
+    stockStart.kind = null;
+    return k || 'video';
+  });
   const [q, setQ] = useState('');
   const [sources, setSources] = useState<SourceStatus[]>([]);
   const [source, setSource] = useState<SourceStatus['id']>('pexels');
@@ -184,10 +190,10 @@ export function StockTab() {
   const copyCredits = () => void navigator.clipboard?.writeText(credits.join('\n')).then(() => useStore.getState().notify(L(`${credits.length} שורות קרדיט הועתקו`, `${credits.length} credit lines copied`)));
 
   const KINDS: [Kind, typeof Film, string, string][] = [
-    ['video', Film, 'B-roll וידאו', 'Video B-roll'],
-    ['overlay', Sparkles, 'אוברליי', 'Overlays'],
+    ['video', Film, 'סרטונים', 'Videos'],
+    ['overlay', Sparkles, 'שכבות אור', 'Light overlays'],
     ['image', ImageIcon, 'תמונות', 'Photos'],
-    ['audio', Music, 'מוזיקה ואפקטים', 'Music & SFX'],
+    ['audio', Music, 'מוזיקה', 'Music'],
   ];
 
   return (
@@ -199,7 +205,7 @@ export function StockTab() {
           </button>
         ))}
       </div>
-      {kind === 'overlay' && <p className="hint">{L('אוברליי נכנס לשכבה עליונה על כל הפריים, במצב "מסך": השחור נעלם ונשאר רק האור.', 'An overlay goes on a top layer over the whole frame in Screen mode: the black disappears and only the light stays.')}</p>}
+      {kind === 'overlay' && <p className="hint">{L('אור, עשן או אבק שנכנסים מעל כל הסרטון: השחור נעלם ונשאר רק האור.', 'An overlay goes on a top layer over the whole frame in Screen mode: the black disappears and only the light stays.')}</p>}
 
       <form
         className="stock-search"
@@ -262,7 +268,7 @@ export function StockTab() {
         </div>
       )}
 
-      {error && !needsKey && <p className="hint warn-text">{error}</p>}
+      {error && !needsKey && <ErrorNote error={error} />}
       {!items.length && !busy && !error && <p className="hint">{L('חפשו או בחרו נושא. לחיצה על + מוסיפה לציר בסמן.', 'Search or pick a topic. + adds it to the timeline at the playhead.')}</p>}
 
       <div className={`stock-grid${kind === 'audio' ? ' audio' : ''}`}>

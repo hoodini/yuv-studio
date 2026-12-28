@@ -203,3 +203,9 @@ The operations behind them, for `/ops`: `set_brand_style` (`brand`, or `remove: 
 
 Exports run one at a time; several at once wait in a queue. Each file is named after the project, the preset and the time, and never replaces an earlier one.
 
+## Who may call what
+
+- `GET /api/me`: `{ owner, name, remote, signedIn }`.
+- `GET /api/ready`: `{ ai, transcription, checking, voice }`, what is connected.
+- `GET /api/members`, `POST /api/members` `{ name, email?, brandId? }` (returns the code once), `POST /api/members/:id/renew`, `DELETE /api/members/:id`, `PUT /api/projects/:id/owner` `{ member: id | null }`: the owner only.
+- A customer reaches the routes listed in `server/who.ts`, and only for their own projects (404 for any other).

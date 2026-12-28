@@ -5,6 +5,8 @@
 //   - one short talk (a minute or two to the camera)     -> one polished clip of it
 //   - nothing but a prompt ("a video about the new phone") -> a story from official footage the studio fetches (broll.ts)
 // The plan is shown before it runs (what it found, what it will make), and the result says where to look.
+import { voiceConfig } from '../settings';
+import { currentMember } from '../who';
 import type { Asset, Project } from '../../shared/types';
 import { addMediaClip } from '../../shared/ops';
 import { loadProject, mutate } from '../store';
@@ -26,26 +28,43 @@ export interface AutoPlan {
 const studioMade = (a: Asset) => /^(VO|SFX|FX|Music|Credit) · /.test(a.name);
 /** At least this long, one talk becomes several clips; shorter, it is polished as one. */
 const LONG_TALK = 150;
+/** Under this, there is only one clip in it, whatever was asked. */
+const SHORTEST_TALK = 30;
 
-export function autoPlan(p: Project): AutoPlan {
+const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
+/**
+ * `want`: what the person asked for on the home screen (one video, or clips from a talk). It wins over the guess:
+ * a 40-second lecture under "clips from a talk" used to come back as one polished clip without a word.
+ */
+export function autoPlan(p: Project, want?: string): AutoPlan {
   const media = p.assets.filter((a) => (a.kind === 'video' || a.kind === 'image') && !studioMade(a) && !a.alpha && !a.broll);
   const videos = media.filter((a) => a.kind === 'video');
   const images = media.filter((a) => a.kind === 'image');
   const seconds = Math.round(videos.reduce((s, a) => s + a.duration, 0));
   const info = { videos: videos.length, images: images.length, seconds };
   // Nothing uploaded: the video is made from a prompt alone, with footage the studio goes and gets.
-  if (!media.length) return { kind: 'prompt', media: info, why: { he: 'אין חומרי גלם: כתבו על מה הסרטון, והסטודיו יביא צילומים רשמיים של הנושא, יכתוב את הסיפור, יקריין ויערוך.', en: 'No footage: write what the video is about, and the studio fetches official footage of the subject, writes the story, narrates and edits it.' } };
+  if (!media.length) return { kind: 'prompt', media: info, why: { he: 'אין חומרי גלם: כתבו על מה הסרטון, והסטודיו יביא צילומים רשמיים של הנושא, יכתוב את הסיפור ויערוך.', en: 'No footage: write what the video is about, and the studio fetches official footage of the subject, writes the story and edits it.' } };
   // A talk: the longest video with sound, when it carries the project (most of what was filmed) and is long enough
   // to say something. Otherwise it is material for a reel.
   const talk = [...videos].filter((a) => a.hasAudio).sort((a, b) => b.duration - a.duration)[0];
-  const isTalk = !!talk && talk.duration >= 20 && (media.length <= 2 || talk.duration >= 0.8 * seconds);
+  const isTalk = want !== 'reel' && !!talk && (want === 'clips' || talk.duration >= 20 && (media.length <= 2 || talk.duration >= 0.8 * seconds));
   if (!isTalk)
-    return { kind: 'reel', media: info, why: { he: `${videos.length} סרטונים ו-${images.length} תמונות: סרטון אחד מהיר עם סיפור, קריינות ומוזיקה.`, en: `${videos.length} clips and ${images.length} photos: one fast story with narration and music.` } };
+    return { kind: 'reel', media: info, why: { he: `${count(videos.length, 'סרטון אחד', 'סרטונים')}${images.length ? ` ו${images.length === 1 ? 'תמונה אחת' : `-${images.length} תמונות`}` : ''}: יוצא סרטון אחד מהיר עם סיפור.`, en: `${videos.length} ${videos.length === 1 ? 'clip' : 'clips'}${images.length ? ` and ${images.length} ${images.length === 1 ? 'photo' : 'photos'}` : ''}: one fast video with a story.` } };
   const main = { assetId: talk.id, name: talk.name, duration: Math.round(talk.duration) };
+  if (want === 'clips' && talk.duration < SHORTEST_TALK)
+    return { kind: 'polish', media: info, main, why: { he: `ההקלטה באורך ${main.duration} שניות: קצרה מדי לכמה קליפים, אז יוצא ממנה קליף אחד מלוטש.`, en: `The recording is ${main.duration} seconds long: too short for several clips, so it becomes one polished clip.` } };
+  if (want === 'clips' && talk.duration < LONG_TALK)
+    return { kind: 'clips', media: info, main, why: { he: `הקלטה של ${main.duration} שניות: קליפים קצרים מהרגעים החזקים שבה. מהקלטה ארוכה יותר יוצאים יותר קליפים.`, en: `A ${main.duration}-second recording: short clips of its strongest moments. A longer recording gives more clips.` } };
   if (talk.duration >= LONG_TALK)
     return { kind: 'clips', media: info, main, why: { he: `דיבור של ${Math.round(talk.duration / 60)} דקות: קליפים מוכנים לפרסום, כמה שיש בו חזקים.`, en: `A ${Math.round(talk.duration / 60)}-minute talk: clips ready to post, as many strong ones as it holds.` } };
   return { kind: 'polish', media: info, main, why: { he: 'דיבור קצר למצלמה: קליפ אחד מלוטש.', en: 'A short talk to the camera: one polished clip.' } };
 }
+
+/** The creator's own voice can speak: a service is connected and a voice was chosen. */
+export const voiceReady = () => {
+  const v = voiceConfig();
+  return !!v.apiKey && !!v.voiceId && !currentMember();
+};
 
 /** The request for the chosen engine, with the creator's taste and the optional context. */
 export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: string; aspect?: string; ui?: string; follow?: string; brandId?: string }) {
@@ -64,7 +83,8 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
         aspect: b.aspect === '16:9' ? '16:9' : '9:16',
         // A story as long as the material can carry: 90 s from a few minutes of footage, up to 180 from more.
         length: plan.kind === 'prompt' || plan.media.seconds + plan.media.images * 2 < 240 ? 90 : 180,
-        narration: { on: taste.narration !== 'none', voice: taste.narration === 'record' ? 'record' : 'mine', lang: ui },
+        // Without a voice that works the story is told in text on the screen: it used to fail after all the work.
+        narration: { on: taste.narration === 'record' || (taste.narration === 'mine' && voiceReady()), voice: taste.narration === 'record' ? 'record' : 'mine', lang: ui },
         captions: true,
         cta: { on: false },
         context: b.context || '',
@@ -85,7 +105,7 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
       // A short talk is one story: all of it, start to end (only fillers and pauses out).
       whole: plan.kind === 'polish',
       pace: house?.pace === 'calm' ? 'calm' : 'fast',
-      maxSec: plan.kind === 'polish' ? 90 : 60,
+      maxSec: plan.kind === 'polish' ? 90 : plan.main!.duration < 90 ? 30 : plan.main!.duration < LONG_TALK ? 45 : 60,
       aspect: b.aspect === '16:9' ? '16:9' : '9:16',
       style: house?.style || 'auto',
       focus: b.context || '',

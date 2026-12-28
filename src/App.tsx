@@ -1,4 +1,4 @@
-import { Bot, Check, Layers, ChevronDown, Clapperboard, Download, FolderPlus, LayoutDashboard, Loader2, Plug, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, Redo2, Undo2, Layers, ChevronDown, Clapperboard, Download, FolderPlus, LayoutDashboard, Loader2, Plug, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { pro } from './proSlot';
 import { useEffect, useRef, useState } from 'react';
 import { setProjectSettings } from '../shared/ops';
@@ -13,7 +13,12 @@ import { ExportProgress, useFollowJob } from './components/ExportProgress';
 import { UploadStatus } from './components/UploadStatus';
 import { Inspector } from './components/Inspector';
 import { McpGuide } from './components/McpGuide';
-import { Home, type Shape } from './components/Home';
+import { Home, type Shape, type Want } from './components/Home';
+import { ErrorNote } from './components/ErrorNote';
+import { MembersDialog } from './components/Members';
+import { PostLinks } from './components/PostLinks';
+import { UploadResume } from './components/UploadResume';
+import { useMe } from './me';
 import { Sidebar, type View } from './components/Sidebar';
 import { ScenesStrip } from './components/Scenes';
 import { Steps } from './components/Steps';
@@ -22,7 +27,10 @@ import { LeftPanel } from './components/LeftPanel';
 import { LiquidSky } from './components/LiquidSky';
 import { SideSplitter, TimelineSplitter } from './components/Splitter';
 import { IconFill, IconFit } from './components/icons';
-import { useLayout } from './layout';
+import { sizeOf, useLayout } from './layout';
+import { playback } from './playback';
+import { openTool } from './tools';
+import { ToolDock } from './components/ToolDock';
 import { Stage } from './components/Stage';
 import { Timeline } from './components/Timeline';
 import { useT } from './i18n';
@@ -122,7 +130,7 @@ function ExportRow({ id, label }: { id: string; label: string }) {
     return (
       <li>
         <strong>{label}</strong>
-        <span className="error">{job.error}</span>
+        <ErrorNote error={job.error} />
       </li>
     );
   return (
@@ -261,7 +269,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
                 </select>
               </label>
             </div>
-            {error && <p className="error">{error}</p>}
+            {error && <ErrorNote error={error} />}
             <div className="cta-wrap">
               <button className="cta" onClick={start} disabled={projectDuration(project) === 0}>
                 {picked.length > 1 ? (isHe ? `ייצוא ${picked.length} קבצים` : `Export ${picked.length} files`) : t('startExport')}
@@ -278,7 +286,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
             })}
           </ul>
         )}
-        {job?.status === 'error' && <p className="error">{job.error}</p>}
+        {job?.status === 'error' && <ErrorNote error={job.error} onRetry={() => (setJobIds([]), void start())} />}
         {job?.status === 'done' && (
           <div className="export-done">
             <video src={job.result.url} controls />
@@ -286,14 +294,18 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
             <span className="hint" dir="ltr">
               {job.result.width}×{job.result.height} · {job.result.fps}fps · {mb} MB
             </span>
-            <span className="hint path" dir="ltr">
-              {job.result.file}
-            </span>
             <div className="cta-wrap">
               <a className="cta" href={job.result.url} download>
                 <Download size={20} /> {t('download')}
               </a>
             </div>
+            <PostLinks />
+            {/^([a-z]:|\/)/i.test(job.result.file || '') && (
+              <details className="hint path">
+                <summary>{isHe ? 'איפה הקובץ במחשב' : 'Where the file is on the computer'}</summary>
+                <span dir="ltr">{job.result.file}</span>
+              </details>
+            )}
           </div>
         )}
       </div>
@@ -340,7 +352,11 @@ export function App() {
   const [exporting, setExporting] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [autoEdit, setAutoEdit] = useState(false);
-  const [dashboard, setDashboard] = useState(false);
+  const [dashboard, setDashboard] = useState<false | 'projects' | 'clients'>(false);
+  const [customers, setCustomers] = useState(false);
+  const owner = useMe((s) => s.owner);
+  /** Why an upload from the home screen brought nothing in. */
+  const [notice, setNotice] = useState('');
   // ?results=1: an agent's answer links straight to the results.
   const [results, setResults] = useState(() => new URLSearchParams(location.search).has('results'));
   /** The clips "edit it for me" made from a talk, in their review. */
@@ -348,15 +364,41 @@ export function App() {
   // Where we are: the home screen (what to make, the projects) or the editor of the open video. A link to a
   // project opens the editor; otherwise the studio opens at home.
   const [view, setView] = useState<View>(() => (new URLSearchParams(location.search).has('project') ? 'editor' : 'home'));
-  const [sideMini, setSideMini] = useState(() => (localStorage.getItem('studio.side') ?? (innerWidth < 1180 ? 'mini' : 'wide')) === 'mini');
+  const [sideMini, setSideMini] = useState(() => (localStorage.getItem('studio.side') ?? (innerWidth < 1360 ? 'mini' : 'wide')) === 'mini');
   // The editor's two faces: simple (the video, its scenes, the assistant beside it) and full (every track and tool).
   const [simple, setSimpleState] = useState(() => (localStorage.getItem('studio.mode') || 'simple') === 'simple');
   const setSimple = (v: boolean) => (setSimpleState(v), localStorage.setItem('studio.mode', v ? 'simple' : 'full'));
   /** What was written on the home screen, handed to "edit it for me" (and whether to start at once). */
-  const [autoCtx, setAutoCtx] = useState<{ context: string; start: boolean; shape: Shape } | null>(null);
+  const [autoCtx, setAutoCtx] = useState<{ context: string; start: boolean; shape: Shape; want?: Want } | null>(null);
   const [showApi, setShowApi] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [dragging, setDragging] = useState(false);
+  /** The tool open beside the video in the simple view. */
+  const [side, setSideState] = useState(() => localStorage.getItem('studio.tool') || 'agent');
+  const setSide = (id: string) => (setSideState(id), id !== 'edit' && localStorage.setItem('studio.tool', id));
+  const past = useStore((s) => s.past.length);
+  const future = useStore((s) => s.future.length);
+  useEffect(() => {
+    const mode = (e: Event) => setSimple((e as CustomEvent).detail === 'simple');
+    const setup = (e: Event) => {
+      // A voice is chosen in its tab of the full editor.
+      if ((e as CustomEvent).detail !== 'voice') return;
+      setAutoEdit(false);
+      setView('editor');
+      tool(new CustomEvent('', { detail: 'voice' }));
+    };
+    const tool = (e: Event) => {
+      const id = String((e as CustomEvent).detail);
+      setSide(id);
+      if (id === 'edit') return;
+      useStore.getState().set({ leftTab: id });
+      useLayout.getState().setLayout({ leftOpen: true });
+    };
+    window.addEventListener('studio:tool', tool);
+    window.addEventListener('studio:mode', mode);
+    window.addEventListener('studio:setup', setup);
+    return () => (window.removeEventListener('studio:tool', tool), window.removeEventListener('studio:mode', mode), window.removeEventListener('studio:setup', setup));
+  }, []);
   const lay = useLayout();
   const leftTab = useStore((s) => s.leftTab);
 
@@ -405,24 +447,48 @@ export function App() {
   const exported = Object.values(jobs).some((j) => j.kind === 'export' && j.status === 'done' && j.projectId === project.id) || localStorage.getItem(exportedKey) === '1';
   if (exported && localStorage.getItem(exportedKey) !== '1') localStorage.setItem(exportedKey, '1');
   const proxy = Object.values(jobs).find((j) => j.kind === 'proxy' && j.status === 'running' && j.projectId === project.id);
-  const go = (v: View) => setView(v);
+  const go = (v: View) => (setNotice(''), setView(v));
   const openProject = async (id: string) => {
     await useStore.getState().open(id);
     go('editor');
   };
   /** A new project in the chosen shape, opened in the editor. */
   const fresh = async (name: string, shape: Shape) => {
-    const p = await api.create(name.replace(/\s+/g, ' ').slice(0, 60) || (isHe ? 'סרטון חדש' : 'New video'), shape === '16:9' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
+    const base = name.replace(/\s+/g, ' ').slice(0, 56) || (isHe ? 'סרטון חדש' : 'New video');
+    // Two projects never share a name: the second is "name 2".
+    const taken = new Set((await api.projects().catch(() => [])).map((x) => x.name));
+    let title = base;
+    for (let n = 2; taken.has(title); n++) title = `${base} ${n}`;
+    const p = await api.create(title, shape === '16:9' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
     await openProject(p.id);
+    return p.id;
+  };
+  /** Another project in place of one that was deleted. */
+  const leave = async (id: string) => {
+    if (useStore.getState().project?.id !== id) return;
+    const rest = await api.projects();
+    await useStore.getState().open(rest[0]?.id || (await api.create(isHe ? 'הפרויקט שלי' : 'My project')).id);
+    history.replaceState(null, '', location.pathname);
   };
   const fromPrompt = (text: string, shape: Shape) =>
     void fresh(text, shape)
       .then(() => (setAutoCtx({ context: text, start: true, shape }), setAutoEdit(true)))
       .catch((e) => useStore.getState().notify(String(e.message || e)));
-  const fromFiles = (files: File[], text: string, shape: Shape) =>
+  const fromFiles = (files: File[], text: string, shape: Shape, want?: Want) =>
     void fresh(text || files[0].name.replace(/\.[^.]+$/, ''), shape)
-      .then(() => actions.upload(files))
-      .then(() => pro?.EditForMe && (setAutoCtx({ context: text, start: false, shape }), setAutoEdit(true)))
+      .then(async (id) => {
+        const r = await actions.upload(files, { quiet: true });
+        if (r.added) {
+          if (r.failed) useStore.getState().notify(r.failed);
+          if (pro?.EditForMe) (setAutoCtx({ context: text, start: false, shape, want }), setAutoEdit(true));
+          return;
+        }
+        // Nothing came in (a damaged file, or it was cancelled): no empty project is left behind.
+        await api.remove(id).catch(() => {});
+        await leave(id);
+        go('home');
+        setNotice(r.failed || '');
+      })
       .catch((e) => useStore.getState().notify(String(e.message || e)));
   return (
    <div className="shell">
@@ -436,23 +502,19 @@ export function App() {
       onMini={(v) => (setSideMini(v), localStorage.setItem('studio.side', v ? 'mini' : 'wide'))}
       onHome={() => go('home')}
       onEditor={() => go('editor')}
-      onMedia={() => {
-        go('editor');
-        setSimple(false);
-        useStore.getState().set({ leftTab: 'media' });
-        if (!lay.leftOpen) lay.setLayout({ leftOpen: true });
-      }}
-      onPublish={pro?.PublishCenter ? () => setPublishing(true) : undefined}
-      onResults={pro?.Results ? () => setResults(true) : undefined}
-      onCosts={pro?.Dashboard ? () => setDashboard(true) : undefined}
-      onConnect={() => setShowApi(true)}
+      screen={publishing ? 'publish' : results ? 'results' : dashboard === 'clients' || customers ? 'clients' : dashboard ? 'costs' : ''}
+      onClients={owner ? () => (pro?.Dashboard ? setDashboard('clients') : setCustomers(true)) : undefined}
+      onPublish={owner && pro?.PublishCenter ? () => setPublishing(true) : undefined}
+      onResults={owner && pro?.Results ? () => setResults(true) : undefined}
+      onCosts={owner && pro?.Dashboard ? () => setDashboard('projects') : undefined}
+      onConnect={owner ? () => setShowApi(true) : undefined}
       onAbout={() => setShowAbout(true)}
     />
-    {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={fromFiles} onBlank={() => void fresh('', '16:9')} />}
+    {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={fromFiles} onBlank={() => void fresh('', '16:9')} onDeleted={(id) => void leave(id)} notice={notice} />}
     <div
       hidden={view !== 'editor'}
       className={`app${simple ? ' simple' : ''}`}
-      style={{ gridTemplateRows: simple ? 'auto minmax(0, 1fr) auto' : `auto minmax(0, 1fr) 14px ${lay.tlOpen ? `min(${lay.tlH}px, 34vh)` : '0px'}` }}
+      style={{ gridTemplateRows: `auto minmax(0, 1fr) 16px ${simple ? (lay.stripOpen ? `min(${sizeOf(lay, 'stripH')}px, 100vh - 380px)` : '0px') : lay.tlOpen ? `min(${sizeOf(lay, 'tlH')}px, 100vh - 380px)` : '0px'}` }}
       onDragOver={(e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), setDragging(true))}
       onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
       onDrop={(e) => {
@@ -474,31 +536,22 @@ export function App() {
         <Steps
           project={project}
           exported={exported}
-          onMedia={() => {
-            setSimple(false);
-            useStore.getState().set({ leftTab: 'media' });
-            if (!lay.leftOpen) lay.setLayout({ leftOpen: true });
-          }}
+          onMedia={() => openTool('media')}
           onEdit={() => (pro?.EditForMe ? setAutoEdit(true) : setSimple(false))}
-          onReview={() => setSimple(true)}
+          onReview={() => (playback.pause(), playback.seek(0), playback.play())}
           onPublish={() => setExporting(true)}
         />
         <div className="tool-spacer" />
+        <div className="undo-pair">
+          <button className="pill" disabled={!past} onClick={() => useStore.getState().undo()} title={`${t('undo')} (Ctrl+Z)`}>
+            <Undo2 size={16} /> {t('undo')}
+          </button>
+          <button className="icon-btn" disabled={!future} onClick={() => useStore.getState().redo()} title={`${t('redo')} (Ctrl+Y)`} aria-label={t('redo')}>
+            <Redo2 size={17} />
+          </button>
+        </div>
         <button className="pill" onClick={() => setSimple(!simple)} aria-pressed={!simple} title={isHe ? 'מעבר בין התצוגה הפשוטה (הסרטון, הסצנות והעוזר) לעורך המלא' : 'Switch between the simple view (video, scenes, assistant) and the full editor'}>
           <Layers size={16} /> {simple ? (isHe ? 'עורך מלא' : 'Full editor') : isHe ? 'תצוגה פשוטה' : 'Simple view'}
-        </button>
-        <button
-          hidden={simple}
-          className={`pill agent-pill${leftTab === 'agent' && lay.leftOpen ? ' on' : ''}`}
-          onClick={() => {
-            const open = leftTab === 'agent' && lay.leftOpen;
-            useStore.getState().set({ leftTab: open ? 'media' : 'agent' });
-            if (!lay.leftOpen) lay.setLayout({ leftOpen: true });
-            if (!open) setTimeout(() => (document.querySelector('.agent-input textarea') as HTMLTextAreaElement | null)?.focus(), 60);
-          }}
-          aria-pressed={leftTab === 'agent' && lay.leftOpen}
-        >
-          <Bot size={16} /> {t('aiAgent')}
         </button>
         {pro && (
           <button className="pill auto-pill" onClick={() => setAutoEdit(true)} title={isHe ? 'ערוך לי: הרבה קליפים הופכים לסרטון אחד מהיר, שיעור או הרצאה לקליפים מוכנים, ודיבור קצר לקליפ מלוטש. בטעם שלך.' : 'Edit it for me: many clips become one fast video, a class or a talk becomes ready clips, a short talk one polished clip. In your taste.'}>
@@ -514,17 +567,21 @@ export function App() {
       {simple ? (
         <>
           {/* Simple view: the video, and the assistant beside it (after the video: on the left in Hebrew). */}
-          <main className="workspace simple-ws">
+          <main className={`workspace simple-ws${lay.big ? ' big' : ''}`} style={{ gridTemplateColumns: `minmax(0, 1fr) 16px ${lay.big ? 'auto' : `min(${sizeOf(lay, 'dockW')}px, 100% - 300px)`}` }}>
             <Stage />
-            <LeftPanel only="agent" />
+            <SideSplitter side="dock" />
+            <ToolDock tool={side} onTool={(id) => (setSide(id), lay.big && lay.setLayout({ big: false, stripOpen: true, tlOpen: true, leftOpen: true, rightOpen: true }))} />
           </main>
-          <ScenesStrip onFull={() => setSimple(false)} />
+          <TimelineSplitter strip />
+          <div className="tl-slot strip-slot" hidden={!lay.stripOpen}>
+            <ScenesStrip onFull={() => setSimple(false)} />
+          </div>
         </>
       ) : (
         <>
           <main
             className={`workspace${lay.leftOpen ? '' : ' start-closed'}${lay.rightOpen ? '' : ' end-closed'}`}
-            style={{ gridTemplateColumns: `${lay.leftOpen ? `clamp(220px, 27%, ${lay.leftW}px)` : '0px'} 14px minmax(0, 1fr) 14px ${lay.rightOpen ? `clamp(210px, 25%, ${lay.rightW}px)` : '0px'}` }}
+            style={{ gridTemplateColumns: `${lay.leftOpen ? `minmax(240px, min(${sizeOf(lay, 'leftW')}px, 100% - ${lay.rightOpen ? 580 : 320}px))` : '0px'} 16px minmax(${lay.rightOpen && lay.leftOpen ? 300 : 0}px, 1fr) 16px ${lay.rightOpen ? `minmax(240px, ${sizeOf(lay, 'rightW')}px)` : '0px'}` }}
           >
             <LeftPanel />
             <SideSplitter side="start" />
@@ -545,6 +602,7 @@ export function App() {
           initialContext={autoCtx?.context}
           initialShape={autoCtx?.shape}
           autoStart={autoCtx?.start}
+          want={autoCtx?.want}
           onClose={() => (setAutoEdit(false), setAutoCtx(null))}
           onDone={(r) => {
             setAutoEdit(false);
@@ -561,8 +619,10 @@ export function App() {
     </div>
     {/* Windows the side bar opens live beside the editor, not in it: the editor is hidden on the home screen, and
         they opened there invisible (the costs, publishing, agents and about windows did nothing from home). */}
-    {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
-    {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} />}
+    {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} onDownload={() => (setPublishing(false), go('editor'), setExporting(true))} />}
+    {customers && <MembersDialog onClose={() => setCustomers(false)} />}
+    <UploadResume onOpen={openProject} />
+    {dashboard && pro?.Dashboard && <pro.Dashboard initialTab={dashboard} onClose={() => setDashboard(false)} />}
     {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={(id) => (setResults(false), void openProject(id))} />}
     {showApi && <ApiDialog onClose={() => setShowApi(false)} />}
     {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}

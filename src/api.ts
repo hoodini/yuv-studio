@@ -52,13 +52,14 @@ export const api = {
   remove: (id: string) => req('DELETE', `/api/projects/${id}`),
   op: (id: string, op: string, args: any) => req<{ result: any }>('POST', `/api/projects/${id}/ops`, { op, args }),
   /** In chunks, so files over Cloudflare's 100 MB request limit upload too (see uploadChunked). */
-  upload: async (id: string, files: File[], onProgress?: (sent: number, total: number, file: File, index: number) => void, signal?: AbortSignal) => {
+  upload: async (id: string, files: File[], onProgress?: (sent: number, total: number, file: File, index: number) => void, signal?: AbortSignal, onFile?: (f: File) => void) => {
     const out: Asset[] = [];
     const total = files.reduce((n, f) => n + f.size, 0);
     let done = 0;
     for (const [i, f] of files.entries()) {
       out.push(await uploadChunked(id, f, (sent) => onProgress?.(done + sent, total, f, i), signal));
       done += f.size;
+      onFile?.(f);
     }
     return out;
   },

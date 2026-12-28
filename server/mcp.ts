@@ -7,6 +7,7 @@ import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS, FX_PRESETS, LAYOUTS, SF
 import { STARTERS } from '../shared/starters';
 import { addAgentTools } from './agentTools';
 import { serverEvent } from './analytics';
+import { currentMember } from './who';
 
 const CAPTION_LANG_IDS = Object.keys(CAPTION_LANGS) as [string, ...string[]];
 const VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -21,6 +22,9 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
     const headers: Record<string, string> = {};
     if (body) headers['content-type'] = 'application/json';
     if (token) headers.authorization = `Bearer ${token}`;
+    // The assistant working for a customer stays inside that customer's projects (server/who.ts).
+    const me = currentMember();
+    if (me) headers['x-studio-as'] = me.id;
     const res = await fetch(base + url, { method, headers, body: body ? JSON.stringify(body) : undefined });
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `${method} ${url} failed with ${res.status}`);

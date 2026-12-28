@@ -1,3 +1,4 @@
+import { ErrorNote } from './ErrorNote';
 import { AudioLines, Captions, Check, Copy, Mic, Play, Search, Settings2, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { actions } from '../actions';
@@ -246,7 +247,7 @@ export function VoiceTab() {
                   </select>
                 )}
               </div>
-              {listError && <p className="error">{listError}</p>}
+              {listError && <ErrorNote error={listError} />}
               <div className="voice-list">
                 {voices.map((v) => (
                   <div key={v.id} className={`voice${voice?.id === v.id ? ' active' : ''}`}>

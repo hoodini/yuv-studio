@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA } from '../store';
+import { currentMember } from '../who';
 
 export interface Taste {
   /** The creator's name, for "follow NAME for more" at the end (empty: no closing line). */
@@ -58,6 +59,9 @@ export const DEFAULT_TASTE: Taste = {
 const FILE = path.join(DATA, 'pro-taste.json');
 
 export function getTaste(): Taste {
+  // A customer's videos start from the plain defaults: never the owner's name, voice, logo or private notes.
+  const me = currentMember();
+  if (me) return { ...DEFAULT_TASTE, creator: '', follow: false, narration: 'none', logo: !!me.brandId };
   try {
     const t = JSON.parse(fs.readFileSync(FILE, 'utf8'));
     return cleanTaste({ ...DEFAULT_TASTE, ...t });

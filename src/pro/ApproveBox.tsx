@@ -1,5 +1,6 @@
 // PRO: approve one clip for publishing. "Approve" alone lets the saved defaults decide (the anchor); when there are
 // none it asks here, in place: which accounts, and now / the next free slot / a time.
+import { ErrorNote } from '../components/ErrorNote';
 import { Check, Loader2, Send } from 'lucide-react';
 import { useState } from 'react';
 import { type Account, type ApproveResult, approveClip, publishState, when } from './publishApi';
@@ -110,7 +111,7 @@ export function ApproveBox({ clip, he, onOpenCenter, chooseFirst }: { clip: Clip
       <button className="pill-white" onClick={() => void go()} disabled={state === 'busy'}>
         {state === 'busy' ? <Loader2 size={14} className="spin" /> : <Send size={14} />} {chooseFirst ? L('לבחור לאן ומתי', 'Choose where and when') : L('לאשר לפרסום', 'Approve to post')}
       </button>
-      {state === 'error' && <p className="hint warn">{msg}</p>}
+      {state === 'error' && <ErrorNote error={msg} />}
     </>
   );
 }

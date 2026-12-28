@@ -10,19 +10,19 @@
   min-height: 38px;
   padding: 0 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  color: #b9b9c9;
+  background: rgba(var(--w), 0.05);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.12);
+  color: var(--ink-2);
 }
 .mf-search:focus-within {
-  box-shadow: inset 0 0 0 1.5px #5de1ee;
+  box-shadow: inset 0 0 0 1.5px var(--cyan-2);
 }
 .mf-search input {
   flex: 1;
   min-width: 0;
   border: 0;
   background: transparent;
-  color: #fff;
+  color: var(--ink);
   font: inherit;
   outline: none;
 }
@@ -47,9 +47,9 @@
   min-height: 32px;
   border-radius: 999px;
   padding: 0 10px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(var(--w), 0.05);
+  color: var(--ink);
+  border: 1px solid rgba(var(--w), 0.14);
   font: inherit;
   font-size: calc(13px * var(--ts, 1));
 }

@@ -4,6 +4,15 @@ import '@fontsource/assistant/500.css';
 import '@fontsource/assistant/600.css';
 import '@fontsource/assistant/700.css';
 import '@fontsource/assistant/800.css';
+// For the interface only (Personalise): loaded by the browser when chosen.
+import '@fontsource/heebo/400.css';
+import '@fontsource/heebo/500.css';
+import '@fontsource/heebo/600.css';
+import '@fontsource/heebo/700.css';
+import '@fontsource/noto-sans-hebrew/400.css';
+import '@fontsource/noto-sans-hebrew/500.css';
+import '@fontsource/noto-sans-hebrew/600.css';
+import '@fontsource/noto-sans-hebrew/700.css';
 import '@fontsource/karantina/400.css';
 import '@fontsource/karantina/700.css';
 import '@fontsource/anton/400.css';

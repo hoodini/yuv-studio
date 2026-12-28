@@ -18,9 +18,9 @@
   min-height: 34px;
   padding: 0 14px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(23, 188, 207, 0.14), rgba(122, 107, 255, 0.14));
-  box-shadow: inset 0 0 0 1px rgba(93, 225, 238, 0.35);
-  color: #fff;
+  background: linear-gradient(90deg, rgba(var(--c1), 0.14), rgba(var(--c2b), 0.14));
+  box-shadow: inset 0 0 0 1px rgba(var(--c1b), 0.35);
+  color: var(--ink);
   font-size: calc(14.5px * var(--ts, 1));
   font-weight: 700;
   cursor: pointer;
@@ -45,7 +45,7 @@
   display: grid;
   place-items: center;
   font: 700 calc(13px * var(--ts, 1))/1 Inter, sans-serif;
-  color: #08080c;
+  color: var(--on-accent);
   background: var(--cyan-2);
 }
 .kc-ran {
@@ -63,9 +63,9 @@
   gap: 10px;
   padding: 14px;
   border-radius: 20px;
-  background: #14141d;
+  background: var(--panel);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 0 0 1px rgba(var(--w), 0.1),
     0 14px 34px rgba(0, 0, 0, 0.45);
 }
 .kc-menu,
@@ -75,7 +75,7 @@
   overscroll-behavior: contain;
 }
 .kc-offer {
-  box-shadow: inset 0 0 0 1.5px rgba(93, 225, 238, 0.45);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--c1b), 0.45);
   font-size: calc(15px * var(--ts, 1));
 }
 .kc-list {
@@ -145,7 +145,7 @@
 .kc-look {
   padding: 10px 12px;
   border-radius: 14px;
-  background: rgba(23, 188, 207, 0.06);
+  background: rgba(var(--c1), 0.06);
   font-size: calc(14px * var(--ts, 1));
 }
 .kc-look ul {

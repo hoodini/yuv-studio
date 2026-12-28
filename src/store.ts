@@ -3,7 +3,9 @@ import { create } from 'zustand';
 import { type Change, syncChanges } from '../shared/diff';
 import type { Job, Project } from '../shared/types';
 import { projectDuration } from '../shared/types';
+import { friendly } from '../shared/errors';
 import { api, clientId } from './api';
+import { useMe } from './me';
 import { type Activity, agentFx } from './agentFx';
 import { track } from './analytics';
 import { playback } from './playback';
@@ -83,6 +85,16 @@ interface State {
   notify: (msg: string) => void;
 }
 
+/** The language chosen before, or on a first visit the browser's own: Hebrew for a Hebrew browser, English for others. */
+function firstLang(): 'he' | 'en' {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem('studio.lang');
+  } catch {}
+  if (saved === 'he' || saved === 'en') return saved;
+  return (navigator.languages?.length ? navigator.languages : [navigator.language || 'he']).some((l) => /^(he|iw)\b/i.test(l)) ? 'he' : 'en';
+}
+
 let saveTimer: any;
 let toastTimer: any;
 function scheduleSave() {
@@ -116,7 +128,7 @@ export const useStore = create<State>((set, get) => ({
   selection: [],
   zoom: 80,
   ripple: true,
-  lang: (localStorage.getItem('studio.lang') as any) || 'he',
+  lang: firstLang(),
   jobs: {},
   past: [],
   future: [],
@@ -204,10 +216,14 @@ export const useStore = create<State>((set, get) => ({
   },
   select: (ids) => set({ selection: ids, selectedKf: get().selectedKf && ids.includes(get().selectedKf!.clipId) ? get().selectedKf : null }),
   set: (s) => set(s),
-  notify: (msg) => {
+  notify: (raw) => {
+    // Errors reach here in the server's English: a Hebrew screen says them in Hebrew, and nobody gets a log line.
+    const he = get().lang === 'he';
+    const ours = /[\u0590-\u05ff]/.test(raw) || (!he && raw.length < 160 && !/[\n{}]/.test(raw));
+    const msg = ours ? raw : friendly(raw, he, !useMe.getState().owner).text;
     set({ toast: msg });
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => set({ toast: '' }), 4000);
+    toastTimer = setTimeout(() => set({ toast: '' }), Math.max(4000, msg.length * 70));
   },
 }));
 
