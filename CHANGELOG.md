@@ -1,5 +1,19 @@
 # What's new
 
+## 0.12.0 · 28 December 2026
+
+**Finer control.** The first five come from ideas of [@oneguy9](https://github.com/oneguy9), written for the current code. Thank you.
+
+- **Exact speed:** type any percentage from 10 to 800 next to the speed buttons (idea: #13).
+- **A longer clip can push:** hold Shift while dragging a clip's end and the clips after it move along; a gap before them is used up first, and nothing is ever covered or removed. `trim_clip` takes `push` (idea: #16).
+- **The sound fade follows the transition:** dragging the fade handle of a clip with a transition changes both. A fade set by hand stays its own; double-click the handle, or send `fadeIn: null`, to link them again (idea: #17).
+- **Sound quality in exports:** AAC at 320 kbit/s in high quality (192 before), 192 in medium, 128 in draft. Networks other than YouTube stay at 192 at most. `audio: 'lossless'` writes ALAC (idea: #18).
+- **The exit animation has its own length:** `animOutDuration`, and two sliders in the title's settings (idea: #20).
+
+**For contributors**
+
+- Signing the CLA works again. GitHub no longer runs `pull_request_target` on public repositories by default, so the check never asked anyone to sign, and a signature had nowhere to be saved. It now runs from the signing comment itself.
+
 ## 0.11.0 · 28 December 2026
 
 **A guide and versions**

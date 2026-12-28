@@ -34,7 +34,7 @@ Every contribution that is merged into the public repository remains available t
 
 ## How to sign
 
-When you open your first pull request, a bot asks you to comment:
+On your first pull request, add this comment:
 
 > I have read the CLA Document and I hereby sign the CLA
 

@@ -6,7 +6,7 @@ Thanks for helping with YUV.AI Studio. Bug reports, fixes, translations and docu
 
 - **Bigger changes:** open an issue first and describe what you want to change, so no one does the work twice and the design fits the studio.
 - **Security bugs:** never in a public issue. See [SECURITY.md](SECURITY.md).
-- **The CLA:** your first pull request asks you to sign the [Contributor License Agreement](CLA.md) with one comment. It lets the project offer a commercial license and a hosted version next to the AGPL; you keep the copyright in what you wrote.
+- **The CLA:** sign the [Contributor License Agreement](CLA.md) once, by commenting `I have read the CLA Document and I hereby sign the CLA` on your first pull request. It lets the project offer a commercial license and a hosted version next to the AGPL; you keep the copyright in what you wrote.
 
 ## Run it
 

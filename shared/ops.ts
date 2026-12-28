@@ -415,8 +415,12 @@ function sourceLimit(p: Project, c: Clip) {
   return p.assets.find((a) => a.id === c.assetId)?.duration ?? Infinity;
 }
 
-/** Drag a clip edge. `edge: 'start'` trims the beginning, `'end'` trims the end. */
-export function trimClip(p: Project, clipId: string, edge: 'start' | 'end', t: number) {
+/**
+ * Drag a clip edge. `edge: 'start'` trims the beginning, `'end'` trims the end. A longer end stops at the next clip on
+ * its layer. With `push` it moves that clip and the ones after it along (a gap before them is used up first), and
+ * clips that touch the end follow it back when it gets shorter. Nothing is ever covered or removed.
+ */
+export function trimClip(p: Project, clipId: string, edge: 'start' | 'end', t: number, push = false) {
   const { track, clip } = need(p, clipId);
   t = snapFrame(p, t);
   const others = track.clips.filter((c) => c.id !== clip.id);
@@ -432,11 +436,15 @@ export function trimClip(p: Project, clipId: string, edge: 'start' | 'end', t: n
     clip.duration -= delta;
     clip.start = ns;
   } else {
-    const nextStart = others.filter((c) => c.start >= clipEnd(clip) - EPS).reduce((m, c) => Math.min(m, c.start), Infinity);
+    const oldEnd = clipEnd(clip);
+    const after = others.filter((c) => c.start >= oldEnd - EPS);
+    const nextStart = after.reduce((m, c) => Math.min(m, c.start), Infinity);
     const latest = clip.start + (sourceLimit(p, clip) - clip.in) / clip.speed;
-    const d = clamp(t, clip.start + min, Math.min(nextStart, latest)) - clip.start;
+    const d = clamp(t, clip.start + min, Math.min(push ? Infinity : nextStart, latest)) - clip.start;
     if (clip.keyframes?.length && clip.keyframes.some((k) => k.t > d + EPS)) clip.keyframes = rebaseKeyframes(clip, 0, d);
     clip.duration = d;
+    const by = clipEnd(clip) - nextStart;
+    if (push && after.length && (by > EPS || nextStart - oldEnd < EPS)) for (const c of after) c.start += by;
   }
 }
 
@@ -587,6 +595,8 @@ export function updateClip(p: Project, clipId: string, patch: Partial<Clip>) {
   if (rest.blend === 'normal' || rest.blend === null) rest.blend = undefined;
   // backdrop: 'blur' or nothing (false, null, 'none' turn it off)
   if ('backdrop' in rest) rest.backdrop = rest.backdrop === 'blur' || rest.backdrop === true ? 'blur' : undefined;
+  // null forgets a fade set by hand: the sound follows the clip's transition again (audioFades)
+  for (const side of ['fadeIn', 'fadeOut']) if (rest[side] === null) rest[side] = undefined;
   if (rest.speed != null) {
     const speed = clamp(rest.speed, 0.1, 8);
     // the animation keeps its place in the picture: it stretches with the clip
@@ -1164,7 +1174,7 @@ export const OPS = {
   detach_audio: (p: Project, a: any) => detachAudio(p, a.clipId),
   move_clip_to_new_track: (p: Project, a: any) => moveClipToNewTrack(p, a.clipId, a.where === 'below' ? 'below' : 'above', a.start),
   move_clip: (p: Project, a: any) => (moveClip(p, a.clipId, a.start, a.trackId), need(p, a.clipId).clip),
-  trim_clip: (p: Project, a: any) => (trimClip(p, a.clipId, a.edge, a.time), need(p, a.clipId).clip),
+  trim_clip: (p: Project, a: any) => (trimClip(p, a.clipId, a.edge, a.time, a.push === true), need(p, a.clipId).clip),
   split: (p: Project, a: any) => ({ newClipIds: splitAt(p, a.time, a.clipIds || (a.clipId ? [a.clipId] : undefined)) }),
   delete_clips: (p: Project, a: any) => (deleteClips(p, a.clipIds || [a.clipId], a.ripple ?? true), { ok: true }),
   cut_range: (p: Project, a: any) => ({ removedSeconds: cutRange(p, a.start, a.end, a.trackIds) }),

@@ -48,7 +48,7 @@ From the same machine no authentication is needed. Through a public address ever
 | `set_keyframe` | `clipId`, `time`, `transform?` (`x`, `y`, `scale`, `rotation`, `opacity`), `ease?` (`linear`, `ease-in`, `ease-out`, `ease-in-out`, `hold`) |
 | `remove_keyframes` | `clipId`, `time?` (without it, every keyframe of the clip) |
 | `move_clip` | `clipId`, `start`, `trackId?` |
-| `trim_clip` | `clipId`, `edge` (`start` or `end`), `time` |
+| `trim_clip` | `clipId`, `edge` (`start` or `end`), `time`, `push?` (a longer end moves the clips after it instead of stopping at them) |
 | `split` | `time`, `clipId?` (without it, every clip under that time) |
 | `delete_clips` | `clipIds`, `ripple?` (default true) |
 | `cut_range` | `start`, `end`, `trackIds?` |

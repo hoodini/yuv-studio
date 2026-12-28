@@ -3578,6 +3578,19 @@ html[lang='en'] .about-who strong {
 .kf-stage {
   color: var(--cyan-2);
 }
+/* Any speed, typed as a percentage. */
+.exact-speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(13px * var(--ts, 1));
+}
+.exact-speed .text-input {
+  width: 74px;
+  min-height: 0;
+  padding: 3px 8px;
+  font-size: inherit;
+}
 /* Speed values read left to right (2×), also in Hebrew. */
 .ctx-speed .chip-btn,
 .speed-pop .chip-btn,

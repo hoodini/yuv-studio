@@ -117,6 +117,21 @@ export const FEATURES: FeatureGroup[] = [
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
   {
+    version: '0.12.0',
+    date: '2026-12-28',
+    title: w('שליטה עדינה יותר, מרעיונות של הקהילה', 'Finer control, from ideas of the community'),
+    added: [
+      w('מהירות מדויקת: כותבים כל אחוז מ-10 עד 800, ליד כפתורי המהירות.', 'Exact speed: type any percentage from 10 to 800, next to the speed buttons.'),
+      w('הארכת קליפ בציר הזמן עם Shift: הקליפים שאחריו זזים איתו במקום לחסום.', "Hold Shift while making a clip longer in the timeline: the clips after it move along instead of blocking it."),
+      w('אורך נפרד לאנימציית הכניסה ולאנימציית היציאה של כותרות וכתוביות.', 'Separate lengths for the entrance and the exit animation of titles and captions.'),
+      w('שמירה עם קול באיכות מלאה, לארכיון או להמשך עריכה.', 'Save with full-quality sound, for an archive or further editing.'),
+    ],
+    better: [
+      w('הקול בקובץ השמור עשיר יותר באיכות הגבוהה.', 'Richer sound in the saved file at high quality.'),
+      w('עמעום הקול והמעבר של הקליפ נשארים באותו אורך. לחיצה כפולה על הידית מחברת אותם מחדש.', "A clip's sound fade and its transition stay the same length. Double-click the handle to link them again."),
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-12-28',
     title: w('תוצאות, מילים נוחתות, ועורך שמוצאים בו הכול', 'Results, words that land, and an editor you can find your way in'),

@@ -1,7 +1,9 @@
 // Checks insert-drag and speed changes (shared/ops.ts): clips make room the way an editor user expects.
 // Run: npm run test:edit
-import { OPS, addCaption, addMediaClip, addTextClip, addTrack, copyCaptionTrack, insertClip, moveClipToNewTrack, newProject, placeClip, setCaptionPreset, setCaptionTexts, setClipSpeed } from '../shared/ops';
+import { OPS, addCaption, addMediaClip, addTextClip, addTrack, copyCaptionTrack, insertClip, moveClipToNewTrack, newProject, placeClip, setCaptionPreset, setCaptionTexts, setClipSpeed, trimClip, updateClip } from '../shared/ops';
 import { applyStarter } from '../shared/starters';
+import { audioFades } from '../shared/types';
+import { isAnimating } from '../shared/renderText';
 import type { Project } from '../shared/types';
 
 let fail = 0;
@@ -131,6 +133,44 @@ const order = (p: Project, trackId: string, ids: string[]) => p.tracks.find((t) 
   const cap = p.tracks.find((t) => t.kind === 'caption')!;
   const titles = p.tracks.filter((t) => t.kind === 'text').flatMap((t) => t.clips);
   ok(p.width === 1080 && p.height === 1920 && p.layout === 'stack' && cap.captionPreset === 'night' && titles.length === 2 && titles.some((c) => c.text === 'מנחה'), `podcast starter: ${p.width}x${p.height}, ${p.layout}, ${titles.map((c) => c.text).join(' + ')}`);
+}
+{
+  // A longer end: stops at the next clip, or pushes what follows. Nothing is ever covered.
+  const { p, v1, ids } = base();
+  const row = () => p.tracks.find((t) => t.id === v1.id)!.clips.map((c) => `${c.start}+${c.duration}`).join(' ');
+  const steps: [string, number, boolean, string][] = [
+    ['stops at the next clip', 6, false, '0+4 4+4 8+4'],
+    ['pushes', 6, true, '0+6 6+4 10+4'],
+    ['clips that touch follow it back', 3, true, '0+3 3+4 7+4'],
+    ['without push a gap opens', 1, false, '0+1 3+4 7+4'],
+    ['a gap is used up first', 2, true, '0+2 3+4 7+4'],
+    ['then the rest move', 5, true, '0+5 5+4 9+4'],
+    ['not past the end of the footage', 500, true, '0+100 100+4 104+4'],
+  ];
+  for (const [name, to, push, want] of steps) {
+    OPS.trim_clip(p, { clipId: ids[0], edge: 'end', time: to, push });
+    ok(row() === want, `longer end: ${name} (${row()})`);
+  }
+  trimClip(p, ids[2], 'end', 107, true);
+  ok(row().endsWith('104+3'), 'the last clip has nothing to push');
+}
+{
+  // The sound fades with the transition, until a fade is set by hand; null goes back.
+  const { p, ids } = base();
+  const c = p.tracks.flatMap((t) => t.clips).find((x) => x.id === ids[1])!;
+  updateClip(p, ids[1], { tin: { type: 'dissolve', duration: 0.8 } } as any);
+  const auto = audioFades(c)[0];
+  updateClip(p, ids[1], { fadeIn: 0.2 });
+  const own = audioFades(c)[0];
+  updateClip(p, ids[1], { fadeIn: null } as any);
+  ok(auto === 0.8 && own === 0.2 && audioFades(c)[0] === 0.8 && !('fadeIn' in clone(c)), `fade follows the transition (${auto}, ${own}, ${audioFades(c)[0]})`);
+}
+{
+  // The exit has its own length; without one it is as long as the entrance.
+  const { p } = base();
+  const clip = addTextClip(p, { text: 'hi', start: 0, duration: 4 } as any);
+  const moving = (t: number, own?: number) => isAnimating({ clip, track: { kind: 'text' }, style: { ...clip.style!, animIn: 'fade', animOut: 'fade', animDuration: 0.25, animOutDuration: own } } as any, t);
+  ok(!moving(3) && moving(3.9) && moving(3, 1.5) && !moving(2, 1.5) && !moving(1, 1.5), 'the exit has its own length');
 }
 console.log(fail ? `${fail} FAILED` : 'all passed');
 process.exit(fail ? 1 : 0);

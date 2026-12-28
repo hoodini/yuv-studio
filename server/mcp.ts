@@ -158,7 +158,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   );
   tool(
     'update_clip',
-    `Change a clip. patch fields: start, duration, in, speed (set_speed also moves the clips after it), volume (1 = as recorded, 0..2), muted, fadeIn / fadeOut (audio fade, seconds), text, transform {x,y,scale,rotation,opacity}, fx {brightness,contrast,saturation,blur}, backdrop ('blur' = a blurred copy of the clip fills the frame behind a picture of another shape, e.g. 16:9 in 9:16; null = off), tin / tout {type,duration} (transition in / out: ${TRANSITIONS.map((t) => t.id).join(', ')}), style {...} for text.`,
+    `Change a clip. patch fields: start, duration, in, speed (set_speed also moves the clips after it), volume (1 = as recorded, 0..2), muted, fadeIn / fadeOut (audio fade, seconds; null = follow the clip's transition), text, transform {x,y,scale,rotation,opacity}, fx {brightness,contrast,saturation,blur}, backdrop ('blur' = a blurred copy of the clip fills the frame behind a picture of another shape, e.g. 16:9 in 9:16; null = off), tin / tout {type,duration} (transition in / out: ${TRANSITIONS.map((t) => t.id).join(', ')}), style {...} for text.`,
     { projectId: pid, clipId: z.string(), patch: z.record(z.string(), z.any()) },
     ({ projectId, ...rest }) => op(projectId, 'update_clip', rest),
   );
@@ -264,7 +264,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
         ).id,
       ),
   );
-  tool('trim_clip',"Trim the start or the end of a clip to a timeline time (edge 'start' cuts the beginning, 'end' cuts the end).", { projectId: pid, clipId: z.string(), edge: z.enum(['start', 'end']), time: z.number() }, ({ projectId, ...rest }) => op(projectId, 'trim_clip', rest));
+  tool('trim_clip', "Trim the start or the end of a clip to a timeline time (edge 'start' cuts the beginning, 'end' cuts the end). A longer end stops at the next clip on its layer; with push: true the clips after it move along instead.", { projectId: pid, clipId: z.string(), edge: z.enum(['start', 'end']), time: z.number(), push: z.boolean().optional() }, ({ projectId, ...rest }) => op(projectId, 'trim_clip', rest));
   tool('split', 'Split clips at a timeline time. Without clipId every clip under that time is split.', { projectId: pid, time: z.number(), clipId: z.string().optional() }, ({ projectId, ...rest }) => op(projectId, 'split', rest));
   tool('delete_clips', 'Delete clips. With ripple (default) the clips after them move left to close the gap.', { projectId: pid, clipIds: z.array(z.string()), ripple: z.boolean().optional() }, ({ projectId, ...rest }) => op(projectId, 'delete_clips', rest));
   tool(
@@ -394,8 +394,8 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   }));
   tool(
     'export',
-    `Render the timeline to an MP4 file (H.264 + AAC, at the project frame rate, up to 60 fps). Waits until the file is ready and returns its path. preset sizes it for a platform: ${EXPORT_PRESETS.map((x) => `${x.id} (${x.width}x${x.height})`).join(', ')}; a preset of another shape than the project reframes it: reframe 'fit' keeps the whole picture over a blurred copy, 'fill' crops the middle.`,
-    { projectId: pid, preset: z.enum(EXPORT_PRESETS.map((x) => x.id) as [string, ...string[]]).optional(), reframe: z.enum(['fit', 'fill']).optional(), quality: z.enum(['high', 'medium', 'draft']).optional(), height: z.number().optional().describe('Output height, e.g. 720'), fps: z.number().optional(), start: z.number().optional(), end: z.number().optional(), filename: z.string().optional() },
+    `Render the timeline to an MP4 file (H.264 + AAC, at the project frame rate, up to 60 fps). audio 'lossless' keeps the full sound quality (ALAC, a bigger file) for an archive, further editing or YouTube; other networks always get AAC. Waits until the file is ready and returns its path. preset sizes it for a platform: ${EXPORT_PRESETS.map((x) => `${x.id} (${x.width}x${x.height})`).join(', ')}; a preset of another shape than the project reframes it: reframe 'fit' keeps the whole picture over a blurred copy, 'fill' crops the middle.`,
+    { projectId: pid, preset: z.enum(EXPORT_PRESETS.map((x) => x.id) as [string, ...string[]]).optional(), reframe: z.enum(['fit', 'fill']).optional(), quality: z.enum(['high', 'medium', 'draft']).optional(), audio: z.enum(['aac', 'lossless']).optional(), height: z.number().optional().describe('Output height, e.g. 720'), fps: z.number().optional(), start: z.number().optional(), end: z.number().optional(), filename: z.string().optional() },
     async ({ projectId, ...rest }) => waitJob((await api('POST', `/api/projects/${projectId}/export`, rest)).id),
   );
   tool('get_job', 'Check a background job (export, transcription).', { jobId: sid }, (a) => api('GET', `/api/jobs/${a.jobId}`));

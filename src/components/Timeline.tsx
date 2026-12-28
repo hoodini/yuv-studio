@@ -11,6 +11,7 @@ import { useT } from '../i18n';
 import { playback } from '../playback';
 import { useReviewChanges } from '../review';
 import { useStore } from '../store';
+import { ExactSpeed } from './ExactSpeed';
 
 const ROW_H: Record<string, number> = {
   video: 64,
@@ -80,8 +81,15 @@ interface ClipProps {
 type DragMode = 'move' | 'start' | 'end' | 'fadeIn' | 'fadeOut' | 'volume';
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 
+/** Forget a fade set by hand, so the sound fades as long as the clip's transition. */
+const followTransition = (clip: Clip, side: 'fadeIn' | 'fadeOut') => {
+  if (clip[side] != null) useStore.getState().edit((p) => updateClip(p, clip.id, { [side]: null } as any));
+};
+
 const ClipView = memo(function ClipView({ clip, track, asset, projectId, zoom, selected, mark, view, onDown, onMenu, kfSel, onKfDown }: ClipProps) {
   const touched = useTouched(clip.id);
+  const { isHe } = useT();
+  const fadeTip = isHe ? 'עמעום הקול. לחיצה כפולה: לפי המעבר של הקליפ' : "Sound fade. Double-click: follow the clip's transition";
   const left = clip.start * zoom;
   const width = Math.max(4, clip.duration * zoom);
   const h = ROW_H[track.kind] - 8;
@@ -127,8 +135,8 @@ const ClipView = memo(function ClipView({ clip, track, asset, projectId, zoom, s
           <span className="vol-line" style={{ top: volY }} onPointerDown={(e) => onDown(e, clip, 'volume')} title="Volume">
             <b>{Math.round(clip.volume * 100)}%</b>
           </span>
-          <span className="fade-h" style={{ left: fin * zoom }} onPointerDown={(e) => onDown(e, clip, 'fadeIn')} title="Fade in" />
-          <span className="fade-h" style={{ left: width - fout * zoom }} onPointerDown={(e) => onDown(e, clip, 'fadeOut')} title="Fade out" />
+          <span className="fade-h" style={{ left: fin * zoom }} onPointerDown={(e) => onDown(e, clip, 'fadeIn')} onDoubleClick={() => followTransition(clip, 'fadeIn')} title={fadeTip} />
+          <span className="fade-h" style={{ left: width - fout * zoom }} onPointerDown={(e) => onDown(e, clip, 'fadeOut')} onDoubleClick={() => followTransition(clip, 'fadeOut')} title={fadeTip} />
         </>
       )}
       {clip.keyframes?.map((k, i) => (
@@ -310,7 +318,11 @@ export function Timeline() {
         const dt = dx / zoom;
         if (mode === 'fadeIn' || mode === 'fadeOut') {
           const v = clamp(mode === 'fadeIn' ? fin0 + dt : fout0 - dt, 0, Math.min(10, clip.duration / 2));
-          edit((p) => updateClip(p, clip.id, { [mode]: Math.round(v * 20) / 20 } as any), true);
+          const sec = Math.round(v * 20) / 20;
+          // A sound that follows the clip's transition: the handle changes the transition, and the two stay one length.
+          const side = mode === 'fadeIn' ? 'tin' : 'tout';
+          const follows = clip[mode] == null && clip[side].type !== 'none';
+          edit((p) => updateClip(p, clip.id, (follows ? { [side]: { duration: Math.max(0.1, sec) } } : { [mode]: sec }) as any), true);
           return;
         }
         if (mode === 'volume') {
@@ -343,7 +355,7 @@ export function Timeline() {
           setInsertAt(ins);
         } else {
           const time = snap(mode === 'start' ? clip.start + dt : clipEnd(clip) + dt, pts);
-          edit((p) => trimClip(p, clip.id, mode, time), true);
+          edit((p) => trimClip(p, clip.id, mode, time, mode === 'end' && ev.shiftKey), true);
         }
       },
       () => {
@@ -494,6 +506,7 @@ export function Timeline() {
                     {v}×
                   </button>
                 ))}
+                <ExactSpeed speed={menuClip.speed} onSet={actions.setSpeed} />
               </div>
             </div>
           )}
@@ -555,6 +568,7 @@ export function Timeline() {
                         {v}×
                       </button>
                     ))}
+                    <ExactSpeed speed={sel.speed} onSet={actions.setSpeed} />
                   </div>
                 )}
               </div>

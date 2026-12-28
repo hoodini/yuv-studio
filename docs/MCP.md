@@ -291,7 +291,7 @@ A client that takes an address: give it `http://127.0.0.1:5177/mcp` (streamable 
 |---|---|
 | `cut_range` | Remove a time range from every track and close the gap |
 | `split` | Split clips at a time |
-| `trim_clip` | Trim the start or end of a clip |
+| `trim_clip` | Trim the start or end of a clip; with `push`, a longer end moves the clips after it |
 | `move_clip` | Move a clip in time or to another track, overlaps allowed |
 | `insert_clip` | Put a clip in between others: the clips from there on move right to make room, and the gap it left closes |
 | `move_keyframe` | Move one keyframe to another moment, keeping its values |

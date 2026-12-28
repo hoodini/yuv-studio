@@ -16,6 +16,7 @@ import { useT } from '../i18n';
 import { playback, usePlayhead } from '../playback';
 import { useFonts } from '../customFonts';
 import { getSelected, useStore } from '../store';
+import { ExactSpeed } from './ExactSpeed';
 import { MotionFields } from './Motion';
 
 const cp = () => useStore.getState().checkpoint();
@@ -193,6 +194,8 @@ function StyleFields({ style, set, caption }: { style: TextStyle; set: (s: Parti
         <Select label={t('animIn')} value={style.animIn} options={anims} onChange={(animIn) => set({ animIn: animIn as any })} />
         <Select label={t('animOut')} value={style.animOut} options={anims.slice(0, 4)} onChange={(animOut) => set({ animOut: animOut as any })} />
       </div>
+      {style.animIn !== 'none' && <Slider label={`${t('animIn')}: ${t('duration')}`} value={style.animDuration} min={0.05} max={3} step={0.05} onChange={(v) => set({ animDuration: v, ...(style.animOut !== 'none' && { animOutDuration: style.animOutDuration || style.animDuration }) })} show={(v) => `${v.toFixed(2)}s`} />}
+      {style.animOut !== 'none' && <Slider label={`${t('animOut')}: ${t('duration')}`} value={style.animOutDuration || style.animDuration} min={0.05} max={3} step={0.05} onChange={(v) => set({ animOutDuration: v })} show={(v) => `${v.toFixed(2)}s`} />}
     </>
   );
 }
@@ -334,6 +337,7 @@ function ClipInspector({ clip, track }: { clip: Clip; track: Track }) {
                 {v}×
               </button>
             ))}
+            <ExactSpeed speed={clip.speed} onSet={actions.setSpeed} />
           </div>
           <Slider label={t('speed')} value={clip.speed} min={0.1} max={8} step={0.05} onChange={(speed) => edit((d) => void setClipSpeed(d, clip.id, speed, useStore.getState().ripple), true)} show={(v) => `${v.toFixed(2)}×`} />
         </Section>
@@ -441,6 +445,7 @@ function ProjectInspector() {
     ['←  /  →', 'scFrame'],
     ['Ctrl+Z  /  Y', 'scUndo'],
     ['Ctrl + wheel', 'scZoom'],
+    ['Shift + drag', 'scPush'],
   ];
   return (
     <>
