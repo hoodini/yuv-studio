@@ -8,6 +8,7 @@ import { clipEnd } from '../../shared/types';
 import { actions } from '../actions';
 import { api } from '../api';
 import { useT } from '../i18n';
+import { captionsStart } from '../tools';
 import { playback } from '../playback';
 import { useStore } from '../store';
 import { StylePreview } from './LeftPanel';
@@ -252,6 +253,16 @@ export function CaptionsTab() {
     const j = await actions.server((id) => api.captions(id, { language, maxWords, preset: track?.captionPreset, force, ...(captionLang && captionLang !== language ? { translateTo: captionLang } : {}) }));
     if (j) setJobId(j.id);
   };
+  useEffect(() => {
+    const begin = () => {
+      if (!captionsStart.now) return;
+      captionsStart.now = false;
+      if (!count) void generate();
+    };
+    begin();
+    window.addEventListener('studio:make-captions', begin);
+    return () => window.removeEventListener('studio:make-captions', begin);
+  });
   const translate = async () => {
     if (!keepOriginal && !confirm(L('התרגום יחליף את הטקסט של הכתוביות. כדי לשמור גם את המקור, סמנו "לשמור גם את המקור". להמשיך?', 'The translation replaces the caption text. To keep the original too, tick "Keep the original too". Continue?'))) return;
     const j = await actions.server((id) => api.translateCaptions(id, { to: translateTo, keepOriginal, trackId: track?.id }));

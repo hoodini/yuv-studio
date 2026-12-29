@@ -24,17 +24,24 @@ export interface AutoPlan {
   /** The talk, for clips and polish. */
   main?: { assetId: string; name: string; duration: number; /** Filmed sideways. */ wide: boolean };
   why: { he: string; en: string };
+  /** Someone speaks in it for a while: a narration over them is not wanted unless it is asked for. */
+  speaks?: boolean;
 }
 
 const studioMade = (a: Asset) => /^(VO|SFX|FX|Music|Credit|Logo|Card) · /.test(a.name);
 /** At least this long, one talk becomes several clips; shorter, it is polished as one. */
 const LONG_TALK = 150;
+/** Past this, one video of a talk is its strongest part and not all of it. */
+const WHOLE_TALK = 600;
 /** Under this, there is only one clip in it, whatever was asked. */
 const SHORTEST_TALK = 30;
 
 const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 /**
- * `want`: what the person asked for on the home screen (one video, or clips from a talk). It wins over the guess:
+ * `want`: what the person asked for: 'one' (this video, edited), 'clips' (several short ones), 'reel' (one story from
+ * many clips and photos). It wins over the guess, with one exception: a single video in which someone speaks is never
+ * made into a 'reel', which mutes it and tells the story in its own words (29.12.2026: 46 of 48 pieces of a
+ * three-minute talk came back silent). About the rest:
  * a 40-second lecture under "clips from a talk" used to come back as one polished clip without a word.
  */
 export function autoPlan(p: Project, want?: string): AutoPlan {
@@ -48,10 +55,13 @@ export function autoPlan(p: Project, want?: string): AutoPlan {
   // A talk: the longest video with sound, when it carries the project (most of what was filmed) and is long enough
   // to say something. Otherwise it is material for a reel.
   const talk = [...videos].filter((a) => a.hasAudio).sort((a, b) => b.duration - a.duration)[0];
-  const isTalk = want !== 'reel' && !!talk && (want === 'clips' || talk.duration >= 20 && (media.length <= 2 || talk.duration >= 0.8 * seconds));
+  const alone = videos.length === 1 && !images.length;
+  const isTalk = !!talk && talk.duration >= 10 && (want === 'clips' || want === 'one' || alone || (want !== 'reel' && talk.duration >= 20 && (media.length <= 2 || talk.duration >= 0.8 * seconds)));
   if (!isTalk)
-    return { kind: 'reel', media: info, why: { he: `${count(videos.length, 'סרטון אחד', 'סרטונים')}${images.length ? ` ו${images.length === 1 ? 'תמונה אחת' : `-${images.length} תמונות`}` : ''}: יוצא סרטון אחד מהיר עם סיפור.`, en: `${videos.length} ${videos.length === 1 ? 'clip' : 'clips'}${images.length ? ` and ${images.length} ${images.length === 1 ? 'photo' : 'photos'}` : ''}: one fast video with a story.` } };
+    return { kind: 'reel', media: info, speaks: !!talk && talk.duration >= 20, why: { he: `${count(videos.length, 'סרטון אחד', 'סרטונים')}${images.length ? ` ו${images.length === 1 ? 'תמונה אחת' : `-${images.length} תמונות`}` : ''}: יוצא סרטון אחד מהיר עם סיפור.`, en: `${videos.length} ${videos.length === 1 ? 'clip' : 'clips'}${images.length ? ` and ${images.length} ${images.length === 1 ? 'photo' : 'photos'}` : ''}: one fast video with a story.` } };
   const main = { assetId: talk.id, name: talk.name, duration: Math.round(talk.duration), wide: (talk.width || 0) > (talk.height || 0) };
+  if (want === 'one' || want === 'reel')
+    return { kind: 'polish', media: info, main, why: talk.duration > WHOLE_TALK ? { he: `מתוך ${Math.round(talk.duration / 60)} דקות של דיבור יוצא סרטון אחד, מהחלק הכי חזק.`, en: `One video from the strongest part of a ${Math.round(talk.duration / 60)}-minute talk.` } : { he: 'סרטון אחד, בקול שלך, בלי החלקים המיותרים.', en: 'One video, in your own voice, without the parts it does not need.' } };
   if (want === 'clips' && talk.duration < SHORTEST_TALK)
     return { kind: 'polish', media: info, main, why: { he: `ההקלטה באורך ${main.duration} שניות: קצרה מדי לכמה סרטונים, אז יוצא ממנה סרטון אחד ערוך.`, en: `The recording is ${main.duration} seconds long: too short for several videos, so it becomes one edited video.` } };
   if (want === 'clips' && talk.duration < LONG_TALK)
@@ -68,7 +78,7 @@ export const voiceReady = () => {
 };
 
 /** The request for the chosen engine, with the creator's taste and the optional context. */
-export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: string; aspect?: string; ui?: string; follow?: string; brandId?: string }) {
+export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: string; aspect?: string; ui?: string; follow?: string; brandId?: string; /** Pictures of what is said. */ broll?: boolean; /** The other videos and photos in the project over the talk; false leaves them out. */ own?: boolean; /** Over many clips: who tells the story. */ narration?: 'none' | 'mine' | 'record' }) {
   const taste = getTaste();
   const ui = b.ui === 'en' ? 'en' : 'he';
   // The customer's house style: whose name closes the video, the end card, how calm it is. The person's own choice
@@ -76,6 +86,7 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
   const house = b.brandId ? getHouse(b.brandId) : undefined;
   if (house && typeof b.follow !== 'string' && typeof house.follow === 'string') b = { ...b, follow: house.follow };
   if (plan.kind === 'reel' || plan.kind === 'prompt') {
+    const tells = b.narration || (plan.speaks ? 'none' : taste.narration);
     const p = loadProject(projectId);
     const assets = p.assets.filter((a) => (a.kind === 'video' || a.kind === 'image' || a.kind === 'audio') && !studioMade(a) && !a.alpha && !a.broll).map((a) => a.id);
     return {
@@ -85,12 +96,13 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
         // A story as long as the material can carry: 90 s from a few minutes of footage, up to 180 from more.
         length: plan.kind === 'prompt' || plan.media.seconds + plan.media.images * 2 < 240 ? 90 : 180,
         // Without a voice that works the story is told in text on the screen: it used to fail after all the work.
-        narration: { on: taste.narration === 'record' || (taste.narration === 'mine' && (voiceReady() || (plan.kind === 'prompt' && narratorReady()))), voice: taste.narration === 'record' ? 'record' : 'mine', lang: ui },
+        narration: { on: tells === 'record' || (tells === 'mine' && (voiceReady() || (plan.kind === 'prompt' && narratorReady()))), voice: tells === 'record' ? 'record' : 'mine', lang: ui },
         captions: true,
         cta: { on: false },
         context: b.context || '',
         ui,
         assets,
+        ...(typeof b.broll === 'boolean' ? { broll: b.broll } : {}),
         ...(typeof b.follow === 'string' ? { follow: b.follow || false } : {}),
       }),
     };
@@ -104,7 +116,8 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
     options: cleanShortsOptions({
       count: plan.kind === 'polish' ? 1 : 0,
       // A short talk is one story: all of it, start to end (only fillers and pauses out).
-      whole: plan.kind === 'polish',
+      whole: plan.kind === 'polish' && plan.main!.duration <= WHOLE_TALK,
+      talk: plan.main!.assetId,
       pace: house?.pace === 'calm' ? 'calm' : 'fast',
       maxSec: plan.kind === 'polish' ? 90 : plan.main!.duration < 90 ? 30 : plan.main!.duration < LONG_TALK ? 45 : 60,
       aspect: b.aspect === '16:9' ? '16:9' : '9:16',
@@ -113,6 +126,8 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
       ui,
       ...(typeof b.follow === 'string' ? { follow: b.follow } : {}),
       ...(b.brandId ? { brandId: b.brandId, endCard: !!house?.endCard, ...(house?.fx ? { fx: house.fx } : {}), ...(house?.words?.length ? { words: house.words } : {}), ...(house?.broll === 'on' ? { broll: true } : house?.broll === 'off' ? { broll: false } : {}) } : {}),
+      ...(typeof b.broll === 'boolean' ? { broll: b.broll } : {}),
+      ...(b.own === false ? { own: false } : {}),
     }),
   };
 }

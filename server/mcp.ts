@@ -138,6 +138,17 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
       return { asset, clip: clip?.result };
     },
   );
+  tool('list_uploads', 'Videos the user already uploaded to the studio, in any project, each once (newest first). Use it when they want to work again on a video they sent before: reuse_upload puts it in another project with no new upload.', {}, async () => ((await api('GET', '/api/uploads')) as any).videos.map(({ thumb, ...v }: any) => v));
+  tool(
+    'reuse_upload',
+    'Put a video that is already in the studio (from list_uploads) into a project, with no upload. With addToTimeline it is also placed on the timeline.',
+    { projectId: pid, fromProjectId: z.string().describe('projectId of the row in list_uploads'), assetId: z.string(), addToTimeline: z.boolean().optional() },
+    async (a) => {
+      const asset: any = await api('POST', `/api/projects/${a.projectId}/assets/reuse`, { projectId: a.fromProjectId, assetId: a.assetId });
+      const clip = a.addToTimeline ? await op(a.projectId, 'add_clip', { assetId: asset.id }) : undefined;
+      return { asset, clip: clip?.result };
+    },
+  );
   tool(
     'import_media_url',
     'Download a video, audio or image file from a public https link and add it to the project. Use it to bring in a clip made by another tool (for example a video generated with Higgsfield, or any file an AI tool returned as a link). The link must point at the file itself, not at a web page. With addToTimeline it is also placed on the timeline (broll: on a layer above the main video).',

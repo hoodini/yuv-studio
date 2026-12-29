@@ -1,5 +1,22 @@
 # What's new
 
+## 0.16.0 · 29 December 2026
+
+**Only captions, and no second upload**
+
+- **Captions first:** after an upload the first choice is "Only add captions", which leaves the video as it was filmed. Then "Edit it for me", and "several short videos" for a video of a minute or more. The computer's home screen has the same choice.
+- **Your voice stays:** one video in which someone speaks is never made into a story that mutes them (`autoPlan`, `want: 'one' | 'clips' | 'reel'`). A talk of up to ten minutes can be edited whole into one video. When nobody turns out to speak, it is edited as pictures and music.
+- **Pictures while you talk:** none, found by the studio (official footage, then free stock whose licence allows it, each candidate looked at before it is used), or your own, which are looked at and placed under the line they fit. When nothing fits, the result says so.
+- **Narration is a choice** for a video made from many clips, and off by default when people speak in them.
+- **No second upload:** the list of videos that already came up (`GET /api/uploads`, `POST /api/projects/:id/assets/reuse`). Picking the same file again is recognised from its size and three samples of its body, because a phone rewrites part of the header each time. A cut-off upload carries on, for three days. The screen stays on during an upload where the browser allows it.
+- **After the edit:** what can be fixed is written on the screen, with the edit's notes.
+- **For agents:** `list_uploads`, `reuse_upload` (116 MCP tools); `edit_for_me` takes `want`, `broll`, `own` and `narration`.
+- Fixed: "Full editor" on a phone was remembered for good. It now holds for the visit, with a button back.
+- Fixed: finished work was forgotten when the studio restarted, so a phone that woke up later was told the edit had failed. It is kept in `data/jobs.json`.
+- Fixed: a word the transcription split in two (`צ` `'יטה`, `1` `.75`, `ב` `-12`) is one word again (`shared/splitWords.ts`).
+- Fixed: the automatic edit never saw JPEG photos (seeking to 0 in a JPEG gives no frame), so they were left out of a story made from many clips.
+- `npm run test:again`.
+
 ## 0.15.0 · 29 December 2026
 
 **The timeline: move several things together** (asked for by a user)

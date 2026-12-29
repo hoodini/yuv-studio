@@ -98,7 +98,8 @@ export const FEATURES: FeatureGroup[] = [
     items: [
       f('clients', '0.10.0', 'ready', w('לקוחות', 'Customers'), w('לכל לקוח לוגו, צבעים, כתוביות ושקף סיום, וגם כניסה פרטית שמראה רק את הסרטונים שלו.', 'Each customer has a logo, colours, captions and an end slide, and a private entrance that shows only their videos.'), w('תפריט הצד: לקוחות', 'Side menu: Customers'), { open: 'clients', needs: w('כניסה מבחוץ צריכה כתובת אינטרנט לסטודיו', 'Entering from outside needs an internet address for the studio') }),
       f('projects', '0.9.0', 'ready', w('כל הפרויקטים', 'All projects'), w('מסך הבית: להתחיל סרטון, לחפש ולפתוח קיים.', 'The home screen: start a video, search and open one.'), w('תפריט הצד: כל הפרויקטים', 'Side menu: All projects'), { open: 'home' }),
-      f('phone', '0.5.0', 'ready', w('בטלפון', 'On the phone'), w('מעלים סרטון, בוחרים עריכה מלאה או רק כתוביות, ושומרים.', 'Upload a video, choose a full edit or only captions, and save.'), w('פותחים את כתובת הסטודיו בטלפון', "Open the studio's address on a phone"), { needs: w('המחשב של הסטודיו צריך להיות דלוק', "The studio's computer has to be on") }),
+      f('again', '0.16.0', 'ready', w('סרטון שכבר העליתי', 'A video I already uploaded'), w('כל סרטון שעלה נשאר ברשימה, ואפשר לערוך אותו שוב בלי להעלות. גם העלאה שנקטעה ממשיכה.', 'Every video that came up stays in a list and can be edited again with no upload. A cut-off upload carries on too.'), w('מסך הבית: סרטון שכבר העליתי', 'Home screen: a video I already uploaded'), { open: 'home' }),
+      f('phone', '0.5.0', 'ready', w('בטלפון', 'On the phone'), w('מעלים סרטון או בוחרים אחד שכבר עלה, בוחרים רק כתוביות או עריכה מלאה, ושומרים.', 'Upload a video or pick one that already came up, choose only captions or a full edit, and save.'), w('פותחים את כתובת הסטודיו בטלפון', "Open the studio's address on a phone"), { needs: w('המחשב של הסטודיו צריך להיות דלוק', "The studio's computer has to be on") }),
       f('look', '0.11.0', 'ready', w('התאמה אישית ונגישות', 'Personalise and accessibility'), w('צבעים, גודל טקסט, גופן, שפה, ניגודיות ופחות תנועה.', 'Colours, text size, font, language, contrast and less motion.'), w('תפריט הצד: התאמה אישית', 'Side menu: Personalise')),
       f('guide', '0.11.0', 'ready', w('מדריך ומה חדש', "Guide and what's new"), w('המסך הזה: כל מה שיש, איפה זה, ומה השתנה בכל גרסה.', 'This screen: everything there is, where it is, and what changed in each version.'), w('תפריט הצד: מדריך ומה חדש', "Side menu: Guide and what's new")),
     ],
@@ -117,6 +118,30 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.16.0',
+    date: '2026-12-29',
+    title: w('רק כתוביות, ובלי להעלות שוב', 'Only captions, and no second upload'),
+    added: [
+      w('"רק להוסיף כתוביות" היא הבחירה הראשונה אחרי העלאה, בטלפון ובמחשב.', '"Only add captions" is the first choice after an upload, on the phone and on the computer.'),
+      w('סרטון שכבר עלה נבחר מרשימה ונערך שוב, בלי להעלות אותו שוב.', 'A video that already came up is picked from a list and edited again, with no second upload.'),
+      w('העלאה שנקטעה ממשיכה מאותו מקום כשבוחרים את הסרטון שוב.', 'An upload that was cut off carries on from the same place when the video is picked again.'),
+      w('בעריכה של סרטון שמדברים בו בוחרים אם להציג תמונות בזמן הדיבור: בלי, שהסטודיו ימצא, או תמונות וסרטונים משלך.', 'When a talk is edited you choose whether pictures show while you talk: none, ones the studio finds, or your own.'),
+      w('בסרטון מהרבה צילומים בוחרים אם להוסיף קריינות.', 'For a video made from many clips you choose whether it gets a narration.'),
+      w('כשהסרטון מוכן כתוב מה אפשר לתקן: מילה, מראה הכתוביות, בקשה במילים שלך, או עריכה מההתחלה.', 'When the video is ready it says what can be fixed: a word, the look of the captions, a request in your words, or another edit from the start.'),
+    ],
+    better: [
+      w('סרטון של שלוש דקות יכול להפוך לסרטון ערוך אחד, ולא רק לכמה קצרים.', 'A three-minute video can become one edited video, and not only several short ones.'),
+      w('בכתוביות, מילים כמו צ׳יטה ומספרים כמו 1.75 לא נחתכים לשניים.', 'In captions, words such as "it\'s" and numbers such as 1.75 are no longer split in two.'),
+      w('אם לא נמצאו תמונות מתאימות, זה כתוב.', 'When no fitting pictures were found, it says so.'),
+    ],
+    fixed: [
+      w('עריכה של סרטון אחד שמדברים בו לא מחליפה יותר את הקול שלך בטקסט.', 'Editing one video in which you talk no longer replaces your voice with text.'),
+      w('טלפון שנפתח פעם אחת בעורך המלא נשאר בו. עכשיו הוא תמיד חוזר למסך הפשוט.', 'A phone that once opened the full editor stayed in it. Now it always comes back to the simple screen.'),
+      w('בסרטון מהרבה צילומים, תמונות מסוג JPG לא נראו לעריכה האוטומטית. עכשיו היא רואה אותן.', 'In a video made from many clips, JPG photos went unseen by the automatic edit. Now it sees them.'),
+      w('עריכה שהסתיימה כשהטלפון היה כבוי הוצגה לפעמים ככישלון.', 'An edit that finished while the phone was asleep was sometimes shown as failed.'),
+    ],
+  },
   {
     version: '0.15.0',
     date: '2026-12-29',

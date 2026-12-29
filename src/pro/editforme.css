@@ -262,3 +262,21 @@ html .m-app .efm h2 {
   width: 100%;
   min-height: 60px;
 }
+
+.efm-own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 10px;
+}
+.efm-own label {
+  cursor: pointer;
+}
+.efm-caps {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}

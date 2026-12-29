@@ -3,8 +3,8 @@
 // The projects come from the paid edition's dashboard data when it is there (picture, length, cost), and from the
 // plain project list otherwise.
 import { useEffect, useRef, useState } from 'react';
-import { Film, ImagePlus, Lightbulb, Loader2, Mic, MoreVertical, Search, Sparkles, Trash2, Upload } from 'lucide-react';
-import { api } from '../api';
+import { Captions, Film, ImagePlus, Lightbulb, Loader2, Mic, MoreVertical, RotateCcw, Search, Sparkles, Trash2, Upload } from 'lucide-react';
+import { type Uploaded, api } from '../api';
 import { useT } from '../i18n';
 import { useMe } from '../me';
 import { ErrorNote } from './ErrorNote';
@@ -28,8 +28,8 @@ interface Card {
 }
 
 export type Shape = '9:16' | '16:9';
-/** What was chosen on the home screen: one video from all of it, or clips from a talk. */
-export type Want = 'reel' | 'clips';
+/** What was chosen on the home screen: only captions, one video from all of it, or clips from a talk. */
+export type Want = 'captions' | 'one' | 'reel' | 'clips';
 
 export function Home({
   canAutoEdit,
@@ -37,6 +37,7 @@ export function Home({
   onOpen,
   onPrompt,
   onFiles,
+  onReuse,
   onBlank,
   onDeleted,
   notice,
@@ -47,6 +48,8 @@ export function Home({
   onOpen: (id: string) => void;
   onPrompt: (text: string, shape: Shape) => void;
   onFiles: (files: File[], text: string, shape: Shape, want?: Want) => void;
+  /** A video that already came up, in a new project. */
+  onReuse: (v: Uploaded, text: string, shape: Shape) => void;
   onBlank: () => void;
   onDeleted: (id: string) => void;
   /** Why the last upload brought nothing in. */
@@ -63,6 +66,10 @@ export function Home({
   const [ask, setAsk] = useState(false);
   /** "Make it" was pressed with nothing written: say what is missing instead of a grey button that does nothing. */
   const [nudge, setNudge] = useState(false);
+  /** Videos that already came up; `again` shows them. */
+  const [ups, setUps] = useState<Uploaded[]>([]);
+  const [again, setAgain] = useState(false);
+  useEffect(() => void api.uploaded().then((r) => setUps(r.videos)).catch(() => {}), []);
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const want = useRef<Want | undefined>(undefined);
@@ -82,7 +89,7 @@ export function Home({
   }, [menu]);
   const remove = async (c: Card) => {
     setMenu('');
-    if (!confirm(L(`למחוק את "${c.name}"? הקבצים שלו נמחקים, ואי אפשר לשחזר.`, `Delete "${c.name}"? Its files are deleted and cannot be brought back.`))) return;
+    if (!confirm(L(`למחוק את "${c.name}"? העריכה שלו נמחקת, ואי אפשר לשחזר.`, `Delete "${c.name}"? Its edit is deleted and cannot be brought back.`))) return;
     setBusy(c.id);
     try {
       await api.remove(c.id);
@@ -123,7 +130,7 @@ export function Home({
     want.current = w;
     picker.current?.click();
   };
-  const time = (s?: number) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
+  const time = (s?: number) => (s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}` : '');
   const when = (iso: string) => new Date(iso).toLocaleDateString(isHe ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'short' });
   const shown = (cards || []).filter((c) => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()));
 
@@ -153,6 +160,11 @@ export function Home({
           <button className="pill" onClick={() => pick()}>
             <Upload size={18} /> {L('העלאת קבצים', 'Upload files')}
           </button>
+          {ups.length > 0 && (
+            <button className="pill" onClick={() => setAgain(!again)} aria-expanded={again}>
+              <RotateCcw size={18} /> {L('סרטון שכבר העליתי', 'A video I already uploaded')}
+            </button>
+          )}
           <div className="home-shape" role="radiogroup" aria-label={L('צורת הסרטון', 'Video shape')}>
             {(['9:16', '16:9'] as Shape[]).map((s) => (
               <button key={s} role="radio" aria-checked={shape === s} className={shape === s ? 'active' : ''} onClick={() => setShape(s)}>
@@ -164,6 +176,17 @@ export function Home({
             <Sparkles size={18} /> {canAutoEdit ? L('ליצור', 'Make it') : L('פרויקט חדש', 'New project')}
           </button>
         </div>
+        {again && (
+          <div className="home-uploads">
+            {ups.map((v) => (
+              <button key={`${v.projectId}.${v.assetId}`} onClick={() => onReuse(v, text.trim(), shape)}>
+                <img src={v.thumb} alt="" loading="lazy" />
+                <b dir="auto">{niceName(v.name.replace(/\.[^.]+$/, ''), v.addedAt, isHe)}</b>
+                <small>{[time(v.duration), when(v.addedAt)].filter(Boolean).join(' · ')}</small>
+              </button>
+            ))}
+          </div>
+        )}
         {ask && (
           // A person who writes "a video from the clip I filmed" and presses the button expects to be asked for the
           // clip. Starting at once made a video from the web, or failed with "no official footage found".
@@ -191,7 +214,12 @@ export function Home({
           if (files.length) onFiles(files, text.trim(), shape, want.current);
         }}
       />
-      <div className="home-starts" aria-label={L('שלוש דרכים להתחיל', 'Three ways to start')}>
+      <div className="home-starts" aria-label={L('דרכים להתחיל', 'Ways to start')}>
+        <button onClick={() => pick('captions')}>
+          <Captions size={24} />
+          <b>{L('רק כתוביות', 'Only captions')}</b>
+          <small>{L('הסרטון נשאר כמו שצולם, עם כתוביות', 'The video stays as it was filmed, with captions')}</small>
+        </button>
         <button onClick={() => pick('reel')}>
           <ImagePlus size={24} />
           <b>{L('מהצילומים שלי', 'From my footage')}</b>

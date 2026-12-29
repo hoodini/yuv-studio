@@ -1,6 +1,7 @@
 // Speech to text with word timings. Two engines:
 //   local  - faster-whisper on this computer (server/transcribe.py), free and private, wants a GPU
 //   cloud  - an API (OpenAI, Groq, ElevenLabs or any OpenAI-compatible server) for machines without one
+import { joinSplitWords } from '../shared/splitWords';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -192,8 +193,8 @@ export async function transcribe(asset: Asset, lang: Lang, update: Update, opts:
   const f = transcriptFile(asset, lang, v);
   const hit = opts.force || !fs.existsSync(f) ? null : (JSON.parse(fs.readFileSync(f, 'utf8')) as Transcript);
   // A cached transcript is reused unless the caller asked for the other engine explicitly.
-  if (hit && (!opts.engine || opts.engine === 'auto' || (hit.engine || 'local') === engine)) return hit;
+  if (hit && (!opts.engine || opts.engine === 'auto' || (hit.engine || 'local') === engine)) return { ...hit, words: joinSplitWords(hit.words) };
   const result = engine === 'local' ? await transcribeLocal(asset, lang, update, v) : await transcribeCloud(asset, lang, update, v);
   fs.writeFileSync(f, JSON.stringify(result));
-  return result;
+  return { ...result, words: joinSplitWords(result.words) };
 }

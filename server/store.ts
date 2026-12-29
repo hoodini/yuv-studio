@@ -129,6 +129,41 @@ export function deleteProject(id: string) {
 // ---------- jobs ----------
 
 export const jobs = new Map<string, Job>();
+
+// What finished is remembered over a restart. A phone that slept through the end of an edit asked about it after the
+// studio had restarted, was told there is no such job, called it a failure, and the edit was made all over again
+// (29.12.2026). Only the studio itself keeps the list (restoreJobs); a script that imports this file does not.
+const JOBS_FILE = path.join(DATA, 'jobs.json');
+const KEEP_JOBS = 100;
+let keeping = false;
+let pendingSave: NodeJS.Timeout | undefined;
+function saveJobs() {
+  if (!keeping || pendingSave) return;
+  // A moment later: whoever started the job may still be adding to it.
+  pendingSave = setTimeout(() => {
+    pendingSave = undefined;
+    try {
+      fs.writeFileSync(JOBS_FILE + '.tmp', JSON.stringify([...jobs.values()].slice(-KEEP_JOBS)));
+      fs.renameSync(JOBS_FILE + '.tmp', JOBS_FILE);
+    } catch (e: any) {
+      console.error('[jobs]', e?.message || e);
+    }
+  }, 150);
+}
+export function restoreJobs() {
+  keeping = true;
+  try {
+    for (const j of JSON.parse(fs.readFileSync(JOBS_FILE, 'utf8')) as Job[]) {
+      if (!j?.id || jobs.has(j.id)) continue;
+      // It was in the middle: nobody is working on it now.
+      if (j.status === 'running' || j.status === 'queued') Object.assign(j, { status: 'error', error: 'The studio restarted in the middle of this. Start it again.' });
+      jobs.set(j.id, j);
+    }
+  } catch {
+    // the first run
+  }
+  saveJobs();
+}
 /** Optional modules wrap every job's run here (the private edition's usage meter puts it in its own scope, so each model call knows its job). */
 export const jobScope: { run: <T>(job: Job, fn: () => T) => T } = { run: (_job, fn) => fn() };
 
@@ -137,6 +172,7 @@ export function startJob(kind: Job['kind'], projectId: string, run: (update: (pr
   const me = currentMember();
   if (me) job.owner = me.id;
   jobs.set(job.id, job);
+  saveJobs();
   let lastEmit = 0;
   const update = (progress: number, message?: string) => {
     job.progress = Math.max(0, Math.min(1, progress));
@@ -159,6 +195,6 @@ export function startJob(kind: Job['kind'], projectId: string, run: (update: (pr
       job.error = String(e?.message || e);
       console.error(`[job ${job.kind}]`, e);
     })
-    .finally(() => bus.emit('job', job));
+    .finally(() => (saveJobs(), bus.emit('job', job)));
   return job;
 }

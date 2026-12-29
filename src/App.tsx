@@ -6,7 +6,7 @@ import { EXPORT_PRESETS } from '../shared/presets';
 import { projectDuration } from '../shared/types';
 import { actions, installShortcuts } from './actions';
 import { installDialogs } from './dialogs';
-import { api } from './api';
+import { type Uploaded, api } from './api';
 import { AboutDialog } from './components/About';
 import { GuideDialog, unseenNews } from './components/Guide';
 import { AgentFx } from './components/AgentFx';
@@ -30,7 +30,7 @@ import { SideSplitter, TimelineSplitter } from './components/Splitter';
 import { IconFill, IconFit } from './components/icons';
 import { TL_LEAVES, sizeOf, useLayout } from './layout';
 import { playback } from './playback';
-import { openTool } from './tools';
+import { makeCaptions, openTool } from './tools';
 import { TOOLS, ToolDock } from './components/ToolDock';
 import { Stage } from './components/Stage';
 import { Timeline } from './components/Timeline';
@@ -464,13 +464,13 @@ export function App() {
     go('editor');
   };
   /** A new project in the chosen shape, opened in the editor. */
-  const fresh = async (name: string, shape: Shape) => {
+  const fresh = async (name: string, shape?: Shape) => {
     const base = name.replace(/\s+/g, ' ').slice(0, 56) || (isHe ? 'סרטון חדש' : 'New video');
     // Two projects never share a name: the second is "name 2".
     const taken = new Set((await api.projects().catch(() => [])).map((x) => x.name));
     let title = base;
     for (let n = 2; taken.has(title); n++) title = `${base} ${n}`;
-    const p = await api.create(title, shape === '16:9' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
+    const p = await api.create(title, !shape ? {} : shape === '16:9' ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
     await openProject(p.id);
     return p.id;
   };
@@ -485,14 +485,34 @@ export function App() {
     void fresh(text, shape)
       .then(() => (setAutoCtx({ context: text, start: true, shape }), setAutoEdit(true)))
       .catch((e) => useStore.getState().notify(String(e.message || e)));
+  /** The footage is in: what was chosen begins, or the edit window asks. */
+  const begin = (text: string, shape: Shape, want?: Want) => {
+    if (want === 'captions') return makeCaptions();
+    if (pro?.EditForMe) (setAutoCtx({ context: text, start: false, shape, want }), setAutoEdit(true));
+  };
+  const fromUploaded = (v: Uploaded, text: string, shape: Shape) => {
+    let id = '';
+    void fresh(text || v.name.replace(/\.[^.]+$/, ''))
+      .then(async (made) => {
+        id = made;
+        const a = await api.reuse(id, v);
+        await api.op(id, 'add_clip', { assetId: a.id });
+        await useStore.getState().reload();
+        begin(text, v.wide ? '16:9' : shape);
+      })
+      .catch(async (e) => {
+        if (id) (await api.remove(id).catch(() => {}), await leave(id));
+        go('home');
+        setNotice(String(e.message || e));
+      });
+  };
   const fromFiles = (files: File[], text: string, shape: Shape, want?: Want) =>
-    void fresh(text || files[0].name.replace(/\.[^.]+$/, ''), shape)
+    void fresh(text || files[0].name.replace(/\.[^.]+$/, ''), want === 'captions' || pro?.EditForMe ? undefined : shape)
       .then(async (id) => {
         const r = await actions.upload(files, { quiet: true });
         if (r.added) {
           if (r.failed) useStore.getState().notify(r.failed);
-          if (pro?.EditForMe) (setAutoCtx({ context: text, start: false, shape, want }), setAutoEdit(true));
-          return;
+          return begin(text, shape, want);
         }
         // Nothing came in (a damaged file, or it was cancelled): no empty project is left behind.
         await api.remove(id).catch(() => {});
@@ -523,7 +543,7 @@ export function App() {
       onGuide={() => setGuide(true)}
       news={unseenNews()}
     />
-    {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={fromFiles} onBlank={() => void fresh('', '16:9')} onDeleted={(id) => void leave(id)} notice={notice} />}
+    {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={fromFiles} onReuse={fromUploaded} onBlank={() => void fresh('', '16:9')} onDeleted={(id) => void leave(id)} notice={notice} />}
     <div
       hidden={view !== 'editor'}
       className={`app${simple ? ' simple' : ''}`}
@@ -615,7 +635,8 @@ export function App() {
           initialContext={autoCtx?.context}
           initialShape={autoCtx?.shape}
           autoStart={autoCtx?.start}
-          want={autoCtx?.want}
+          want={autoCtx?.want === 'captions' ? undefined : autoCtx?.want}
+          onCaptions={autoCtx ? () => (setAutoEdit(false), setAutoCtx(null), makeCaptions()) : undefined}
           onClose={() => (setAutoEdit(false), setAutoCtx(null))}
           onDone={(r) => {
             setAutoEdit(false);

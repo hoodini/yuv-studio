@@ -1,4 +1,5 @@
 import type { Asset, BrandStyle, Job, Project } from '../shared/types';
+import { SIG_MIN, SIG_SAMPLE, sigOf, sigOffsets } from '../shared/fileSig';
 import { track } from './analytics';
 
 /** A brand kit as the server keeps it (server/brands.ts). */
@@ -10,6 +11,25 @@ export interface BrandKit extends BrandStyle {
   logoSize?: number;
   logoOpacity?: number;
   isDefault?: boolean;
+}
+
+export interface Uploaded {
+  projectId: string;
+  assetId: string;
+  name: string;
+  duration: number;
+  size: number;
+  addedAt: string;
+  thumb: string;
+  /** Filmed sideways. */
+  wide: boolean;
+}
+export interface Unfinished {
+  id: string;
+  name: string;
+  createdAt: string;
+  size: number;
+  received: number;
 }
 
 export const clientId = 'ui_' + Math.random().toString(36).slice(2, 10);
@@ -63,6 +83,11 @@ export const api = {
     }
     return out;
   },
+  /** Videos that already came up (each once), and uploads that were cut off. */
+  uploaded: () => req<{ videos: Uploaded[]; unfinished: Unfinished[] }>('GET', '/api/uploads'),
+  dropUpload: (id: string) => req('DELETE', `/api/uploads/${id}`),
+  /** A video that is already here, in another project: no upload. */
+  reuse: (id: string, v: { projectId: string; assetId: string }) => req<Asset>('POST', `/api/projects/${id}/assets/reuse`, { projectId: v.projectId, assetId: v.assetId }),
   importPath: (id: string, path: string) => req<Asset>('POST', `/api/projects/${id}/assets/import`, { path }),
   /** Download a file from a link; resolves when the import job has finished. */
   importUrl: async (id: string, url: string) => {
@@ -100,8 +125,43 @@ const PARALLEL = 4;
  * connection: a piece that fails waits a little longer each time and is sent again; the server ignores a piece
  * it already has. Works through Cloudflare's 100 MB request limit.
  */
-export async function uploadChunked(projectId: string, file: File, onProgress: (sent: number, total: number) => void, signal?: AbortSignal): Promise<Asset> {
-  const init = await req<{ uploadId: string; chunkSize: number; done: number[] }>('POST', `/api/projects/${projectId}/uploads`, { name: file.name || 'video.mp4', size: file.size });
+export async function uploadChunked(projectId: string, file: File, onProgress: (sent: number, total: number) => void, signal?: AbortSignal, fresh = false): Promise<Asset> {
+  const sig = await fileSig(file).catch(() => '');
+  const init = await req<{ asset?: Asset; uploadId: string; chunkSize: number; done: number[] }>('POST', `/api/projects/${projectId}/uploads`, { name: file.name || 'video.mp4', size: file.size, sig, fresh });
+  // The same video already came up: nothing to send.
+  if (init.asset) return onProgress(file.size, file.size), track('upload_reused', { mb: Math.round(file.size / 1e6) }), init.asset;
+  const awake = await stayAwake();
+  try {
+    return await sendPieces(init, file, onProgress, signal);
+  } finally {
+    awake();
+  }
+}
+
+/** A few samples of the file, to know it when it comes again. */
+async function fileSig(file: File) {
+  if (file.size < SIG_MIN) return '';
+  return sigOf(await Promise.all(sigOffsets(file.size).map(async (at) => new Uint8Array(await file.slice(at, at + SIG_SAMPLE).arrayBuffer()))));
+}
+
+/** A phone that locks its screen stops the upload, so the screen stays on while a file goes up (where it can). */
+async function stayAwake(): Promise<() => void> {
+  let lock: { release: () => Promise<void> } | null = null;
+  let over = false;
+  const take = async () => {
+    lock = over || document.hidden ? null : await ((navigator as any).wakeLock?.request('screen') ?? null)?.catch(() => null);
+  };
+  const back = () => !document.hidden && void take();
+  document.addEventListener('visibilitychange', back);
+  await take();
+  return () => {
+    over = true;
+    document.removeEventListener('visibilitychange', back);
+    void lock?.release().catch(() => {});
+  };
+}
+
+async function sendPieces(init: { uploadId: string; chunkSize: number; done: number[] }, file: File, onProgress: (sent: number, total: number) => void, signal?: AbortSignal): Promise<Asset> {
   const { uploadId, chunkSize } = init;
   const count = Math.ceil(file.size / chunkSize);
   const done = new Set(init.done || []);

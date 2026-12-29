@@ -25,7 +25,7 @@ import { downloadMedia } from './fetchUrl';
 import { assetCache, buildThumbs, getPeaks, importAsset, mediaExt, thumbTime, run, FFMPEG } from './media';
 import { createMcp } from './mcp';
 import { ensureSfx, sfxPath } from './sfx';
-import { DATA, DIRS, ROOT, bus, deleteProject, jobs, listProjects, loadProject, mutate, saveProject, startJob, assignProject, mayFollow } from './store';
+import { DATA, DIRS, ROOT, bus, deleteProject, jobs, listProjects, loadProject, mutate, restoreJobs, saveProject, startJob, assignProject, mayFollow } from './store';
 import { assignments as abAssignments, experiments as listExperiments, forget as forgetEvents, ingest as ingestEvents, ingestHome as ingestHomeEvents, readEvents, saveExperiment } from './analytics';
 import { summarize as summarizeEvents } from './insights';
 import { loadSettings, publicSettings, saveSettings } from './settings';
@@ -588,6 +588,7 @@ app.post(
 app.post('/share', (_req, res) => res.redirect(303, '/?m=1'));
 // Chunked, resumable uploads (phones, and anything over Cloudflare's 100 MB request limit).
 mountUploads(app, wrap, importAsset, origin);
+restoreJobs();
 app.post(
   '/api/projects/:id/assets/import',
   wrap(async (req) => {

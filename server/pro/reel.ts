@@ -119,9 +119,10 @@ function parseJson(answer: string): any {
 }
 
 /** One frame as a small JPEG (long side 448 px), base64. */
+/** No seek at 0: on a JPEG photo even "-ss 0" gives no picture at all, so photos went by unseen (29.12.2026). */
 async function frameAt(file: string, t: number): Promise<string> {
   const scale = "scale='if(gt(iw,ih),448,-2)':'if(gt(iw,ih),-2,448)'";
-  const { stdout } = await run(FFMPEG, ['-v', 'error', '-ss', Math.max(0, t).toFixed(3), '-i', file, '-frames:v', '1', '-vf', scale, '-q:v', '6', '-f', 'image2pipe', '-vcodec', 'mjpeg', 'pipe:1'], { binary: true });
+  const { stdout } = await run(FFMPEG, ['-v', 'error', ...(t > 0 ? ['-ss', t.toFixed(3)] : []), '-i', file, '-frames:v', '1', '-vf', scale, '-q:v', '6', '-f', 'image2pipe', '-vcodec', 'mjpeg', 'pipe:1'], { binary: true });
   if (stdout.length < 500) throw new Error('empty frame');
   return stdout.toString('base64');
 }
@@ -347,6 +348,18 @@ async function analyseImages(list: Asset[]): Promise<Map<string, Analysis>> {
   return result;
 }
 
+/** What the person's own extra videos and photos show, and the strongest second of each (for a talk: pictures.ts). */
+export async function describeOwn(list: Asset[]): Promise<{ asset: Asset; what: string; from: number }[]> {
+  const images = await analyseImages(list.filter((a) => a.kind === 'image'));
+  const videos = new Map(await pool(list.filter((a) => a.kind === 'video'), 2, async (a) => [a.id, await analyseVideo(a, false)] as const));
+  return list.flatMap((asset) => {
+    const an = images.get(asset.id) || videos.get(asset.id);
+    if (!an) return [];
+    const best = [...an.moments].filter(isSharp).sort((a, b) => b.score - a.score)[0] || an.moments[0];
+    return [{ asset, what: [an.summary, best?.desc].filter(Boolean).join(' / ').slice(0, 300), from: asset.kind === 'video' ? best?.t0 || 0 : 0 }];
+  });
+}
+
 // ---------- 2. the plan ----------
 
 interface Beat {
@@ -492,7 +505,7 @@ THE HOOK (the first two lines, under 5 seconds) decides if anyone watches. It mu
 KEEP THE CURIOSITY: weave the information through the experience, never save all of it for the end. Every 20-30 seconds give one payoff (a fact, a reveal, a surprising moment), and between them let people live the experience: the travel, the scale, the luxury, the crowds, the distances, the energy in the air. The answer to the opening loop lands near the end.
 Do not name people in the narration (it is unfair to those not named); show them. Use names only when the user's context asks for it.${words ? ` All lines together about ${words} words.` : ''} Spell numbers as words. No emoji, no hashtags, no stage directions.${o.narration.lang === 'he' ? HEBREW_VOICE : ''}`
       : `No narration. Each beat may have "text": a short on-screen line in ${lang} (max 7 words) that tells the story, or "" for none. Most beats should have one.`,
-    `Optionally, a beat may instead keep a soundbite: "speech": {"src": "<clip id>", "from": <s>, "to": <s>} uses that part of a clip with its own sound (someone speaking to the camera, a speaker on stage). Only for strong, self-contained sentences, 3-10 seconds, start and end exactly on the sentence times given. ${n ? 'At most 2 soundbites.' : 'Use them where the speech carries the story.'} A soundbite beat has no "say", and its "shots" is [].`,
+    `Optionally, a beat may instead keep a soundbite: "speech": {"src": "<clip id>", "from": <s>, "to": <s>} uses that part of a clip with its own sound (someone speaking to the camera, a speaker on stage). Only for strong, self-contained sentences, 3-10 seconds, start and end exactly on the sentence times given. ${n ? 'At most 2 soundbites.' : 'When a person in the material talks to the camera or on a stage, the story is told in THEIR words: most of the beats are their soundbites, in an order that tells it, with shots of the rest between them. Never silence a person who tells the story and write it as text instead.'} A soundbite beat has no "say", and its "shots" is [].`,
     `"title": the hook as an on-screen headline for the first two seconds, in ${lang}, max 5 words, as sharp as the spoken hook. "name": a short project name.`,
     o.fx !== false ? '"emoji" on a beat: one emoji that fits the moment (🚀 🤯 🔥 😱 💰 🏆 ⚡ 🤖 🎰 ☕ ✈️ 👀 and the like), popped in as an animated sticker. Give one to about every third beat, on the strongest moments, never two beats in a row.' : '',
     o.follow ? `End with "follow": the closing line, asking people to follow ${o.follow} for more (${n ? `"say" spoken and "show" as captioned, ` : ''}short and warm, in ${lang}), and "shots": 2 strong moments of the creator himself if there are any.` : '',

@@ -35,6 +35,8 @@ import { checkTimeline, qaNotes } from './qa';
 import { beatLabels } from './beats';
 import { gatherBroll, type BrollOut } from './broll';
 import { placeCutaways } from './cutaways';
+import { stockPictures, type Picture } from './pictures';
+import { describeOwn } from './reel';
 import { addOutroSlide } from './house';
 import { addLandings, findLandings } from './landing';
 import { getLook } from './look';
@@ -79,7 +81,12 @@ export interface ShortsOptions {
   fx?: 'full' | 'light' | 'off';
   /** Words and names the speaker uses, for the transcript proofreading. */
   words?: string[];
-  /** Official footage and logos of the public things the talk names, over the speaker. Unset = on for a lively talk. */
+  /** The talk's own file: other videos and photos in the project are shown over it, and are not part of the talk. */
+  talk?: string;
+  /** false: those other videos and photos stay out. */
+  own?: boolean;
+  /** Pictures over the speaker of what the talk names. true = asked for: official footage, then free stock, and the
+   *  person is told when nothing fitted. Unset = official footage only, for a lively talk. */
   broll?: boolean;
   /**
    * The whole talk as one clip (a short talk to the camera): from its first word to its last, only fillers and long
@@ -118,6 +125,8 @@ export function cleanShortsOptions(b: any): ShortsOptions {
     ...(Array.isArray(b?.words) ? { words: b.words.map((w: any) => String(w ?? '').trim().slice(0, 80)).filter(Boolean).slice(0, 80) } : {}),
     ...(typeof b?.broll === 'boolean' ? { broll: b.broll } : {}),
     ...(b?.whole === true ? { whole: true } : {}),
+    ...(typeof b?.talk === 'string' && /^[\w-]{1,80}$/.test(b.talk) ? { talk: b.talk } : {}),
+    ...(b?.own === false ? { own: false } : {}),
     pace: b?.pace === 'calm' ? 'calm' : 'fast',
   };
 }
@@ -125,6 +134,14 @@ export function cleanShortsOptions(b: any): ShortsOptions {
 const SIZES: Record<Aspect, [number, number]> = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': [1080, 1080] };
 const round = (n: number) => Math.round(n * 100) / 100;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** Everything there is to show over the talk. */
+interface Pictures {
+  bro: BrollOut | null;
+  own: Picture[];
+  stock: Picture[];
+  /** What was really placed, in any clip. */
+  used: Set<string>;
+}
 const fail = (m: string, status = 400) => Object.assign(new Error(m), { status });
 
 // ---------- 1. words and sentences ----------
@@ -689,7 +706,7 @@ export interface ClipResult {
   cover?: string;
 }
 
-async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>, plan: ClipPlan, o: ShortsOptions, base: string, update: Update, notes: Set<string>, music: string, bro: BrollOut | null = null): Promise<ClipResult> {
+async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>, plan: ClipPlan, o: ShortsOptions, base: string, update: Update, notes: Set<string>, music: string, pics: Pictures | null = null): Promise<ClipResult> {
   const M = (he: string, en: string) => (o.ui === 'en' ? en : he);
   const total = projectDuration(src);
   // The ranges to keep, with a breath before and after each, but never into the next or previous line: a breath of
@@ -876,7 +893,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
   }
   // The creator's taste on top (server/pro/taste.ts): music under the voice, stickers on the strongest lines, the
   // sounds of the edit, the logo and the closing "follow". A calm talk gets a light touch.
-  await finishWithTaste(p.id, plan, lines, toClipH, keep, o, music, portrait, bro, hookDur);
+  await finishWithTaste(p.id, plan, lines, toClipH, keep, o, music, portrait, pics, hookDur);
   update(0.75, M('מוסיף פתיחה וסיום', 'Intro, outro and cover'));
 
   // The cover: a strong frame (a second into the hook) with the title, rendered the way an export renders.
@@ -950,7 +967,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
 }
 
 /** The taste layer of a clip (see buildClip). */
-async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[], toClip: (t: number) => number, keep: [number, number][], o: ShortsOptions, music: string, portrait: boolean, bro: BrollOut | null = null, hookDur = 0) {
+async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[], toClip: (t: number) => number, keep: [number, number][], o: ShortsOptions, music: string, portrait: boolean, pics: Pictures | null = null, hookDur = 0) {
   const taste = getTaste();
   const calm = o.style !== 'energetic';
   const followName = o.follow !== undefined ? o.follow : taste.follow ? taste.creator : '';
@@ -978,6 +995,26 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
   // often its last words: only the closing "follow" card, when there is one, keeps them from it.
   const landings = fx !== 'off' && taste.landing ? await findLandings(loadProject(projectId), { calm, busy: [[0, 6.5], ...sources, [after - (followName ? 2.7 : 0), after + 30]] }) : [];
   for (const l of landings) busy.push([l.from, l.to]);
+  // Pictures under the lines that name what they show (server/pro/cutaways.ts). The ones the person asked for or
+  // brought are placed first; the rest take the time the graphics leave free.
+  const cuts: { at: number; assetId: string; kind: 'clip' | 'logo'; dur: number; from: number }[] = [];
+  const asked = !!o.broll || !!pics?.own.length;
+  const placeCuts = async () => {
+    if (!pics) return;
+    const max = asked ? Math.max(2, Math.min(12, Math.floor(after / 9))) : Math.max(1, Math.min(6, Math.floor(after / 12)));
+    const placed = await placeCutaways(clipLines, pics.bro?.assets || [], pics.bro?.logos || [], max, pics.own, pics.stock);
+    const proj = loadProject(projectId);
+    for (const c of placed.map((x) => ({ ...x, at: Math.round((at(x.line) + 0.25) * 100) / 100 })).sort((x, y) => x.at - y.at)) {
+      const a = proj.assets.find((z) => z.id === c.assetId);
+      if (!a) continue;
+      const from = a.kind === 'video' ? Math.min(c.from || 0, Math.max(0, a.duration - 1.6)) : 0;
+      const dur = c.kind === 'logo' ? 1.8 : a.kind === 'image' ? 2.6 : Math.round(Math.min(3.4, Math.max(1.5, a.duration - from - 0.1)) * 100) / 100;
+      if (!freeAt(c.at, dur, asked ? 0.5 : 1)) continue;
+      cuts.push({ at: c.at, assetId: c.assetId, kind: c.kind, dur, from });
+      busy.push([c.at, c.at + dur]);
+    }
+  };
+  if (asked) await placeCuts();
   // The beats of the talk (server/pro/beats.ts): labels for the turns, used by the motion graphics and the bubbles.
   const fastPace = o.pace !== 'calm';
   const labels = fx !== 'off' ? await beatLabels(clipLines, { calm, lang, ...(fastPace ? { max: Math.round(clipLines.length / 2.5) } : {}) }) : [];
@@ -1006,20 +1043,7 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
   if (overlay && portrait)
     for (const b of labels.filter((x) => !motions.some((m) => m.line === x.line)).map((x) => ({ at: Math.round(at(x.line) * 100) / 100, text: x.text })).sort((x, y) => x.at - y.at))
       if (freeAt(b.at, 2.4, fastPace ? 0.7 : 1.2)) (beats.push(b), busy.push([b.at, b.at + 2.4]));
-  // B-roll under the lines that name it (server/pro/cutaways.ts), in the time left free.
-  const cuts: { at: number; assetId: string; kind: 'clip' | 'logo'; dur: number }[] = [];
-  if (bro) {
-    const placed = await placeCutaways(clipLines, bro.assets, bro.logos, Math.max(1, Math.min(6, Math.floor(after / 12))));
-    const proj = loadProject(projectId);
-    for (const c of placed.map((x) => ({ ...x, at: Math.round((at(x.line) + 0.25) * 100) / 100 })).sort((x, y) => x.at - y.at)) {
-      const a = proj.assets.find((z) => z.id === c.assetId);
-      if (!a) continue;
-      const dur = c.kind === 'logo' ? 1.8 : Math.round(Math.min(3.4, Math.max(1.5, a.duration - 0.2)) * 100) / 100;
-      if (!freeAt(c.at, dur, 1)) continue;
-      cuts.push({ at: c.at, assetId: c.assetId, kind: c.kind, dur });
-      busy.push([c.at, c.at + dur]);
-    }
-  }
+  if (!asked) await placeCuts();
   const motionIds: { at: number; id: string }[] = [];
   for (const m of motions) motionIds.push({ at: m.at, id: (await imp(m.file, 'FX · motion')).id });
   if (fx !== 'off' && !look?.overlay && !motions.length)
@@ -1084,7 +1108,7 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
       // A new video layer is born on top of the video layers (above the talk); moving it would put it under the talk.
       const tB = addTrack(d, 'video', 'B-roll');
       for (const c of cuts) {
-        const clip = addMediaClip(d, c.assetId, { trackId: tB.id, start: c.at, duration: c.dur, in: 0 });
+        const clip = addMediaClip(d, c.assetId, { trackId: tB.id, start: c.at, duration: c.dur, in: c.from });
         clip.muted = true;
         delete clip.backdrop;
         clip.tin = { type: 'zoom', duration: 0.3 };
@@ -1162,6 +1186,7 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
       if (d.watermark) d.watermark = { ...d.watermark, corner: look.logo!.corner, size: look.logo!.size, opacity: look.logo!.opacity, ...(look.logo!.margin != null ? { margin: look.logo!.margin } : {}) };
     }, 'shorts');
   await addLandings(projectId, landings, 'shorts');
+  for (const c of cuts) pics?.used.add(c.assetId);
 }
 
 /** A cover: one frame of the clip with its title big over a soft dark fade, as a JPEG in the exports folder. */
@@ -1208,7 +1233,14 @@ export function saveRun(r: ShortsRun) {
 
 export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: string, update: Update): Promise<ShortsRun> {
   const M = (he: string, en: string) => (o.ui === 'en' ? en : he);
-  let src = loadProject(sourceId);
+  // Other videos and photos beside the talk are shown over it; on the timeline they would be read as part of the talk.
+  const load = () => {
+    const p = loadProject(sourceId);
+    const talk = o.talk && p.assets.some((a) => a.id === o.talk) ? o.talk : '';
+    if (!talk || p.tracks.some((t) => (t.kind === 'text' || t.kind === 'caption') && t.clips.length)) return p;
+    return { ...p, tracks: p.tracks.map((t) => (t.kind === 'video' ? { ...t, clips: t.clips.filter((c) => c.assetId === talk) } : t)) };
+  };
+  let src = load();
   if (projectDuration(src) < 10) throw fail(M('הסרטון קצר מדי. צריך לפחות כמה דקות של דיבור.', 'The video is too short. It needs a few minutes of speech.'));
   update(0.01, M('מקשיב לסרטון וכותב את המילים', 'Transcribing the video'));
   const heard = await talkWords(src, o.language, (f) => update(0.01 + f * 0.22, M('מקשיב לסרטון וכותב את המילים', 'Transcribing the video')));
@@ -1217,7 +1249,7 @@ export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: s
   const { tr } = await proofread(heard.tr, { words: o.words, context: o.focus }, (f) => update(0.23 + f * 0.02));
   const words = timelineWords(src, tr);
   const lines = sentences(words);
-  if (lines.length < (o.whole ? 1 : 3)) throw fail(M('לא שמענו דיבור בסרטון. אפשר לערוך אותו כסרטון של תמונות ומוזיקה, תחת "לשנות משהו לפני שמתחילים".', 'No speech was heard in the video. It can be made as a video of pictures and music, under "Change something before starting".'));
+  if (lines.length < (o.whole ? 1 : 3)) throw Object.assign(fail(M('לא שמענו דיבור בסרטון. אפשר לערוך אותו כסרטון של תמונות ומוזיקה, תחת "לשנות משהו לפני שמתחילים".', 'No speech was heard in the video. It can be made as a video of pictures and music, under "Change something before starting".')), { code: 'nospeech' });
   update(0.26, o.whole ? M('מבין על מה הסרטון', 'Understanding what it is about') : M('בוחר את הרגעים החזקים', 'Reading the whole talk and choosing the moments'));
   const chosen = await chooseClips(lines, o, (f) => update(0.26 + f * 0.14, M('בודק שכל רגע מובן גם לבד', 'Checking each clip stands on its own')));
   const { topic, genre, shortfall } = chosen;
@@ -1262,28 +1294,48 @@ export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: s
   }
   // B-roll: official footage and logos of the public things the talk names, fetched once for every clip (into the
   // source, which each clip copies). On for a lively talk unless the style says otherwise; a class stays on the speaker.
-  let bro: BrollOut | null = null;
-  if (o.broll ?? o.style === 'energetic') {
-    update(0.4, M('מחפש תמונות של מה שהוזכר בסרטון', 'Fetching official footage of what is named'));
+  const pics: Pictures = { bro: null, own: [], stock: [], used: new Set() };
+  const extra = o.talk && o.own !== false ? src.assets.filter((a) => a.id !== o.talk && (a.kind === 'video' || a.kind === 'image') && !a.broll && !a.alpha && !a.source && !/^(VO|SFX|FX|Music|Credit|Logo|Card|B-roll) · /.test(a.name)) : [];
+  if (extra.length) {
+    update(0.4, M('מסתכל על התמונות שהוספת', 'Looking at the pictures you added'));
+    try {
+      pics.own = await describeOwn(extra.slice(0, 40));
+      if (!pics.own.length) throw new Error('nothing could be read');
+    } catch (e: any) {
+      console.error('[shorts own]', e?.message || e);
+      notes.add(M('לא הצלחנו להבין מה רואים בתמונות שהוספת, אז הן לא נכנסו.', 'What the pictures you added show could not be read, so they were left out.'));
+    }
+  }
+  if (o.broll ?? (o.style === 'energetic' && !extra.length)) {
+    update(0.4, M('מחפש תמונות של מה שהוזכר בסרטון', 'Looking for pictures of what is named'));
     try {
       const said = lines.map((l) => l.text).join(' ').slice(0, 3500);
-      bro = await gatherBroll(sourceId, { context: `${topic}\n${o.focus ? `${o.focus}\n` : ''}What the speaker says: ${said}`, lang: o.language === 'en' ? 'en' : 'he', ui: o.ui }, () => {}, 10);
+      const bro = await gatherBroll(sourceId, { context: `${topic}\n${o.focus ? `${o.focus}\n` : ''}What the speaker says: ${said}`, lang: o.language === 'en' ? 'en' : 'he', ui: o.ui }, () => {}, 10);
       if (bro.assets.length || bro.logos.length) {
-        src = loadProject(sourceId);
+        pics.bro = bro;
         for (const n of bro.notes) notes.add(n);
-      } else bro = null;
+      }
     } catch (e: any) {
       console.error('[shorts broll]', e?.message || e);
-      bro = null;
     }
+    // Asked for: everyday things too, not only what has official footage.
+    if (o.broll && (pics.bro?.assets.length || 0) < 6) {
+      pics.stock = await stockPictures(sourceId, lines, topic, () => {});
+    }
+    if (pics.bro || pics.stock.length) src = load();
   }
   if (o.count && plans.length < o.count) notes.add(shortfall || M(`נמצאו ${plans.length} קליפים חזקים ולא ${o.count}: עדיף פחות קליפים טובים מאשר קליפים חלשים.`, `${plans.length} strong clips were found, not ${o.count}: fewer good clips beat weak ones.`));
   const clips: ClipResult[] = [];
   for (const [i, plan] of plans.entries()) {
     const label = plans.length === 1 ? M('עורך את הסרטון', 'Editing the video') : M(`עורך סרטון ${i + 1} מתוך ${plans.length}`, `Editing video ${i + 1} of ${plans.length}`);
     update(0.4 + (0.6 * i) / plans.length, label);
-    clips.push(await buildClip(src, lines, tr, plan, o, base, (f, m) => update(0.4 + (0.6 * (i + f)) / plans.length, m ? `${label} · ${m}` : label), notes, music, bro));
+    clips.push(await buildClip(src, lines, tr, plan, o, base, (f, m) => update(0.4 + (0.6 * (i + f)) / plans.length, m ? `${label} · ${m}` : label), notes, music, pics));
   }
+  // The person asked for pictures: they hear what became of that, and which credits a licence asks for.
+  if (!pics.used.size && (o.broll || pics.own.length))
+    notes.add(pics.own.length ? M('התמונות שהוספת לא התאימו למשפטים שנאמרים, אז הן לא נכנסו. אפשר לכתוב לעוזר איפה לשים אותן.', 'The pictures you added did not fit what is said, so they were left out. Tell the assistant where to put them.') : M('לא נמצאו תמונות שמתאימות למה שנאמר, אז לא נוספו. אפשר להוסיף תמונות או סרטונים משלך.', 'No pictures that fit what is said were found, so none were added. You can add your own.'));
+  const credits = [...new Set(pics.stock.filter((x) => pics.used.has(x.asset.id)).map((x) => x.asset.source?.credit).filter(Boolean))];
+  if (credits.length) notes.add(M(`לתיאור הסרטון, קרדיט לתמונות: ${credits.join(' | ')}`, `For the video's description, picture credits: ${credits.join(' | ')}`));
   const r: ShortsRun = { sourceId, at: new Date().toISOString(), topic, options: o, clips, notes: [...notes] };
   saveRun(r);
   update(1, M('מוכן', 'Done'));

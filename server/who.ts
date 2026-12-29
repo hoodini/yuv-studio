@@ -25,7 +25,7 @@ export const forbidden = (message = 'This is open only to the owner of the studi
  * until someone decides otherwise. Paths are compared in lower case, because Express matches them that way.
  */
 const OPEN: [RegExp, string[]][] = [
-  [/^\/api\/(health|presets|me|ready|starters|templates|caption-languages|fonts|fonts\.css|jobs|jobs\/[\w-]+|events|settings|stock\/(status|search)|agent\/settings|a\/config|brands|pro|pro\/taste|pro\/styles)$/, ['GET']],
+  [/^\/api\/(health|presets|me|ready|starters|templates|caption-languages|fonts|fonts\.css|jobs|jobs\/[\w-]+|uploads|events|settings|stock\/(status|search)|agent\/settings|a\/config|brands|pro|pro\/taste|pro\/styles)$/, ['GET']],
   [/^\/api\/brands\/[\w-]+\/logo$/, ['GET']],
   [/^\/api\/pro\/styles\/[\w-]+\/outro$/, ['GET']],
   [/^\/api\/(activity|voice-note|a\/e|a\/forget)$/, ['POST']],

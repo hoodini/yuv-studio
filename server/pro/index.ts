@@ -109,7 +109,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
    * The auto reel on a project. A project that already has an edit on its timeline is never overwritten: the auto
    * edit is made in a copy (same media, its own timeline), and the job's result says which project to open.
    */
-  const startReel = async (srcId: string, o: ReelOptions, b: any, client: string) => {
+  const prepareReel = async (srcId: string, o: ReelOptions, b: any, client: string) => {
     const src = loadProject(srcId);
     let target = src.id;
     if (src.tracks.some((t) => t.clips.length) && b.inPlace !== true) {
@@ -121,7 +121,11 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
     // The customer's brand kit when one was chosen (logo, colours, fonts on the whole edit); the default on request.
     const kitId = typeof b.brandId === 'string' && /^br_[a-z0-9]+$/.test(b.brandId) ? b.brandId : b.brand === true ? 'default' : '';
     if (kitId) await applyBrand(target, kitId, client).catch(() => {});
-    return startJob('smart', target, (update) => withUsage({ kind: 'reel' }, async () => ({ kind: 'reel', ...(await buildReel(target, o, update)), projectId: target, copied: target !== src.id })));
+    return target;
+  };
+  const startReel = async (srcId: string, o: ReelOptions, b: any, client: string) => {
+    const target = await prepareReel(srcId, o, b, client);
+    return startJob('smart', target, (update) => withUsage({ kind: 'reel' }, async () => ({ kind: 'reel', ...(await buildReel(target, o, update)), projectId: target, copied: target !== srcId })));
   };
   app.post(
     '/api/projects/:id/pro/reel',
@@ -153,10 +157,20 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
       const brandId = pickStyle({ brandId: b.brandId, style: b.style, context });
       if (brandId) context = stripStyle(context, brandId);
       if (brandId && !currentMember()) rememberStyle(brandId);
-      const r = autoRequest(id, plan, { context, aspect: b.aspect, ui: b.ui, brandId, ...(typeof b.follow === 'string' ? { follow: b.follow.slice(0, 60) } : {}) });
+      const r = autoRequest(id, plan, { context, aspect: b.aspect, ui: b.ui, brandId, ...(typeof b.broll === 'boolean' ? { broll: b.broll } : {}), ...(b.own === false ? { own: false } : {}), ...(['none', 'mine', 'record'].includes(b.narration) ? { narration: b.narration } : {}), ...(typeof b.follow === 'string' ? { follow: b.follow.slice(0, 60) } : {}) });
       if (plan.kind === 'prompt' && String(b.context || '').trim().length < 12) throw Object.assign(new Error(b.ui === 'en' ? 'Write what the video is about (a sentence or two).' : 'כתבו על מה הסרטון (משפט או שניים).'), { status: 400 });
       if (r.kind === 'reel') return Object.assign(await startReel(id, r.options, { ...b, brandId }, String(req.headers['x-client-id'] || 'api')), { auto: id });
-      return Object.assign(startJob('smart', id, (update) => withUsage({ kind: 'shorts' }, async () => ({ kind: plan.kind, sourceId: id, run: await makeReadyClips(id, r.options, h.base, update) }))), { auto: id });
+      return Object.assign(startJob('smart', id, (update) => withUsage({ kind: 'shorts' }, async () => {
+        try {
+          return { kind: plan.kind, sourceId: id, run: await makeReadyClips(id, r.options, h.base, update) };
+        } catch (e: any) {
+          // Nobody speaks in it after all: the same footage as pictures and music.
+          if (e?.code !== 'nospeech' || plan.kind !== 'polish') throw e;
+          const o = cleanReelOptions({ aspect: r.options.aspect, length: 90, narration: { on: false, lang: b.ui }, captions: true, cta: { on: false }, context, ui: b.ui, assets: [plan.main!.assetId], broll: false, follow: r.options.follow || false });
+          const target = await prepareReel(id, o, { brandId }, 'auto');
+          return { kind: 'reel', ...(await buildReel(target, o, update)), projectId: target, copied: target !== id };
+        }
+      })), { auto: id });
     }),
   );
 
@@ -199,12 +213,16 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
       {
         projectId: pid,
         context: z.string().optional(),
+        want: z.enum(['one', 'clips', 'reel']).optional().describe("What to make: 'one' = this one video, edited, in the speaker's own voice; 'clips' = several short videos from a talk; 'reel' = one story from many clips and photos. Default: chosen from the footage (a talk of 2.5 minutes or more becomes clips)"),
+        broll: z.boolean().optional().describe('Show pictures of what is said, over the speaker: official footage and free stock. Other videos and photos in the project are used this way by themselves'),
+        own: z.boolean().optional().describe('false leaves those other videos and photos of the project out'),
+        narration: z.enum(['none', 'mine', 'record']).optional().describe('Only for a story from many clips: a spoken narration or none'),
         aspect: z.enum(['9:16', '16:9']).optional(),
         follow: z.string().optional().describe("Name in the closing 'follow NAME' card; '' for none (when the speaker is not the creator). Default: the house style's name, else the taste's creator."),
         style: z.string().optional().describe("The house style (a customer / brand kit) by name or id, e.g. 'סטודיו נגה', or 'mine' for the default kit: its logo, colours, fonts, captions, saved look, end slide and closing name go on every clip. list_clients lists them. Without it: the project's own brand, else the last style used."),
       },
-      async ({ projectId, context, aspect, follow, style }) => {
-        const job = await api('POST', `/api/projects/${projectId}/pro/auto`, { context, aspect, follow, style });
+      async ({ projectId, want, broll, own, narration, context, aspect, follow, style }) => {
+        const job = await api('POST', `/api/projects/${projectId}/pro/auto`, { want, broll, own, narration, context, aspect, follow, style });
         const r = await waitJob(job.id);
         return r.kind === 'reel' ? { ...r, editorUrl: `${h.base}/?project=${r.projectId}` } : { kind: r.kind, topic: r.run?.topic, notes: r.run?.notes, clips: (r.run?.clips || []).map((c: any) => ({ title: c.title, duration: c.duration, projectId: c.projectId, editorUrl: `${h.base}/?project=${c.projectId}` })) };
       },
