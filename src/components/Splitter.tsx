@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MoveDiagonal, MoveDiagonal2 } from 'lucide-react';
 import { useRef } from 'react';
 import { useT } from '../i18n';
-import { LIMITS, clampTo, sizeOf, useLayout } from '../layout';
+import { LIMITS, TL_LEAVES, clampTo, sizeOf, useLayout } from '../layout';
 
 const COLLAPSE_AT = 170;
 const TL_COLLAPSE_AT = 90;
@@ -97,7 +97,7 @@ export function TimelineSplitter({ strip }: { strip?: boolean }) {
         const app = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
         const h = app.bottom - 16 - e.clientY - 6;
         if (h < TL_COLLAPSE_AT) setLayout({ [keyOpen]: false } as any);
-        else setLayout({ [keyOpen]: true, [keyH]: clampTo(h, LIMITS[keyH]) } as any);
+        else setLayout({ [keyOpen]: true, [keyH]: clampTo(Math.min(h, innerHeight - (strip ? 380 : TL_LEAVES)), LIMITS[keyH]) } as any);
       }}
       onPointerUp={() => {
         dragging.current = false;
@@ -107,7 +107,7 @@ export function TimelineSplitter({ strip }: { strip?: boolean }) {
       onKeyDown={(e) => {
         const step = e.shiftKey ? 64 : 16;
         const cur = sizeOf(useLayout.getState(), keyH);
-        if (e.key === 'ArrowUp') (e.preventDefault(), setLayout({ [keyOpen]: true, [keyH]: clampTo(cur + step, LIMITS[keyH]) } as any));
+        if (e.key === 'ArrowUp') (e.preventDefault(), setLayout({ [keyOpen]: true, [keyH]: clampTo(Math.min(cur + step, innerHeight - (strip ? 380 : TL_LEAVES)), LIMITS[keyH]) } as any));
         if (e.key === 'ArrowDown') (e.preventDefault(), setLayout({ [keyH]: clampTo(cur - step, LIMITS[keyH]) } as any));
         if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), toggle());
       }}

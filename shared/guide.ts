@@ -68,6 +68,7 @@ export const FEATURES: FeatureGroup[] = [
       f('brand', '0.7.0', 'ready', w('לוגו ומיתוג', 'Logo and brand'), w('לוגו, צבעים, גופנים, פתיח וסגיר, לכל מותג בנפרד.', 'Logo, colours, fonts, intro and outro, for each brand.'), w('לצד הסרטון: לוגו ומיתוג', 'Beside the video: Logo and brand'), { open: 'tool:brand' }),
       f('smart', '0.7.0', 'ready', w('שיפורים', 'Auto fixes'), w('עריכה דרך הטקסט, הסרת "אה" ו"אממ", ניקוי קול, הסרת רקע בלי מסך ירוק, מעקב אחרי הפנים, וכותרות מאחורי הדובר.', 'Edit by text, remove "um", clean the voice, remove the background with no green screen, follow the face, and titles behind the speaker.'), w('לצד הסרטון: שיפורים', 'Beside the video: Auto fixes'), { open: 'tool:smart' }),
       f('full', '0.9.0', 'ready', w('עורך מלא', 'Full editor'), w('ציר זמן עם כל השכבות, תנועה, מעברים, צבע ומהירות. הכפתור מחליף בין פשוט למלא.', 'A timeline with every layer, motion, transitions, colour and speed. The button switches between simple and full.'), w('למעלה: עורך מלא', 'Top bar: Full editor'), { open: 'full' }),
+      f('together', '0.15.0', 'ready', w('להזיז כמה דברים יחד', 'Move several things together'), w('Shift ולחיצה מוסיפים קליפים או נקודות תנועה לבחירה, גם משכבות שונות. גוררים אחד, וכולם זזים יחד. רווח שריק בכל השכבות נסגר בלחיצה.', 'Shift+click adds clips or keyframes to the selection, on any layer. Drag one and they all move. A gap that is empty on every layer closes with one click.'), w('עורך מלא, בציר הזמן. סגירת רווח: הכפתור שמעל הרווח', 'Full editor, on the timeline. Closing a gap: the button above it'), { open: 'full' }),
     ],
   },
   {
@@ -116,6 +117,18 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.15.0',
+    date: '2026-12-29',
+    title: w('ציר הזמן: מזיזים כמה דברים יחד', 'The timeline: move several things together'),
+    added: [
+      w('כמה קליפים זזים יחד, גם משכבות שונות, והמרחקים ביניהם נשמרים. Shift ולחיצה מוסיפים לבחירה או מורידים ממנה.', 'Several clips move together, on any layers, and keep the distances between them. Shift+click adds to the selection or takes away.'),
+      w('כמה נקודות תנועה זזות או נמחקות יחד, באותו קליפ או בכמה קליפים.', 'Several keyframes move or are deleted together, on one clip or many.'),
+      w('רווח שריק בכל השכבות מסומן, וכפתור מעליו סוגר אותו בכל השכבות יחד.', 'A gap that is empty on every layer is marked, and a button above it closes it on all of them.'),
+      w('שלושה כלים חדשים לסוכני AI, לאותן פעולות.', 'Three new tools for AI agents, for the same actions.'),
+    ],
+    better: [w('אפשר למשוך את ציר הזמן כמעט עד הסרגל העליון. הסרטון קטן בהתאם.', 'The timeline can be pulled up almost to the top bar. The video gets smaller to make room.')],
+  },
   {
     version: '0.14.0',
     date: '2026-12-28',

@@ -33,7 +33,9 @@ function load(): Layout {
   }
 }
 
-export const LIMITS: Record<SizeKey, readonly [number, number]> = { leftW: [260, 900], rightW: [260, 900], dockW: [320, 1100], tlH: [150, 1100], stripH: [120, 700], navW: [190, 420] };
+export const LIMITS: Record<SizeKey, readonly [number, number]> = { leftW: [260, 900], rightW: [260, 900], dockW: [320, 1100], tlH: [150, 2000], stripH: [120, 700], navW: [190, 420] };
+/** What the timeline leaves for the top bar and the video, however tall it is pulled. */
+export const TL_LEAVES = 270;
 export const clampTo = (v: number, [a, b]: readonly [number, number]) => Math.max(a, Math.min(b, v));
 
 /** The size now: the one chosen, or what suits this window. */

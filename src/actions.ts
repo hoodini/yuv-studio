@@ -7,7 +7,7 @@ import { api } from './api';
 import { getDefaultFont } from './customFonts';
 import { input, modal } from './dialogs';
 import { monitor, playback, timecode } from './playback';
-import { flushSave, useStore } from './store';
+import { flushSave, pickedKfs, useStore } from './store';
 
 const S = () => useStore.getState();
 
@@ -49,16 +49,17 @@ export const actions = {
     if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {});
     void document.getElementById('stage-panel')?.requestFullscreen().catch(() => {});
   },
-  /** Delete the keyframe picked on the timeline (Delete / Backspace while one is picked). */
+  /** Delete the keyframes picked on the timeline (Delete / Backspace while one is picked). */
   removeSelectedKeyframe(): boolean {
-    const { selectedKf, edit, notify } = S();
-    if (!selectedKf) return false;
+    const { edit, notify } = S();
+    const picked = pickedKfs(S());
+    if (!picked.length) return false;
     try {
-      edit((p) => void removeKeyframes(p, selectedKf.clipId, selectedKf.time));
+      edit((p) => picked.forEach((k) => removeKeyframes(p, k.clipId, k.time)));
     } catch (e: any) {
       notify(String(e.message || e));
     }
-    S().set({ selectedKf: null });
+    S().set({ selectedKf: null, selectedKfs: [] });
     return true;
   },
   split() {

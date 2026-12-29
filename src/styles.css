@@ -6212,3 +6212,34 @@ details.path summary {
   line-height: 1.45;
   color: var(--muted);
 }
+
+/* A time that is empty on every layer of the timeline, and the button on the ruler that closes it. */
+.tl-gap {
+  position: absolute;
+  top: 30px;
+  bottom: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgba(var(--w), 0.05) 0 6px, transparent 6px 12px);
+}
+.tl-gap-btn {
+  position: absolute;
+  top: 3px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  margin-left: -15px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--cyan-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.18);
+  cursor: pointer;
+}
+.tl-gap-btn:hover,
+.tl-gap-btn:focus-visible {
+  background: var(--cyan);
+  color: #08080c;
+}

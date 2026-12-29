@@ -40,7 +40,7 @@ The editing runs on the computer that hosts the studio, so it has to be on. **Fu
 
 ## Arrange the screen
 
-- **Resize:** drag the thin bar between the library and the picture, or between the picture and the inspector, to make a panel wider or narrower. Drag the bar above the timeline up or down to make the timeline taller or shorter.
+- **Resize:** drag the thin bar between the library and the picture, or between the picture and the inspector, to make a panel wider or narrower. Drag the bar above the timeline up or down to make the timeline taller or shorter, up to almost the whole window.
 - **Hide and bring back:** the round button on each bar (or a double-click on the bar) collapses that panel or the timeline, so the picture gets the room; the same button brings it back. With the keyboard: focus the bar, then the arrow keys resize and Enter hides or shows.
 - **Full screen:** the button at the right of the play controls (or `F`). `Esc` leaves.
 - The editor remembers the sizes for next time.
@@ -92,6 +92,8 @@ Keys are pasted once under the key button and stay on this computer. Every file 
 | Delete a clip | Select it and press `Del`. With **Close gaps** on, the clips after it move left |
 | Cut a part out of the whole timeline | `I` (or `[`) at the start, `O` (or `]`) at the end, then `X` or the **Cut the range** button that appears on the range. IN and OUT flags show on the ruler and a message says what was marked. `Alt+X` clears the marks |
 | Move a clip in between others | Drag it there: a glowing line shows where it goes in, and the clips from there on move right to make room. Dropped on the first half of a clip it goes before it, on the second half after it. With **Close gaps** on, the place it left closes |
+| Move several clips together | `Shift`+click (or `Ctrl`+click) each one, on any layer, then drag one of them: they all move and keep their distances. `Shift`+click again takes a clip out. Clips that all come from one layer can also be dragged to another |
+| Close a gap on every layer | A time with nothing on any layer is striped, with a button above it on the ruler. Click it and everything after it moves left together. Music or a caption over that time means it is not a shared gap |
 | Change speed | Select a video or audio clip: **Speed** in the timeline toolbar or in the inspector (0.25× to 4×, or any value with the slider), or right-click the clip. Slower makes the clip longer and the clips after it move right |
 | Everything for one clip | Right-click it: split, keyframe, speed, detach the audio, mute, duplicate, delete |
 | Remove pauses | **Remove silences** in the timeline toolbar |
@@ -155,6 +157,7 @@ Select a video, image or title clip and open **Motion and zoom** in the inspecto
 - **Ready moves:** under **Motion and zoom**, each ready move (slow zoom in / out, punch in, pan right / left) is a small animated preview of what it does, played with the smoothness you pick. The smoothness tiles draw each curve with a dot running along it.
 - **Your own move, the quick way:** select the clip, put the playhead where the move starts and press `K` (or the diamond next to the play button, or **Keyframe** in the timeline toolbar). Move the playhead, then drag or resize the clip on the preview: the next keyframe is made for you. `K` on an existing keyframe removes it; `Shift+J` / `Shift+K` jump to the previous / next one.
 - **Pick a keyframe:** click its diamond on the timeline clip, or its chip in the inspector's keyframe list. It lights up and the playhead jumps to it. Drag the diamond sideways to move it to another moment; `Delete` removes just that keyframe; `Esc` lets go of it.
+- **Several keyframes:** `Shift`+click more diamonds, on the same clip or on others. Drag one and they all move together; `Delete` removes them all.
 - **Your own move, in the inspector:** press the diamond to put a keyframe at the playhead. Move the playhead, then change the size, position, rotation or opacity, in the inspector or by dragging on the preview. That makes a second keyframe, and the clip glides between the two.
 - **Smoothness** is set per keyframe and shapes the move that arrives at it: smooth (ease in and out), ease out, ease in, constant speed, or hold and jump.
 - Keyframes show as gold diamonds on the clip. The arrows jump to the previous and next one; the bin removes all the motion of the clip.
@@ -228,7 +231,8 @@ Press **Export**, choose quality, size and frame rate. The file is saved in `dat
 |---|---|
 | `Space` | Play / pause |
 | `S` | Split at the playhead |
-| `Del` | Delete the selected clip |
+| `Del` | Delete the selected clips |
+| `Shift`+click | Add a clip or a keyframe to the selection, or take it out |
 | `I` / `O`, or `[` / `]` | Mark the start / end of a range |
 | `X` | Cut the marked range |
 | `Alt+X` | Clear the marks |

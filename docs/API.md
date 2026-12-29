@@ -163,6 +163,9 @@ These go through `POST /api/projects/:id/ops` like the others (they are not sepa
 | op | args | What it does |
 |---|---|---|
 | `move_clip_to_new_track` | `clipId`, `where` (`above` / `below`), `start?` | Makes a new layer above the top layer (or below the lowest) of the clip's kind and moves the clip onto it |
+| `move_clips` | `clipIds`, `by`, `trackId?`, `ripple?` | Moves clips together by `by` seconds, distances kept; on top of other clips they go in between and the rest make room. Returns `{ by, pushed }` |
+| `close_gap` | `time?` | Closes the gap at `time` that is empty on every layer; without it, every such gap. Returns `{ removedSeconds }` |
+| `move_keyframes` | `keyframes: [{ clipId, time }]`, `by` | Moves keyframes together; `{ movedBy: 0 }` when one would land on another |
 | `move_keyframe` | `clipId`, `from`, `to` | Moves one keyframe (timeline times); `{ moved: false }` when another keyframe is already there |
 | `set_blend` | `clipId`, `blend` | `normal`, `screen`, `lighten`, `multiply`, `overlay` (video and image clips) |
 | `reshape` | `width`, `height`, `mode?` | Change the frame shape and re-fit full-frame video and image clips: `fill` (default, crops) or `fit` |

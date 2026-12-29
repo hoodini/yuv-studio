@@ -1,5 +1,15 @@
 # What's new
 
+## 0.15.0 · 29 December 2026
+
+**The timeline: move several things together** (asked for by a user)
+
+- **Several clips:** `Shift` or `Ctrl` + click picks more clips, on any layer; drag one and they all move by the same time. Where there is room they slide. Landing on other clips, or passing over one, they go in between and the clips after them make room, so nothing overlaps. Before, the drag moved only the clip under the pointer. Clicking a picked clip again with `Shift` takes it out.
+- **Several keyframes:** the same, on one clip or many. They stop together at the edge of a clip and never land on another keyframe. `Delete` removes all that are picked.
+- **Taller timeline:** the bar above it goes up almost to the top bar (it stopped 380 px short of the window's height, now 270 px).
+- **Close a shared gap:** a time that is empty on every layer is striped, with a button on the ruler. One click moves everything after it left, on all layers together, range marks included.
+- **For agents:** `move_clips`, `move_keyframes`, `close_gap` (114 MCP tools), and the same operations over REST.
+
 ## 0.14.0 · 28 December 2026
 
 **On the phone: upload, choose, done**

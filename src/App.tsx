@@ -28,7 +28,7 @@ import { LeftPanel } from './components/LeftPanel';
 import { LiquidSky } from './components/LiquidSky';
 import { SideSplitter, TimelineSplitter } from './components/Splitter';
 import { IconFill, IconFit } from './components/icons';
-import { sizeOf, useLayout } from './layout';
+import { TL_LEAVES, sizeOf, useLayout } from './layout';
 import { playback } from './playback';
 import { openTool } from './tools';
 import { TOOLS, ToolDock } from './components/ToolDock';
@@ -527,7 +527,7 @@ export function App() {
     <div
       hidden={view !== 'editor'}
       className={`app${simple ? ' simple' : ''}`}
-      style={{ gridTemplateRows: `auto minmax(0, 1fr) 16px ${simple ? (lay.stripOpen ? `min(${sizeOf(lay, 'stripH')}px, 100vh - 380px)` : '0px') : lay.tlOpen ? `min(${sizeOf(lay, 'tlH')}px, 100vh - 380px)` : '0px'}` }}
+      style={{ gridTemplateRows: `auto minmax(0, 1fr) 16px ${simple ? (lay.stripOpen ? `min(${sizeOf(lay, 'stripH')}px, 100vh - 380px)` : '0px') : lay.tlOpen ? `min(${sizeOf(lay, 'tlH')}px, max(150px, 100vh - ${TL_LEAVES}px))` : '0px'}` }}
       onDragOver={(e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), setDragging(true))}
       onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
       onDrop={(e) => {

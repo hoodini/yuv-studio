@@ -440,6 +440,7 @@ function ProjectInspector() {
     ['Space', 'scPlay'],
     ['S', 'scSplit'],
     ['Del', 'scDelete'],
+    ['Shift + click', 'scMany'],
     ['I / O  ·  [ / ]', 'scRange'],
     ['X  ·  Alt+X', 'scCut'],
     ['←  /  →', 'scFrame'],

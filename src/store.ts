@@ -58,6 +58,8 @@ interface State {
   hoverChange: string | null;
   /** A keyframe picked on the timeline (its clip and its time on the timeline): Delete removes it. */
   selectedKf: { clipId: string; time: number } | null;
+  /** Several keyframes picked together; read it with pickedKfs, which knows when it is out of date. */
+  selectedKfs: { clipId: string; time: number }[];
   /** Files going up from this browser: what, how far, and how to stop it. */
   upload: { name: string; index: number; count: number; sent: number; total: number; startedAt: number; cancel: () => void } | null;
   /** The library tab open on the side (media, stock, agent...). */
@@ -137,6 +139,7 @@ export const useStore = create<State>((set, get) => ({
   review: null,
   hoverChange: null,
   selectedKf: null,
+  selectedKfs: [],
   upload: null,
   leftTab: localStorage.getItem('studio.leftTab') || 'media',
   drawing: false,
@@ -247,6 +250,13 @@ export function connectEvents() {
     useStore.setState((s) => ({ jobs: { ...s.jobs, [job.id]: job } }));
   });
   return () => es.close();
+}
+
+export const sameKf = (a: { clipId: string; time: number }, b: { clipId: string; time: number }) => a.clipId === b.clipId && Math.abs(a.time - b.time) < 1e-3;
+/** Every keyframe picked now. The list counts only while it holds the main one: picking one elsewhere replaces it. */
+export function pickedKfs(s: Pick<State, 'selectedKf' | 'selectedKfs'>) {
+  if (!s.selectedKf) return [];
+  return s.selectedKfs.some((k) => sameKf(k, s.selectedKf!)) ? s.selectedKfs : [s.selectedKf];
 }
 
 export function getSelected(s: Pick<State, 'project' | 'selection'>) {

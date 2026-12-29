@@ -293,7 +293,10 @@ A client that takes an address: give it `http://127.0.0.1:5177/mcp` (streamable 
 | `split` | Split clips at a time |
 | `trim_clip` | Trim the start or end of a clip; with `push`, a longer end moves the clips after it |
 | `move_clip` | Move a clip in time or to another track, overlaps allowed |
+| `move_clips` | Move several clips together, on one layer or many, keeping their distances |
+| `close_gap` | Close a gap that is empty on every layer (or all of them) |
 | `insert_clip` | Put a clip in between others: the clips from there on move right to make room, and the gap it left closes |
+| `move_keyframes` | Move several keyframes together, on one clip or many |
 | `move_keyframe` | Move one keyframe to another moment, keeping its values |
 | `set_blend` | How a video or image clip mixes with the layers below: normal, screen, lighten, multiply, overlay |
 | `reshape_project` | Change the frame shape (e.g. 1920x1080 to a 1080x1920 reel) and re-fit full-frame clips, `fill` or `fit`; captions stay in the frame |

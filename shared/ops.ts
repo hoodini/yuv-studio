@@ -536,6 +536,106 @@ export function insertClip(p: Project, clipId: string, at: number, o: { trackId?
   return { start: at, trackId: target.id, pushed: push > EPS ? after.length : 0 };
 }
 
+/** The parts of [a, b] that no clip in `clips` covers. */
+function freeParts(clips: { start: number; duration: number }[], a: number, b: number): [number, number][] {
+  const out: [number, number][] = [];
+  let at = a;
+  for (const c of [...clips].sort((x, y) => x.start - y.start)) {
+    if (c.start >= b) break;
+    if (c.start > at + EPS) out.push([at, c.start]);
+    at = Math.max(at, c.start + c.duration);
+  }
+  if (b > at + EPS) out.push([at, b]);
+  return out;
+}
+
+/**
+ * Move several clips by the same amount, on one layer or many: the distances between them never change. Where there
+ * is room they simply slide. When they land on other clips, or pass over one, they go in between: the clips after
+ * them move right on every layer involved, and with `ripple` the time they left empty on all their layers closes.
+ * `trackId` moves them to another layer of the same kind, when they all come from one layer.
+ */
+export function moveClips(p: Project, clipIds: string[], by: number, o: { trackId?: string; ripple?: boolean } = {}) {
+  const ids = new Set(clipIds);
+  const picked = [...ids].map((id) => need(p, id));
+  if (!picked.length) return { by: 0, pushed: 0 };
+  const first = Math.min(...picked.map((x) => x.clip.start));
+  const from = first;
+  by = Math.max(-first, Math.round(by * p.fps) / p.fps);
+  const sources = [...new Set(picked.map((x) => x.track))];
+  const others = (t: Track) => t.clips.filter((c) => !ids.has(c.id));
+  // The time they leave empty on all of their layers.
+  let spans = freeParts([], first, Math.max(...picked.map((x) => clipEnd(x.clip))));
+  spans = spans.flatMap(([a, b]) => {
+    const taken = picked.map((x) => x.clip).filter((c) => c.start < b && clipEnd(c) > a);
+    const empty = freeParts(taken, a, b);
+    return freeParts(empty.map(([s, e]) => ({ start: s, duration: e - s })), a, b);
+  });
+  for (const t of sources) spans = spans.flatMap(([a, b]) => freeParts(others(t), a, b));
+
+  const target = o.trackId && sources.length === 1 ? needTrack(p, o.trackId) : null;
+  const changed = !!target && target !== sources[0] && picked.every((x) => kindOfClip(x.clip) === target.kind);
+  const mid = (c: Clip) => c.start + c.duration / 2;
+  let between = changed;
+  if (!changed) for (const { track, clip } of picked) for (const c of others(track)) if (mid(c) > mid(clip) !== mid(c) > mid(clip) + by) between = true;
+  const offset = new Map(picked.map((x) => [x.clip.id, x.clip.start - first]));
+  if (changed) for (const { clip } of picked) changeTrack(p, clip, sources[0], target!);
+  const layers = changed ? [target!] : sources;
+  const mine = (t: Track) => t.clips.filter((c) => ids.has(c.id));
+  let at = first + by;
+  for (const t of layers) for (const m of mine(t)) for (const c of others(t)) if (at + offset.get(m.id)! < clipEnd(c) - EPS && at + offset.get(m.id)! + m.duration > c.start + EPS) between = true;
+
+  let pushed = 0;
+  if (between) {
+    const starts = (t: Track) => Math.min(...mine(t).map((c) => offset.get(c.id)!));
+    const ends = (t: Track) => Math.max(...mine(t).map((c) => offset.get(c.id)! + c.duration));
+    // The edge that leads the way decides: a clip is passed once that edge is over its middle.
+    const right = by > 0 && !changed;
+    if (!right) {
+      const lead = layers.find((t) => mine(t).some((c) => offset.get(c.id)! < EPS))!;
+      const hit = others(lead).find((c) => at > c.start + EPS && at < clipEnd(c) - EPS);
+      if (hit) at = at < mid(hit) ? hit.start : clipEnd(hit);
+    }
+    const after = new Set(layers.flatMap((t) => others(t).filter((c) => mid(c) >= (right ? at + ends(t) : at) - EPS)));
+    if (o.ripple) {
+      for (const [a, b] of [...spans].reverse()) {
+        for (const t of sources) for (const c of others(t)) if (c.start >= b - EPS) c.start = Math.max(0, c.start - (b - a));
+        if (!changed) at -= clamp(at - a, 0, b - a);
+      }
+    }
+    for (const t of layers) for (const c of others(t)) if (!after.has(c)) at = Math.max(at, clipEnd(c) - starts(t));
+    at = snapFrame(p, at);
+    // The time that closed behind them opens again in front: what comes after both places stays where it was.
+    let push = o.ripple && !changed ? spans.reduce((n, [a, b]) => n + b - a, 0) : 0;
+    for (const t of layers) for (const c of others(t)) if (after.has(c)) push = Math.max(push, at + ends(t) - c.start);
+    if (push > EPS) for (const c of after) (c.start += push), pushed++;
+  }
+  for (const { clip } of picked) clip.start = Math.max(0, at + offset.get(clip.id)!);
+  for (const t of new Set([...sources, ...layers])) sortTrack(t);
+  return { by: at - from, pushed };
+}
+
+/** The empty times shared by every layer, between the start and the last clip (at least one frame long). */
+export function sharedGaps(p: Project): [number, number][] {
+  const clips = p.tracks.flatMap((t) => t.clips);
+  return clips.length ? freeParts(clips, 0, projectDuration(p)).filter(([a, b]) => b - a >= 1 / p.fps - EPS) : [];
+}
+
+/** Close the shared gap at a time (every gap, without one): all the layers move left together, so nothing goes out of sync. */
+export function closeGap(p: Project, time?: number): number {
+  const gaps = sharedGaps(p).filter(([a, b]) => time == null || (time >= a - EPS && time < b));
+  let removed = 0;
+  for (const [a, b] of gaps.reverse()) {
+    const len = b - a;
+    for (const t of p.tracks) for (const c of t.clips) if (c.start >= b - EPS) c.start = Math.max(0, c.start - len);
+    if (p.markIn != null) p.markIn -= clamp(p.markIn - a, 0, len);
+    if (p.markOut != null) p.markOut -= clamp(p.markOut - a, 0, len);
+    if (p.markIn != null && p.markOut != null && p.markOut - p.markIn < EPS) p.markIn = p.markOut = null;
+    removed += len;
+  }
+  return removed;
+}
+
 /**
  * Change a clip's speed. Slower makes it longer, so the clips after it on its layer move right; faster makes it
  * shorter and, with `ripple`, they follow it left.
@@ -649,6 +749,28 @@ export function moveKeyframe(p: Project, clipId: string, from: number, to: numbe
   k.t = t;
   kfs.sort((a, b) => a.t - b.t);
   return true;
+}
+
+/**
+ * Move several keyframes by the same amount, on one clip or many. They stop together when the first of them reaches
+ * the edge of its clip. Returns how far they moved: 0 when one would land on a keyframe that is not moving.
+ */
+export function moveKeyframes(p: Project, items: { clipId: string; time: number }[], by: number): number {
+  const half = 0.5 / p.fps;
+  const picked = items.map(({ clipId, time }) => {
+    const { clip } = need(p, clipId);
+    const k = (clip.keyframes || []).find((x) => Math.abs(x.t - (time - clip.start)) <= half);
+    if (!k) throw Object.assign(new Error('No keyframe at that time'), { status: 404 });
+    return { clip, k };
+  });
+  if (!picked.length) return 0;
+  by = Math.round(by * p.fps) / p.fps;
+  by = by < 0 ? Math.min(0, Math.max(by, ...picked.map((x) => -x.k.t))) : Math.max(0, Math.min(by, ...picked.map((x) => x.clip.duration - x.k.t)));
+  const moving = new Set(picked.map((x) => x.k));
+  for (const { clip, k } of picked) if (clip.keyframes!.some((x) => !moving.has(x) && Math.abs(x.t - (k.t + by)) <= half)) return 0;
+  for (const k of moving) k.t += by;
+  for (const { clip } of picked) clip.keyframes!.sort((a, b) => a.t - b.t);
+  return by;
 }
 
 export const BLEND_MODES: BlendMode[] = ['normal', 'screen', 'multiply', 'overlay', 'lighten'];
@@ -1180,12 +1302,15 @@ export const OPS = {
   detach_audio: (p: Project, a: any) => detachAudio(p, a.clipId),
   move_clip_to_new_track: (p: Project, a: any) => moveClipToNewTrack(p, a.clipId, a.where === 'below' ? 'below' : 'above', a.start),
   move_clip: (p: Project, a: any) => (moveClip(p, a.clipId, a.start, a.trackId), need(p, a.clipId).clip),
+  move_clips: (p: Project, a: any) => moveClips(p, a.clipIds || [], Number(a.by) || 0, { trackId: a.trackId, ripple: a.ripple ?? true }),
+  close_gap: (p: Project, a: any) => ({ removedSeconds: closeGap(p, a?.time) }),
   trim_clip: (p: Project, a: any) => (trimClip(p, a.clipId, a.edge, a.time, a.push === true), need(p, a.clipId).clip),
   split: (p: Project, a: any) => ({ newClipIds: splitAt(p, a.time, a.clipIds || (a.clipId ? [a.clipId] : undefined)) }),
   delete_clips: (p: Project, a: any) => (deleteClips(p, a.clipIds || [a.clipId], a.ripple ?? true), { ok: true }),
   cut_range: (p: Project, a: any) => ({ removedSeconds: cutRange(p, a.start, a.end, a.trackIds) }),
   duplicate_clip: (p: Project, a: any) => duplicateClip(p, a.clipId),
   move_keyframe: (p: Project, a: any) => ({ moved: moveKeyframe(p, a.clipId, a.from, a.to) }),
+  move_keyframes: (p: Project, a: any) => ({ movedBy: moveKeyframes(p, a.keyframes || [], Number(a.by) || 0) }),
   set_blend: (p: Project, a: any) => (setBlend(p, a.clipId, a.blend), { blend: a.blend }),
   add_overlay: (p: Project, a: any) => addOverlayClip(p, a.assetId, { start: a.start, duration: a.duration, blend: a.blend }),
   set_caption_style: (p: Project, a: any) => {

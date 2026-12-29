@@ -1,6 +1,6 @@
 // Checks insert-drag and speed changes (shared/ops.ts): clips make room the way an editor user expects.
 // Run: npm run test:edit
-import { OPS, addCaption, addMediaClip, addTextClip, addTrack, copyCaptionTrack, insertClip, moveClipToNewTrack, newProject, placeClip, setCaptionPreset, setCaptionTexts, setClipSpeed, trimClip, updateClip } from '../shared/ops';
+import { OPS, closeGap, moveClips, moveKeyframes, setKeyframe, sharedGaps, addCaption, addMediaClip, addTextClip, addTrack, copyCaptionTrack, insertClip, moveClipToNewTrack, newProject, placeClip, setCaptionPreset, setCaptionTexts, setClipSpeed, trimClip, updateClip } from '../shared/ops';
 import { applyStarter } from '../shared/starters';
 import { audioFades } from '../shared/types';
 import { isAnimating } from '../shared/renderText';
@@ -172,5 +172,96 @@ const order = (p: Project, trackId: string, ids: string[]) => p.tracks.find((t) 
   const moving = (t: number, own?: number) => isAnimating({ clip, track: { kind: 'text' }, style: { ...clip.style!, animIn: 'fade', animOut: 'fade', animDuration: 0.25, animOutDuration: own } } as any, t);
   ok(!moving(3) && moving(3.9) && moving(3, 1.5) && !moving(2, 1.5) && !moving(1, 1.5), 'the exit has its own length');
 }
+// Several clips together, several keyframes together, and gaps shared by every layer.
+{
+  const starts = (p: Project, ids: string[]) => ids.map((id) => Math.round(p.tracks.flatMap((t) => t.clips).find((c) => c.id === id)!.start * 1000) / 1000).join(',');
+  const clear = (p: Project) => p.tracks.every((t) => t.clips.every((c, i) => !i || c.start >= t.clips[i - 1].start + t.clips[i - 1].duration - 1e-3));
+  const two = () => {
+    const b = base();
+    const v2 = b.p.tracks.filter((t) => t.kind === 'video')[0];
+    const top = addMediaClip(b.p, 'a', { trackId: v2.id, start: 5, duration: 2 }).id;
+    return { ...b, v2, top };
+  };
+  {
+    const { p, ids, top } = two();
+    moveClips(p, [ids[2], top], 3, { ripple: false });
+    ok(starts(p, [...ids, top]) === '0,4,11,8', `two layers, room ahead: both slide by 3 (${starts(p, [...ids, top])})`);
+  }
+  {
+    const { p, ids, top } = two();
+    const r = moveClips(p, [ids[1], top], -30, { ripple: false });
+    const [, b, , t] = starts(p, [...ids, top]).split(',').map(Number);
+    ok(r.by === -4 && t - b === 1 && b === 0 && clear(p), `stops at 0 with the distance kept (${starts(p, [...ids, top])})`);
+  }
+  {
+    const { p, ids } = base();
+    moveClips(p, [ids[0], ids[1]], 6, { ripple: true });
+    ok(starts(p, ids) === '4,8,0' && clear(p), `1 and 2 dragged past 3: 3 comes first, no hole (${starts(p, ids)})`);
+  }
+  {
+    const { p, v1, ids } = base();
+    const far = addMediaClip(p, 'a', { trackId: v1.id, start: 20, duration: 2 }).id;
+    moveClips(p, [ids[0], ids[1]], 6, { ripple: true });
+    ok(starts(p, [...ids, far]) === '4,8,0,20', `changing the order leaves what comes later in place (${starts(p, [...ids, far])})`);
+  }
+  {
+    const { p, ids } = base();
+    moveClips(p, [ids[1], ids[2]], -4, { ripple: true });
+    ok(starts(p, ids) === '8,0,4' && clear(p), `2 and 3 dragged to the front (${starts(p, ids)})`);
+  }
+  {
+    const { p, ids } = base();
+    moveClips(p, [ids[0], ids[1]], 1, { ripple: false });
+    ok(starts(p, ids) === '1,5,9' && clear(p), `without Close gaps the next clip gives way by 1 (${starts(p, ids)})`);
+  }
+  {
+    const { p, ids, v2, top } = two();
+    moveClips(p, [ids[0], ids[1]], 0, { trackId: v2.id, ripple: false });
+    ok(v2.clips.length === 3 && clear(p) && Number(starts(p, [ids[1]])) - Number(starts(p, [ids[0]])) === 4, `one layer to another: the clip there makes room (${starts(p, [...ids, top])})`);
+  }
+  {
+    let bad = 0;
+    let rnd = 7;
+    const r = (n: number) => (rnd = (rnd * 1103515245 + 12345) % 2147483648) % n;
+    for (let i = 0; i < 3000; i++) {
+      const p = newProject('t', 1920, 1080, 30);
+      p.assets.push(base().p.assets[0]);
+      const all: string[] = [];
+      for (const t of p.tracks.filter((x) => x.kind === 'video')) for (let s = r(3), k = 0; k < 4; k++) {
+        const d = 1 + r(5);
+        all.push(addMediaClip(p, 'a', { trackId: t.id, start: s, duration: d }).id);
+        s += d + r(3);
+      }
+      const ids = all.filter(() => r(3) === 0);
+      if (!ids.length) continue;
+      const before = starts(p, ids).split(',').map(Number);
+      moveClips(p, ids, r(41) - 20, { ripple: r(2) === 0 });
+      const after = starts(p, ids).split(',').map(Number);
+      if (!clear(p) || after.some((v, k) => v < 0 || Math.abs(v - after[0] - (before[k] - before[0])) > 0.01)) bad++;
+    }
+    ok(!bad, `3000 random moves: nothing overlaps and distances stay (${bad} bad)`);
+  }
+  {
+    const { p, ids, top } = two();
+    setKeyframe(p, ids[1], 5, { scale: 1.2 });
+    setKeyframe(p, ids[1], 6, { scale: 1.5 });
+    setKeyframe(p, top, 6, { scale: 2 });
+    const kf = (id: string) => p.tracks.flatMap((t) => t.clips).find((c) => c.id === id)!.keyframes!.map((k) => Math.round(k.t * 1000) / 1000).join(',');
+    const by = moveKeyframes(p, [{ clipId: ids[1], time: 6 }, { clipId: top, time: 6 }], 5);
+    ok(by === 1 && kf(ids[1]) === '1,3' && kf(top) === '2', `keyframes on two layers move together and stop at the first clip edge (${by}: ${kf(ids[1])} | ${kf(top)})`);
+    ok(moveKeyframes(p, [{ clipId: ids[1], time: 7 }], -2) === 0 && kf(ids[1]) === '1,3', 'a keyframe never lands on another');
+    ok(moveKeyframes(p, [{ clipId: ids[1], time: 5 }, { clipId: ids[1], time: 7 }], -1) === -1 && kf(ids[1]) === '0,2', 'two on one clip move together');
+  }
+  {
+    const { p, ids, top } = two();
+    moveClips(p, [ids[2], top], 10, { ripple: false }); // 0-4, 4-8, 18-22 and 15-17 above
+    ok(JSON.stringify(sharedGaps(p)) === '[[8,15],[17,18]]', `shared gaps ${JSON.stringify(sharedGaps(p))}`);
+    p.markIn = 10;
+    p.markOut = 19;
+    ok(closeGap(p, 9) === 7 && starts(p, [...ids, top]) === '0,4,11,8' && p.markIn === 8 && p.markOut === 12, `one gap closes on both layers (${starts(p, [...ids, top])})`);
+    ok(closeGap(p) === 1 && !sharedGaps(p).length && closeGap(p, 2) === 0, 'all the rest close; a moment with a clip is not a gap');
+  }
+}
+
 console.log(fail ? `${fail} FAILED` : 'all passed');
 process.exit(fail ? 1 : 0);

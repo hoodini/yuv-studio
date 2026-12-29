@@ -237,6 +237,12 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
     ({ projectId, ...rest }) => op(projectId, 'move_keyframe', rest),
   );
   tool(
+    'move_keyframes',
+    'Move several keyframes together by the same number of seconds, on one clip or many, keeping the distances between them. Each is named by its clip and its timeline time. They stop together at the edge of a clip; movedBy is 0 when one would land on another keyframe.',
+    { projectId: pid, keyframes: z.array(z.object({ clipId: z.string(), time: z.number() })).min(1), by: z.number().describe('Seconds to move by') },
+    ({ projectId, ...rest }) => op(projectId, 'move_keyframes', rest),
+  );
+  tool(
     'search_stock',
     'Search free stock media to use in the video: kind video (B-roll, overlays such as "light leak", "film grain", "dust particles"), image or audio (music and sound effects). Sources: openverse (images and audio, no key, CC licences: keep the credit), pexels and pixabay (video and images, need a free key the user enters in the Stock tab; no credit needed). Returns items with url, size, duration, licence and credit; pass one to add_stock.',
     { source: z.enum(['openverse', 'pexels', 'pixabay']), kind: z.enum(['video', 'image', 'audio']), query: z.string().describe('In English works best, e.g. "city night", "ocean drone", "whoosh"'), page: z.number().optional() },
@@ -263,6 +269,18 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
           })
         ).id,
       ),
+  );
+  tool(
+    'move_clips',
+    'Move several clips together by the same number of seconds, on one layer or many, keeping the distances between them (negative by = earlier). Where there is room they slide. If they land on other clips or pass over one, they go in between: the clips after them move right on the layers involved, and with ripple (default) the time they left empty closes. trackId moves them to another layer of the same kind, only when they all come from one layer.',
+    { projectId: pid, clipIds: z.array(z.string()).min(1), by: z.number().describe('Seconds to move by'), trackId: z.string().optional(), ripple: z.boolean().optional() },
+    ({ projectId, ...rest }) => op(projectId, 'move_clips', rest),
+  );
+  tool(
+    'close_gap',
+    'Close a gap that is empty on every layer: everything after it moves left together, so the layers stay in sync. time is any moment inside the gap; without it every shared gap closes. A time covered by any clip, music included, is not a gap.',
+    { projectId: pid, time: z.number().optional() },
+    ({ projectId, ...rest }) => op(projectId, 'close_gap', rest),
   );
   tool('trim_clip', "Trim the start or the end of a clip to a timeline time (edge 'start' cuts the beginning, 'end' cuts the end). A longer end stops at the next clip on its layer; with push: true the clips after it move along instead.", { projectId: pid, clipId: z.string(), edge: z.enum(['start', 'end']), time: z.number(), push: z.boolean().optional() }, ({ projectId, ...rest }) => op(projectId, 'trim_clip', rest));
   tool('split', 'Split clips at a timeline time. Without clipId every clip under that time is split.', { projectId: pid, time: z.number(), clipId: z.string().optional() }, ({ projectId, ...rest }) => op(projectId, 'split', rest));
