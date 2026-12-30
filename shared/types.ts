@@ -255,6 +255,10 @@ export interface Project {
   sizeLocked?: boolean;
   /** The customer it belongs to (server/members.ts); absent = the studio's owner. Set by the server only. */
   owner?: string;
+  /** Where it goes (shared/destinations.ts), chosen before the edit: the export starts from it. */
+  dest?: string;
+  /** The cover image of each shape, a file of the exports folder. */
+  covers?: Partial<Record<'9:16' | '16:9', { url: string; pre: string; main: string; template: string; at?: number }>>;
   /** The project this one was made from (an automatic edit, a short clip): the list shows them as one video. */
   from?: string;
   rev: number;

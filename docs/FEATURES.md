@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.23.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.24.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -13,6 +13,8 @@ As of version 0.23.0. The same guide, with a button that opens each thing, is in
 | **A video from an idea alone** | Write what it is about. The studio reads sources, brings official footage, writes, narrates and compares on screen. | All projects: just an idea | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
 | **My usual preferences** | The rules every automatic edit reads: pace, music, effects, ending, and what never to do. | Edit for me, then My usual preferences | Works | 0.8.0 |
 | **Words that land** | Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it. | Beside the video: Title | Works | 0.11.0 |
+| **Where it goes, how long, which shape** | Choose Reel, Story, TikTok, Shorts, YouTube, LinkedIn or X. The length and shape are suggested, you can have both shapes at once, and the file is compressed to the size it accepts. | In the new video window, and when saving | Works | 0.24.0 |
+| **A cover for the video** | A sharp picture from the video with a big title, in your colours and logo, 9:16 or 16:9. There is also a ready request for an image model of your own. | When the video is ready: the "Cover" button. You can also ask for it up front, in the new video window | Works | 0.24.0 |
 | **Tall or wide, from the start** | Choose the shape before the edit, or write "9:16" in the request. Changing it later fills the whole frame around what matters in the picture. | In the new video window and in Edit for me | Works | 0.23.0 |
 | **Concepts: edit the next one like this** | Keeps how a video you liked was edited, and applies it to the next. | Beside the video: Ask the AI, then Concepts | Needs connecting. Note: An API key for a model | 0.8.0 |
 

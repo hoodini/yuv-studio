@@ -8,7 +8,7 @@
 import { AudioLines, Captions, Check, Film, ImagePlus, Loader2, Music, Palette, Scissors, Sparkles, SlidersHorizontal, Wand2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS } from '../../shared/presets';
-import { type Shape, shapeOfFootage } from '../../shared/shape';
+import { shapeOfFootage } from '../../shared/shape';
 import type { Job } from '../../shared/types';
 import { dayName, isFileName } from '../../shared/names';
 import { askRating } from '../RateEdit';
@@ -18,7 +18,7 @@ import { type LibraryItem, api, uploadChunked } from '../api';
 import { CopyForAgent } from '../components/CopyForAgent';
 import { ErrorNote } from '../components/ErrorNote';
 import { ReadyNote } from '../components/Setup';
-import { keepShape, lastShape, ShapePick, typedShape } from '../components/ShapePick';
+import { type Choice, choiceBody, choiceWords, DestPick, keepChoice, lastChoice, typedChoice, usual } from '../components/DestPick';
 import { useT } from '../i18n';
 import { useMe, useReady } from '../me';
 import { pro } from '../proSlot';
@@ -42,6 +42,8 @@ export interface FlowDone {
   /** The footage they were made from. */
   from: string;
   notes: string[];
+  /** The same video in the other shape, a project of its own. */
+  also?: { projectId: string; shape: string }[];
 }
 interface Brand {
   id: string;
@@ -93,7 +95,7 @@ const saved = (): Partial<Picks> => {
 export const doneOf = (r: any, from: string): FlowDone => {
   const clips = (r.run?.clips || []).map((c: any) => c.projectId as string);
   const kind = r.trackId ? 'captions' : r.kind;
-  return { kind, projectId: kind === 'captions' ? from : r.kind === 'reel' ? r.projectId : clips[0] || from, clips, from, notes: r.run?.notes || r.notes || [] };
+  return { kind, projectId: kind === 'captions' ? from : r.kind === 'reel' ? r.projectId : clips[0] || from, clips, from, notes: r.run?.notes || r.notes || [], also: r.also || [] };
 };
 
 export function Switch({ icon, label, sub, on, onChange, children }: { icon: ReactNode; label: string; sub?: string; on: boolean; onChange: (v: boolean) => void; children?: ReactNode }) {
@@ -130,8 +132,8 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
   const [own, setOwn] = useState<{ files: File[]; items: LibraryItem[] }>({ files: [], items: [] });
   const [wish, setWish] = useState('');
   /** Chosen here or last time; until then, what the footage suggests. */
-  const [chosen, setChosen] = useState<Shape | null>(lastShape);
-  const shape: Shape = chosen || (foot?.wide ? '16:9' : '9:16');
+  const [chosen, setChosen] = useState<Choice | null>(lastChoice);
+  const goal: Choice = chosen || usual(foot?.wide ? 'youtube' : 'reel');
   const ai = useReady((s) => s.ready?.ai);
   const owner = useMe((s) => s.owner);
   /** No AI in the studio: the main button hands the same choices to an agent of theirs instead of failing. */
@@ -329,7 +331,7 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
         ui,
         inPlace: !edited.current,
         context: wish.trim(),
-        aspect: shape,
+        ...choiceBody(goal),
         want: !talk || tells ? 'reel' : several ? 'clips' : 'one',
         broll: picks.broll,
         music: picks.music,
@@ -352,7 +354,8 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
   /** The same choices in words, for an agent of theirs. */
   const asRequest = () =>
     [
-      L(`לערוך את הסרטון הזה מהצילומים שבפרויקט, בצורה ${shape === '9:16' ? 'לאורך (9:16)' : 'לרוחב (16:9)'}, שהתמונה תמלא את כל המסך.`, `Edit this video from the footage in the project, ${shape === '9:16' ? 'tall (9:16)' : 'wide (16:9)'}, with the picture filling the frame.`),
+      L('לערוך את הסרטון הזה מהצילומים שבפרויקט, ולהשתמש בכולם.', 'Edit this video from the footage in the project, and use all of it.'),
+      choiceWords(goal, isHe),
       wish.trim(),
       `${L('להוסיף: ', 'Add: ')}${[L('כתוביות', 'captions'), picks.broll && L('תמונות של מה שנאמר', 'pictures of what is said'), picks.music && L('מוזיקת רקע שקטה', 'quiet background music'), picks.effects && L('אפקטים וצלילים', 'effects and sounds'), tells && L('קריינות', 'a narration')].filter(Boolean).join(', ')}.`,
       talk && !tells && [picks.silences && L('להסיר שתיקות וגמגומים.', 'Remove silences and fillers.'), several ? L('לחתוך לכמה סרטונים קצרים.', 'Cut it into several short videos.') : picks.shorten && L('לקצר לעיקר ולפתוח במשפט הכי חזק.', 'Cut to the essence and open with the strongest sentence.')].filter(Boolean).join(' '),
@@ -440,8 +443,8 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
 
             {mode === 'edit' && (
               <div className="fl-group">
-                <h3>{L('באיזו צורה?', 'Which shape?')}</h3>
-                <ShapePick value={shape} onChange={setChosen} />
+                <h3>{L('לאן הסרטון?', 'Where does it go?')}</h3>
+                <DestPick value={goal} onChange={setChosen} noLength={talk && !tells && !several && !picks.shorten} />
               </div>
             )}
             {pro && mode === 'edit' && <ReadyNote />}
@@ -517,8 +520,8 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
                 <label className="fl-wish">
                   <span>{L('משהו שחשוב שנדע? (לא חובה)', 'Anything we should know? (optional)')}</span>
                   <textarea dir="auto" rows={2} maxLength={2000} value={wish} onChange={(e) => {
-                      const s = typedShape(wish, e.target.value);
-                      if (s) (keepShape(s), setChosen(s));
+                      const c = typedChoice(goal, wish, e.target.value);
+                      if (c !== goal) (keepChoice(c), setChosen(c));
                       setWish(e.target.value);
                     }} placeholder={L('למשל: להדגיש את החלק על המחיר', 'e.g. stress the part about the price')} />
                 </label>

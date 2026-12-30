@@ -24,10 +24,24 @@ import { pro } from '../proSlot';
 
 type El = HTMLVideoElement | HTMLAudioElement | HTMLImageElement;
 
+/** Safari paints a video that was hidden only a moment after it says it is ready. */
+const LATE_PAINT = typeof navigator !== 'undefined' && /iP(hone|ad|od)|Macintosh.*Safari(?!.*Chrome)/.test(navigator.userAgent) ? 120 : 0;
+/** Per layer: the picture last seen whole on it. It stays up under the next one until that one has a picture. */
+const lastShown = new WeakMap<Map<string, El>, Map<string, string>>();
+const hasPicture = (el: El | undefined) => {
+  if (!el) return false;
+  if (el instanceof HTMLImageElement) return el.complete && el.naturalWidth > 0;
+  if (!(el instanceof HTMLVideoElement) || el.readyState < 2 || el.seeking) return false;
+  const at = Number(el.dataset.since || 0);
+  return !LATE_PAINT || (at > 0 && performance.now() - at > LATE_PAINT);
+};
+
 /** Keep one media element per clip near the playhead, positioned and in sync with the clock. */
 function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, els: Map<string, El>, resync: () => void) {
   const alive = new Set<string>();
   const k = Math.min(p.width, p.height) / 1080;
+  const shown = lastShown.get(els) || new Map<string, string>();
+  lastShown.set(els, shown);
   p.tracks.forEach((track, ti) => {
     if (track.kind !== 'video' && track.kind !== 'audio') return;
     track.clips.forEach((clip, ci) => {
@@ -58,6 +72,7 @@ function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, e
       if (clip.type !== 'audio') {
         const visible = active && !track.hidden;
         el.style.visibility = visible ? 'visible' : 'hidden';
+        if (!active) delete el.dataset.since;
         if (visible) {
           const tf = transformAt(clip, t - clip.start);
           const r = mediaRect(p, asset, clip, tf);
@@ -89,7 +104,9 @@ function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, e
         if (active && playing) {
           m.playbackRate = clamp(clip.speed, 0.1, 8);
           if (m.paused) {
-            if (Math.abs(m.currentTime - want) > 0.05) m.currentTime = want;
+            // A parked clip waits on its first frame: a small lateness is caught up by playing, not by a seek, which
+            // empties the picture.
+            if (Math.abs(m.currentTime - want) > 0.3) m.currentTime = want;
             m.play().catch(() => {});
           } else if (Math.abs(m.currentTime - want) > 0.3) m.currentTime = want;
         } else {
@@ -128,6 +145,7 @@ function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, e
         const covers = r.w >= p.width - 2 && r.h >= p.height - 2 && Math.abs(r.cx - p.width / 2) < 2 && Math.abs(r.cy - p.height / 2) < 2 && tf.rotation % 360 === 0;
         const show = active && !covers;
         bd.style.visibility = show ? 'visible' : 'hidden';
+        if (active) bd.dataset.up = show ? '1' : '';
         if (show) {
           const ts = transitionState(clip, t - clip.start, p.width, p.height);
           const s = bd.style;
@@ -145,6 +163,23 @@ function syncMedia(p: Project, t: number, playing: boolean, host: HTMLElement, e
         if (bd instanceof HTMLMediaElement) drive(bd, false);
       }
     });
+    // The cut: the next video may still be finding its frame, and an empty video is a black screen. Until it has a
+    // picture, the one before it stays up on its last frame, so a cut never flickers (30.12.2026).
+    if (track.kind !== 'video' || track.hidden) return;
+    const now = track.clips.find((c) => t >= c.start && t < clipEnd(c));
+    const before = shown.get(track.id);
+    if (!now) return void shown.delete(track.id);
+    if (now.id === before) return;
+    const next = els.get(now.id);
+    if (next && !next.dataset.since) next.dataset.since = String(performance.now());
+    if (hasPicture(next)) return void shown.set(track.id, now.id);
+    for (const key of before ? [`${before}::bd`, before] : []) {
+      const el = els.get(key);
+      if (!el || (key !== before && el.dataset.up !== '1')) continue;
+      alive.add(key);
+      el.style.visibility = 'visible';
+      el.style.zIndex = String((p.tracks.length - ti) * 1000 - (key === before ? 600 : 700));
+    }
   });
   for (const [id, el] of els) {
     if (alive.has(id)) continue;

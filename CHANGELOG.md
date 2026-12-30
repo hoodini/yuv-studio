@@ -1,5 +1,25 @@
 # What's new
 
+## 0.24.0 · 2026-12-30
+
+**No repeats, no flashes, made for where it goes, with a cover**
+
+- **Nothing is shown twice** (`shared/ledger.ts`, `server/pro/reel.ts`): the automatic edit keeps a ledger of the seconds of every file it has shown and never picks them again; before, one comparison repeated 110 of 226 seconds. Every clip with a sharp moment gets a place. When nothing new is left the video is shorter, and a note says so. `checkTimeline` reports repeated seconds and unused files.
+- **A long line of narration gets several shots:** more than 3.2 seconds, or a clip with no unseen part that long, is shared by unseen parts of the clips that may stand for it. One shot used to be stretched over it and start again from seconds already shown.
+- **Black parts of official footage are left out** (`blackParts`): trailers open, end and breathe in black, which looked like a black flash in the edit. Only in fetched footage; a dark moment you filmed stays.
+- **No flashes:** the white flash between beats is gone (a sound stays). Holes shorter than a frame and a half between shots are closed in every automatic edit and export (`sealGaps`). In the player the last picture stays up until the next video has one (`src/components/Stage.tsx`).
+- **Where it goes, chosen first** (`shared/destinations.ts`, `src/components/DestPick.tsx`): Reel, Story, TikTok, Shorts, YouTube, LinkedIn or X, with the usual lengths of each, remembered for the next video. A length written in the request counts too. The networks change their limits; the ones used were checked on 30.12.2026.
+- **The length is kept** (`fitPlan`): a plan that runs over is written again once, then shortened, before anything is recorded. The pace of each voice is measured and remembered (`data/voice-pace.json`), and a narration that still runs long is sped up by at most 12%. A narration the creator records is planned at their own, relaxed pace (40 seconds asked once came out as 73).
+- **A comparison shares scarce footage** (`shareFootage`): when a product has less footage than it is spoken of, each of its lines opens on a new shot and goes on with its key words, huge, on a moving backdrop in the brand's colours. Before, the same few seconds came round again.
+- Lengths from 10 seconds to 15 minutes, or as needed.
+- **The file fits:** each preset knows the biggest file its network takes, sets its bitrate by the length, and encodes again if it is still too big. The result says when the video is too long there. New presets: `story` and `linkedin-wide`.
+- **Both shapes** (`server/pro/variant.ts`): `shapes: "both"` gives the same edit in 9:16 and 16:9 as two projects, each shot framed again around what matters in it.
+- **Covers** (`server/pro/cover.ts`, `src/components/Cover.tsx`): a sharp frame of the footage, a two-line title, the brand's colours and logo, four looks, 9:16 or 16:9. No image model or key is needed. A ready request for an image model of your own, and a place to bring the picture back. The automatic clips use the same covers. The button is in the save window from the start.
+- **For agents:** `make_cover` and `set_cover` (128 MCP tools); `edit_for_me` takes `dest`, `length`, `shapes` and `cover`. `GET/POST /api/projects/:id/cover`, `POST .../cover/title`, `PUT .../cover/file`.
+- **Phone:** one row of player controls, one page that scrolls, an error that is one card. Fixed: a blank button beside the request box, and a full screen button on iPhones, which have no full screen for a page.
+- **Safe with files from outside:** a cover brought in is read only when its first bytes are a real PNG, JPG or WEBP, and `set_cover` takes a file path only from an agent on the computer itself.
+- `npm run test:goal`, `npm run test:cover-safety`.
+
 ## 0.23.0 · 2026-12-30
 
 **The shape you asked for, and your request goes to any agent**

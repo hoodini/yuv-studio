@@ -1,10 +1,16 @@
 // PRO (private edition only). server/index.ts loads this folder when it exists; the open-source export leaves
 // it out (scripts/oss-export.mjs), so the public studio simply has no such routes.
+import { splitTitle } from '../../shared/cover';
+import { DESTINATIONS, cleanChoice } from '../../shared/destinations';
+import { coverKit, coverTitle, makeCover, platePath, plates, setCover, usualCover } from './cover';
+import { otherShape, shapeOf } from './variant';
 import { shapeFromText } from '../../shared/shape';
 import type express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
 import { newProject } from '../../shared/ops';
 import { applyBrand } from '../brands';
-import { deleteProject, listProjects, loadProject, mutate, saveProject, startJob } from '../store';
+import { DIRS, deleteProject, listProjects, loadProject, mutate, saveProject, startJob } from '../store';
 import { mcpExtensions } from '../mcp';
 import { mountConcepts } from './concepts';
 import { mountDepth } from './depth';
@@ -17,7 +23,7 @@ import { resultsTools } from './results/mcp';
 import { narratorReady } from './narrator';
 import { buildReel, checkNarration, cleanReelOptions, type ReelOptions } from './reel';
 import { autoChoices, autoPlan, autoRequest, voiceReady } from './autoedit';
-import type { Word } from '../../shared/types';
+import { uid, type Word } from '../../shared/types';
 import { proofread } from './proofread';
 import { raw as expressRaw } from 'express';
 import { captureLook, getLook, removeLook } from './look';
@@ -128,12 +134,90 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
   };
   const startReel = async (srcId: string, o: ReelOptions, b: any, client: string) => {
     const target = await prepareReel(srcId, o, b, client);
-    return startJob('smart', target, (update) => withUsage({ kind: 'reel' }, async () => ({ kind: 'reel', ...(await buildReel(target, o, update)), projectId: target, copied: target !== srcId })));
+    return startJob('smart', target, (update) =>
+      withUsage({ kind: 'reel' }, async () => {
+        const made = await buildReel(target, o, (f, m) => update(Math.min(f, 0.96), m));
+        const more = await finish([target], b, update);
+        return { kind: 'reel', ...made, notes: [...made.notes, ...more.notes], also: more.also, projectId: target, copied: target !== srcId };
+      }),
+    );
   };
   app.post(
     '/api/projects/:id/pro/reel',
     h.wrap(async (req) => startReel(h.pid(req), cleanReelOptions(req.body || {}), req.body || {}, String(req.headers['x-client-id'] || 'api'))),
   );
+
+  /**
+   * What was chosen on top of the edit itself: where it goes (the export starts from it), the same video in the other
+   * shape too, and a cover for each. None of it can fail the edit: the video is there already.
+   */
+  const finish = async (ids: string[], b: any, update: (f: number, m?: string) => void) => {
+    const { dest, shapes } = cleanChoice(b);
+    const M = (he: string, en: string) => (b.ui === 'en' ? en : he);
+    const also: { projectId: string; shape: string }[] = [];
+    const notes: string[] = [];
+    if (dest) for (const id of ids) mutate(id, (d) => void (shapeOf(d) === dest.shape && (d.dest = dest.id)), 'auto');
+    if (shapes === 'both') {
+      update(0.97, M('מתאים גם לצורה השנייה', 'Fitting the other shape too'));
+      for (const id of ids)
+        try {
+          also.push(otherShape(id));
+        } catch (e: any) {
+          notes.push(M(`הגרסה בצורה השנייה לא נוצרה: ${String(e?.message || e).slice(0, 140)}`, `The other shape was not made: ${String(e?.message || e).slice(0, 140)}`));
+        }
+    }
+    if (b.cover === true) {
+      update(0.98, M('מכין קאבר', 'Making the cover'));
+      for (const id of ids)
+        try {
+          const p = loadProject(id);
+          const has = Object.values(p.covers || {})[0];
+          const words = has?.main ? { pre: has.pre, main: has.main } : await coverTitle(p, b.ui === 'en' ? 'en' : 'he');
+          for (const target of [id, ...also.filter((x) => ids.indexOf(id) === also.indexOf(x)).map((x) => x.projectId)]) {
+            const q = loadProject(target);
+            const shape = shapeOf(q);
+            if (!q.covers?.[shape]) await makeCover(target, { ...words, shape, ...(await usualCover(q, shape)) });
+          }
+        } catch (e: any) {
+          console.error('[auto cover]', e?.message || e);
+          notes.push(M(`הקאבר לא נוצר: ${String(e?.message || e).slice(0, 140)}`, `The cover was not made: ${String(e?.message || e).slice(0, 140)}`));
+        }
+    }
+    return { also, notes };
+  };
+
+  // ----- covers (server/pro/cover.ts) -----
+  app.get('/api/projects/:id/cover', h.wrap(async (req) => {
+    const p = loadProject(h.pid(req));
+    const kit = coverKit();
+    const hook = p.tracks.find((t) => t.kind === 'text' && t.name === 'Hook')?.clips[0]?.text || '';
+    return { covers: p.covers || {}, shape: shapeOf(p), title: splitTitle(hook || p.name.replace(/ · .*/, '')), usual: await usualCover(p, shapeOf(p)), own: kit ? { plates: await plates(), request: kit.request } : null };
+  }));
+  app.post('/api/projects/:id/cover', h.wrap((req) => makeCover(h.pid(req), req.body || {})));
+  app.post('/api/projects/:id/cover/title', h.wrap((req) => coverTitle(loadProject(h.pid(req)), req.body?.ui === 'en' ? 'en' : 'he')));
+  /** A picture made elsewhere: by path from an agent on this computer, or uploaded from any screen. */
+  app.post('/api/projects/:id/cover/file', h.wrap((req) => {
+    if ((req as any).remote || currentMember()) throw Object.assign(new Error('A file path works only on the computer itself. Upload the picture instead.'), { status: 403 });
+    return setCover(h.pid(req), String(req.body?.path || ''), req.body?.shape);
+  }));
+  app.put('/api/projects/:id/cover/file', expressRaw({ type: () => true, limit: '25mb' }), h.wrap(async (req) => {
+    const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' } as Record<string, string>)[String(req.headers['content-type'] || '').split(';')[0]];
+    if (!ext || !Buffer.isBuffer(req.body)) throw Object.assign(new Error('Choose a PNG, JPG or WEBP picture.'), { status: 400 });
+    const id = h.pid(req);
+    loadProject(id);
+    const tmp = path.join(DIRS.tmp, `${uid('cover_')}.${ext}`);
+    fs.writeFileSync(tmp, req.body);
+    try {
+      return await setCover(id, tmp, req.query.shape);
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
+  }));
+  app.get('/api/pro/cover-plates/:file', (req, res) => {
+    const f = platePath(String(req.params.file));
+    if (!f) return void res.status(404).end();
+    res.set('cache-control', 'private, max-age=86400').sendFile(f);
+  });
 
   // ----- "edit it for me": one button for any upload (server/pro/autoedit.ts) -----
   /** What it would make of this project, before it runs. */
@@ -161,18 +245,23 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
       const brandId = choices.brand === false ? undefined : pickStyle({ brandId: b.brandId, style: b.style, context });
       if (brandId) context = stripStyle(context, brandId);
       if (brandId && !currentMember()) rememberStyle(brandId);
-      const r = autoRequest(id, plan, { ...choices, context, aspect: b.aspect, ui: b.ui, brandId, ...(typeof b.broll === 'boolean' ? { broll: b.broll } : {}), ...(b.own === false ? { own: false } : {}), ...(['none', 'mine', 'record'].includes(b.narration) ? { narration: b.narration } : {}), ...(typeof b.follow === 'string' ? { follow: b.follow.slice(0, 60) } : {}) });
+      const pick = cleanChoice(b);
+      const r = autoRequest(id, plan, { ...choices, context, dest: pick.dest?.id, ...(b.length !== undefined ? { length: pick.length } : {}), aspect: b.aspect || (pick.shapes === 'both' ? undefined : pick.shapes) || (shapeFromText(context) ? undefined : pick.dest?.shape), ui: b.ui, brandId, ...(typeof b.broll === 'boolean' ? { broll: b.broll } : {}), ...(b.own === false ? { own: false } : {}), ...(['none', 'mine', 'record'].includes(b.narration) ? { narration: b.narration } : {}), ...(typeof b.follow === 'string' ? { follow: b.follow.slice(0, 60) } : {}) });
       if (plan.kind === 'prompt' && String(b.context || '').trim().length < 12) throw Object.assign(new Error(b.ui === 'en' ? 'Write what the video is about (a sentence or two).' : 'כתבו על מה הסרטון (משפט או שניים).'), { status: 400 });
       if (r.kind === 'reel') return Object.assign(await startReel(id, r.options, { ...b, brandId }, String(req.headers['x-client-id'] || 'api')), { auto: id });
       return Object.assign(startJob('smart', id, (update) => withUsage({ kind: 'shorts' }, async () => {
         try {
-          return { kind: plan.kind, sourceId: id, run: await makeReadyClips(id, r.options, h.base, update) };
+          const run = await makeReadyClips(id, r.options, h.base, (f, m) => update(Math.min(f, 0.96), m));
+          const more = await finish(run.clips.map((c) => c.projectId), b, update);
+          return { kind: plan.kind, sourceId: id, run: { ...run, notes: [...run.notes, ...more.notes] }, also: more.also };
         } catch (e: any) {
           // Nobody speaks in it after all: the same footage as pictures and music.
           if (e?.code !== 'nospeech' || plan.kind !== 'polish') throw e;
           const o = cleanReelOptions({ aspect: r.options.aspect, length: 90, narration: { on: false, lang: b.ui }, captions: true, cta: { on: false }, context, ui: b.ui, assets: [plan.main!.assetId], broll: false, follow: r.options.follow || false });
           const target = await prepareReel(id, o, { brandId }, 'auto');
-          return { kind: 'reel', ...(await buildReel(target, o, update)), projectId: target, copied: target !== id };
+          const made = await buildReel(target, o, (f, m) => update(Math.min(f, 0.96), m));
+          const more = await finish([target], b, update);
+          return { kind: 'reel', ...made, notes: [...made.notes, ...more.notes], also: more.also, projectId: target, copied: target !== id };
         }
       })), { auto: id });
     }),
@@ -210,7 +299,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
   app.post('/api/pro/taste/notes', h.wrap((req) => addTasteNote(String(req.body?.note || ''))));
 
   // The AI agent (and MCP clients) run the same auto edit, rather than cutting dozens of clips one op at a time.
-  mcpExtensions.push(({ tool, api, waitJob, pid, z }) => {
+  mcpExtensions.push(({ tool, api, waitJob, pid, z, remote }) => {
     tool(
       'edit_for_me',
       "The one-button automatic edit, in the creator's own taste: it looks at the project and makes the right thing. Many clips and photos -> one fast story video (narration, music, captions, effects); one long talk (a class, a lecture, a podcast) -> clips ready to post; one short talk -> one polished clip. Use it when the user asks to 'edit it for me' or for an automatic edit without saying which kind. context: what it is about (who, where, what matters), optional. Takes minutes.",
@@ -228,14 +317,33 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
         effects: z.boolean().optional().describe('Effects, stickers, graphics and their sounds; default: the taste'),
         captions: z.boolean().optional(),
         brand: z.boolean().optional().describe('false: no brand on this video (no logo, colours or closing name)'),
-        aspect: z.enum(['9:16', '16:9']).optional().describe('The shape the user asked for. Without it: what their words in context say, else 9:16'),
+        dest: z.enum(DESTINATIONS.map((d) => d.id) as [string, ...string[]]).optional().describe('Where the video goes: sets its shape, its usual and longest length, and the export (file size limit included). ' + DESTINATIONS.map((d) => `${d.id}: ${d.shape}${d.max ? `, up to ${d.max} s` : ''}`).join('; ')),
+        length: z.number().optional().describe('Length in seconds (10-900); 0 = as long as the material holds up. Never longer than what can be shown without repeating footage. Default: the usual for dest, else by the material'),
+        aspect: z.enum(['9:16', '16:9']).optional().describe('The shape the user asked for. Without it: the shape of dest, or what their words in context say, else 9:16'),
+        shapes: z.enum(['9:16', '16:9', 'both']).optional().describe("'both': the finished video in 9:16 and in 16:9, each framed for its shape, as two projects"),
+        cover: z.boolean().optional().describe('Also make a cover image in the shape of the video'),
         follow: z.string().optional().describe("Name in the closing 'follow NAME' card; '' for none (when the speaker is not the creator). Default: the house style's name, else the taste's creator."),
         style: z.string().optional().describe("The house style (a customer / brand kit) by name or id, e.g. 'סטודיו נגה', or 'mine' for the default kit: its logo, colours, fonts, captions, saved look, end slide and closing name go on every clip. list_clients lists them. Without it: the project's own brand, else the last style used."),
       },
       async ({ projectId, ...rest }) => {
         const job = await api('POST', `/api/projects/${projectId}/pro/auto`, rest);
         const r = await waitJob(job.id);
-        return r.kind === 'reel' ? { ...r, editorUrl: `${h.base}/?project=${r.projectId}` } : { kind: r.kind, topic: r.run?.topic, notes: r.run?.notes, clips: (r.run?.clips || []).map((c: any) => ({ title: c.title, duration: c.duration, projectId: c.projectId, editorUrl: `${h.base}/?project=${c.projectId}` })) };
+        return r.kind === 'reel' ? { ...r, editorUrl: `${h.base}/?project=${r.projectId}` } : { kind: r.kind, also: r.also, topic: r.run?.topic, notes: r.run?.notes, clips: (r.run?.clips || []).map((c: any) => ({ title: c.title, duration: c.duration, projectId: c.projectId, editorUrl: `${h.base}/?project=${c.projectId}` })) };
+      },
+    );
+    tool(
+      'make_cover',
+      "Make a cover (thumbnail) for a video from its own footage: a sharp frame, a big two-line title, the brand's colours and logo, in the shape of the video. It is saved with the project and returned as a file. Without a title one is written from what is said in the video. frame: another frame (0 = the sharpest, 1, 2...). template 'own' uses the owner's cover kit, when there is one.",
+      { projectId: pid, pre: z.string().optional().describe('The small first line, 1-4 words'), main: z.string().optional().describe('The big line, 1-3 words'), shape: z.enum(['9:16', '16:9']).optional(), template: z.enum(['bold', 'card', 'block', 'light', 'own']).optional(), frame: z.number().optional() },
+      ({ projectId, ...rest }) => api('POST', `/api/projects/${projectId}/cover`, rest),
+    );
+    tool(
+      'set_cover',
+      'Keep a cover made elsewhere (by an image model, for example) with the video: the full path of a PNG, JPG or WEBP file on this computer. It is cropped to the shape and shows up in the studio, ready to download and to post.',
+      { projectId: pid, path: z.string(), shape: z.enum(['9:16', '16:9']).optional() },
+      ({ projectId, ...rest }) => {
+        if (remote) throw new Error('A file path works only on the computer itself. Upload the picture in the cover window of the studio instead.');
+        return api('POST', `/api/projects/${projectId}/cover/file`, rest);
       },
     );
     tool(

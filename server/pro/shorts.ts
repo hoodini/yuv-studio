@@ -14,6 +14,9 @@
 // Faithful mode (the default for religious content and lectures): a clip is one continuous stretch, never words
 // stitched from different places, so nothing can be taken out of context.
 import fs from 'node:fs';
+import { splitTitle } from '../../shared/cover';
+import { makeCover, usualCover } from './cover';
+import { shapeOf } from './variant';
 import path from 'node:path';
 import { addMediaClip, addTextClip, addTrack, buildCaptions, cutRange, newProject, reshapeProject, setCaptionPreset, timelineWords } from '../../shared/ops';
 import { cutRanges, findFillers, wordCutRanges } from '../../shared/smart';
@@ -54,6 +57,8 @@ export interface ShortsOptions {
   count: number;
   /** Longest clip, seconds. */
   maxSec: number;
+  /** The length was asked for: a whole talk is cut to it too. */
+  fitLength?: boolean;
   aspect: Aspect;
   /** energetic: punchy zooms, bold captions, a pop on the title. respectful: calm zooms, clean captions. */
   /** auto: chosen from the talk itself (a class or lecture is calm and faithful; a podcast or coach energetic). */
@@ -111,7 +116,8 @@ export function cleanShortsOptions(b: any): ShortsOptions {
   const style = b?.style === 'energetic' ? 'energetic' : b?.style === 'auto' ? 'auto' : 'respectful';
   return {
     count: Math.max(0, Math.min(12, Math.round(Number(b?.count ?? 3)) || 0)),
-    maxSec: [30, 45, 60, 90].includes(Number(b?.maxSec)) ? Number(b.maxSec) : 60,
+    maxSec: Number(b?.maxSec) >= 15 ? Math.min(900, Math.round(Number(b.maxSec))) : 60,
+    ...(b?.fitLength === true ? { fitLength: true } : {}),
     aspect: b?.aspect === '16:9' ? '16:9' : b?.aspect === '1:1' ? '1:1' : '9:16',
     style,
     faithful: bool(b?.faithful, style !== 'energetic'),
@@ -909,7 +915,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
   let cover: string | undefined;
   if (o.cover) {
     try {
-      cover = await renderCover(loadProject(p.id), plan.title, o, base);
+      cover = await renderCover(loadProject(p.id), plan.title);
     } catch (e: any) {
       notes.add(M(`הקאבר לא נוצר: ${String(e?.message || e).slice(0, 120)}`, `The cover was not made: ${String(e?.message || e).slice(0, 120)}`));
     }
@@ -1207,23 +1213,10 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
   for (const c of cuts) pics?.used.add(c.assetId);
 }
 
-/** A cover: one frame of the clip with its title big over a soft dark fade, as a JPEG in the exports folder. */
-async function renderCover(p: Project, title: string, o: ShortsOptions, base: string): Promise<string> {
-  const portrait = p.height > p.width;
-  const c: Project = structuredClone(p);
-  c.tracks = c.tracks.filter((t) => t.kind === 'video' || t.kind === 'audio');
-  const t = Math.min(Math.max(0.6, projectDuration(c) * 0.12), Math.max(0, projectDuration(c) - 0.2));
-  if (title) {
-    const tt = addTrack(c, 'text', 'Cover title');
-    const big = addTextClip(c, { text: title, preset: 'title', start: 0, duration: projectDuration(c), trackId: tt.id, style: { fontSize: portrait ? 170 : 130, animIn: 'none', maxWidth: 0.86 } });
-    big.transform = { ...big.transform, y: portrait ? 0.78 : 0.76 };
-  }
-  const r = await exportProject(c, { start: t, end: t + 0.2, quality: 'high', filename: `cover-${p.id}` }, base, () => {});
-  const out = path.join(DIRS.exports, `cover-${p.id}-${uid('')}.jpg`);
-  await run(FFMPEG, ['-y', '-v', 'error', '-i', r.file, '-frames:v', '1', '-q:v', '2', out]);
-  fs.rmSync(r.file, { force: true });
-  void o;
-  return `/exports/${encodeURIComponent(path.basename(out))}`;
+/** The cover of a clip (server/pro/cover.ts), in its shape. */
+async function renderCover(p: Project, title: string): Promise<string> {
+  const shape = shapeOf(p);
+  return (await makeCover(p.id, { ...splitTitle(title), shape, ...(await usualCover(p, shape)) })).url;
 }
 
 // ---------- the whole run ----------
@@ -1284,7 +1277,7 @@ export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: s
   if (o.whole && o.keep && plans.length) plans = [{ ...plans[0], segments: [[1, lines.length]] as [number, number][] }];
   else if (o.whole && plans.length) {
     update(0.39, M('מבין את הסיפור ובוחר איך לפתוח', 'Understanding the whole story and choosing a hook'));
-    const cut = await storyCut(lines.map((l) => ({ id: l.id, text: l.text, start: l.start, end: l.end })), { calm: o.style === 'respectful', lang: o.language === 'en' ? 'en' : 'he', context: o.focus });
+    const cut = await storyCut(lines.map((l) => ({ id: l.id, text: l.text, start: l.start, end: l.end })), { calm: o.style === 'respectful', lang: o.language === 'en' ? 'en' : 'he', context: o.focus, ...(o.fitLength ? { maxSec: o.maxSec } : {}) });
     const story = cut ? (cut.hook ? cut.segments.slice(1) : cut.segments) : ([[1, lines.length]] as [number, number][]);
     // No usable hook from the story cut: the hook sentence the first reading chose, when it is not the opening line
     // anyway and not the conclusion.
@@ -1304,7 +1297,7 @@ export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: s
   if (o.music ?? taste.music !== 'none') {
     const calm = o.style !== 'energetic';
     try {
-      if (taste.music !== 'beat' && musicKey()) music = await makeMusic(topic.slice(0, 160), o.maxSec + 10, calm ? 'calm' : 'hype');
+      if (taste.music !== 'beat' && musicKey()) music = await makeMusic(topic.slice(0, 160), Math.min(240, o.maxSec + 10), calm ? 'calm' : 'hype');
     } catch (e: any) {
       console.error('[shorts music]', e?.message || e);
       notes.add(M(`המוזיקה לא הולחנה: ${String(e?.message || e).slice(0, 140)}`, `The music was not composed: ${String(e?.message || e).slice(0, 140)}`));

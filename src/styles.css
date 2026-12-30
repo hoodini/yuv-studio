@@ -6549,6 +6549,147 @@ details.path summary {
   color: var(--ink-2);
 }
 
+a.pill {
+  text-decoration: none;
+}
+
+/* ---------- 0.24.0: where it goes, how long, which shapes, and the cover ---------- */
+.dest-pick {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.dest-pick h4 {
+  margin: 4px 0 0;
+  font-size: calc(16px * var(--ts, 1));
+}
+.dest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dest-chips button {
+  min-height: 46px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.12);
+  color: var(--ink);
+  font-size: calc(16px * var(--ts, 1));
+  white-space: nowrap;
+}
+.dest-chips button[aria-checked='true'] {
+  box-shadow: inset 0 0 0 2px var(--cyan);
+  background: rgba(var(--c1), 0.12);
+  font-weight: 700;
+}
+.shape-pick.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.shape-pick.three button {
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 6px;
+  min-height: 84px;
+}
+.shape-pick .shp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 38px;
+}
+.dest-note {
+  margin: 0;
+  font-size: calc(14px * var(--ts, 1));
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.cover-dlg {
+  width: min(560px, calc(100vw - 24px));
+}
+.cover-dlg > * {
+  flex: none;
+  min-width: 0;
+}
+.cover-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-inline: auto;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--panel-2);
+}
+.cover-pic.tall {
+  height: min(46vh, 420px);
+  aspect-ratio: 9 / 16;
+}
+.cover-pic.wide {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+.cover-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover-pic[aria-busy='true'] img {
+  opacity: 0.45;
+}
+.cover-pic .spin {
+  position: absolute;
+}
+.cover-title {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 10px;
+}
+.cover-title label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: calc(14px * var(--ts, 1));
+  color: var(--ink-2);
+}
+.cover-title input,
+.cover-ai textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.14);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(17px * var(--ts, 1));
+}
+.cover-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cover-ai {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(var(--w), 0.1);
+}
+.cover-ai h3,
+.cover-ai p {
+  margin: 0;
+}
+.cover-ai h3 {
+  font-size: calc(17px * var(--ts, 1));
+}
+.cover-ai p {
+  font-size: calc(15px * var(--ts, 1));
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
 /* ---------- The request, copied for an agent of the person's own ---------- */
 .copy-agent {
   flex: none;
@@ -6686,4 +6827,9 @@ details.path summary {
 
 .agent-foot .copy-agent .pill {
   padding-inline: 12px;
+}
+
+.export-cover {
+  align-self: center;
+  margin: 0 auto;
 }

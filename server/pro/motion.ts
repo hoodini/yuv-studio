@@ -34,7 +34,7 @@ export interface MotionIdea {
   idea: string;
 }
 
-function findBrowser() {
+export function findBrowser() {
   const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
   const hit = c.find((x) => x && fs.existsSync(x));
   if (!hit) throw new Error('Chrome or Edge is needed to draw motion graphics. Set CHROME_PATH.');
@@ -49,7 +49,7 @@ function parseJson(answer: string): any {
 }
 
 /** The fonts the drawings may use, embedded (the page loads nothing from outside). */
-function fontFaces() {
+export function fontFaces() {
   const base = path.join(process.cwd(), 'node_modules', '@fontsource');
   const HE = 'U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F';
   const LATIN = 'U+0000-00FF,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+20AC';

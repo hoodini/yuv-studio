@@ -21,7 +21,7 @@
 }
 /* Not inside the stage or the editor's own dialogs: their white buttons carry dark text and icons,
    which this rule painted white (an empty circle, a blank pill). */
-.m-app :is(button, select, textarea, a):not(.m-stage *, .dialog *, .err-note *, .ready-note *, .fl *) {
+.m-app :is(button, select, textarea, a):not(.m-stage *, .dialog *, .err-note *, .ready-note *, .fl *, .agent-foot *) {
   font: inherit;
   color: inherit;
 }
@@ -980,4 +980,122 @@ html.m-mode body {
   min-height: 0;
   overflow: auto;
   align-content: start;
+}
+
+/* ---------- 0.24.0: one row of player controls, and room for what is under it ---------- */
+/* Play sits in the row of the time line. The editor's own bar shows only in full screen. */
+.m-stage :not(:fullscreen) > .transport {
+  display: none;
+}
+.m-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+}
+.m-app .m-play {
+  background: var(--pill);
+  color: var(--pill-ink) !important;
+}
+.m-edge {
+  padding: 0;
+  border: 0;
+}
+.m-scrub {
+  gap: 8px;
+}
+/* Where the words matter more than the picture, the picture is smaller. */
+.m-low .m-stage {
+  height: clamp(130px, 30dvh, 400px);
+}
+/* One thing scrolls: the page under the tabs, not a small box inside it. The place to write comes first. */
+.m-agent {
+  height: auto;
+  overflow: visible;
+}
+.m-app .tab-body.agent-tab {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  overflow: visible;
+}
+.m-app .agent-tab .agent-log {
+  flex: none;
+  overflow: visible;
+}
+.m-app .agent-tab .agent-foot {
+  position: static;
+}
+.m-agent .agent-tab:not(:has(.msg)) .agent-foot {
+  order: -1;
+}
+.m-app .msg {
+  max-width: 100%;
+}
+/* A failure is one card, not a card in a card in a card, and it uses the whole line. */
+.m-app .msg-error {
+  padding: 0;
+  background: none;
+}
+.m-app .err-note,
+.m-app .ready-note {
+  flex-wrap: wrap;
+}
+.m-app .err-note > svg,
+.m-app .ready-note > svg {
+  display: none;
+}
+.m-app .err-note > div,
+.m-app .ready-note > div {
+  flex: 1 1 100%;
+}
+.m-app .msg-error .err-note {
+  margin: 0;
+}
+.m-app .err-do > * {
+  flex: 1 1 auto;
+  min-height: 48px;
+  padding-inline: 14px;
+  text-align: center;
+}
+.m-app .agent-tab {
+  padding-inline: 12px;
+}
+@media (max-height: 620px) {
+  .m-project .m-top {
+    min-height: 48px;
+  }
+  .m-stage {
+    height: 38dvh;
+    min-height: 130px;
+  }
+  .m-low .m-stage {
+    height: 24dvh;
+    min-height: 110px;
+  }
+  .m-scrub {
+    padding-block: 4px;
+  }
+  .m-tabs {
+    margin-top: 2px;
+  }
+  .m-tabs button {
+    min-height: 48px;
+    padding: 4px 0;
+  }
+  .m-body {
+    padding-top: 10px;
+  }
+}
+.m-app .dest-pick h4,
+.m-app .dest-note {
+  text-align: center;
+}
+.m-app .dest-chips,
+.m-app .cover-row {
+  justify-content: center;
 }

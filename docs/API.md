@@ -73,6 +73,17 @@ Transition types: `none`, `fade`, `dip`, `flash`, `blur`, `zoom`, `zoom-out`, `s
 curl -X POST http://127.0.0.1:5177/api/projects/<id>/ops -H "content-type: application/json" -d '{"op":"cut_range","args":{"start":12.4,"end":15.1}}'
 ```
 
+## Automatic edit and covers
+
+| Route | What it does |
+|---|---|
+| `POST /api/projects/:id/pro/auto` | The one-button edit. `{ context?, dest?: reel\|story\|tiktok\|shorts\|youtube\|linkedin\|x, length? (seconds, 0 = as needed), shapes?: 9:16\|16:9\|both, cover? }`. Returns a job; its result has `projectId` or `run.clips`, `also` (the other shape) and `notes` |
+| `GET /api/projects/:id/cover` | The covers of a project, a title taken from its text, and its shape |
+| `POST /api/projects/:id/cover` | Make a cover: `{ pre?, main?, shape?, template?: bold\|card\|block\|light, frame? }` (frame 0 = the sharpest). Returns `{ url, shape, pre, main }` |
+| `POST /api/projects/:id/cover/title` | Two lines for the title, from what is said in the video |
+| `PUT /api/projects/:id/cover/file?shape=` | Upload a finished cover (raw PNG, JPG or WEBP bytes); it is cropped to the shape |
+| `POST /api/projects/:id/cover/file` | `{ path, shape? }`: the same from a file on this computer |
+
 ## Captions and transcription
 
 | | |

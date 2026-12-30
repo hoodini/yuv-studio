@@ -1,5 +1,63 @@
 [
  {
+  "version": "0.24.0",
+  "date": "2026-12-30",
+  "title": {
+   "he": "בלי חזרות ובלי הבזקים, לאן שצריך, ועם קאבר",
+   "en": "No repeats, no flashes, made for where it goes, with a cover"
+  },
+  "added": [
+   {
+    "he": "לפני העריכה בוחרים לאן הסרטון: ריל, סטורי, טיקטוק, שורטס, יוטיוב, לינקדאין או X. האורך והצורה מוצעים לבד.",
+    "en": "Before the edit you choose where the video goes: Reel, Story, TikTok, Shorts, YouTube, LinkedIn or X. The length and shape are suggested."
+   },
+   {
+    "he": "\"גם וגם\": אותו סרטון לאורך (9:16) וגם לרוחב (16:9), וכל אחד ממוסגר מחדש.",
+    "en": "\"Both\": the same video tall (9:16) and wide (16:9), each framed anew."
+   },
+   {
+    "he": "קאבר לסרטון: תמונה מהצילומים עם כותרת, בארבעה עיצובים, או בקשה מוכנה למודל תמונות משלך.",
+    "en": "A cover for the video: a picture from the footage with a title, in four looks, or a ready request for an image model of your own."
+   },
+   {
+    "he": "הקובץ נדחס לבד לגודל שהיעד מקבל, ויש הודעה כשהסרטון ארוך מדי בשבילו.",
+    "en": "The file is compressed to the size the destination accepts, and you are told when the video is too long for it."
+   }
+  ],
+  "better": [
+   {
+    "he": "העריכה האוטומטית משתמשת בכל הקליפים שיש בהם רגע חד.",
+    "en": "The automatic edit uses every clip that has a sharp moment in it."
+   },
+   {
+    "he": "ביקשת 60 שניות? התוכנית מקוצרת לאורך הזה לפני שהסרטון נבנה.",
+    "en": "Asked for 60 seconds? The plan is cut to that length before the video is built."
+   },
+   {
+    "he": "בטלפון: שורת נגן אחת, ויותר מקום לכלים שמתחת לסרטון.",
+    "en": "On the phone: one row of player controls, and more room for the tools under the video."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "אותם קטעים כבר לא חוזרים שוב ושוב. כשאין חומר חדש, הסרטון יוצא קצר יותר והסטודיו אומר את זה.",
+    "en": "The same shots no longer come back again and again. When there is nothing new left, the video is shorter and the studio says so."
+   },
+   {
+    "he": "קטעים שחורים שנמצאים בתוך סרטונים רשמיים כבר לא נכנסים לעריכה.",
+    "en": "Black parts inside official footage no longer get into the edit."
+   },
+   {
+    "he": "הבזקים שחורים בין קטעים בנגן, והבזקים לבנים שהעריכה עצמה הוסיפה.",
+    "en": "Black flashes between shots in the player, and white flashes that the edit itself added."
+   },
+   {
+    "he": "בטלפון: הודעת שגיאה שנחתכה, כפתור ריק ליד תיבת הבקשה, וכפתור מסך מלא שלא עבד באייפון.",
+    "en": "On the phone: an error message that was cut off, a blank button beside the request box, and a full screen button that did nothing on an iPhone."
+   }
+  ]
+ },
+ {
   "version": "0.23.0",
   "date": "2026-12-30",
   "title": {

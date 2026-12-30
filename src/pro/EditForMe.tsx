@@ -10,7 +10,7 @@ import { api, uploadChunked } from '../api';
 import { askRating } from '../RateEdit';
 import { shapeFromText } from '../../shared/shape';
 import { CopyForAgent } from '../components/CopyForAgent';
-import { keepShape, lastShape, ShapePick, typedShape } from '../components/ShapePick';
+import { type Choice, choiceBody, choiceWords, DestPick, keepChoice, lastChoice, typedChoice, usual } from '../components/DestPick';
 import { ErrorNote } from '../components/ErrorNote';
 import { ReadyNote } from '../components/Setup';
 import { useT } from '../i18n';
@@ -58,6 +58,8 @@ export interface EditDone {
   clips?: string[];
   /** What the edit wants them to know (nothing fitting was found, credits to give). */
   notes?: string[];
+  /** The same video in the other shape. */
+  also?: { projectId: string }[];
 }
 
 const req = async (method: string, url: string, body?: any) => {
@@ -74,13 +76,16 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   const [taste, setTaste] = useState<Taste | null>(null);
   const [error, setError] = useState('');
   const [context, setContext] = useState(initialContext || '');
-  const [aspect, setAspect] = useState<'9:16' | '16:9'>(shapeFromText(initialContext || '') || initialShape || lastShape() || '9:16');
+  const [goal, setGoal] = useState<Choice>(() => {
+    const base = lastChoice() || usual(initialShape === '16:9' ? 'youtube' : 'reel');
+    return typedChoice(initialShape && base.shapes !== initialShape ? { ...usual(initialShape === '16:9' ? 'youtube' : 'reel', base.cover) } : base, '', initialContext || '');
+  });
   /** Chosen by hand, in words or last time: the footage no longer decides. */
-  const shaped = useRef(!!(initialShape || shapeFromText(initialContext || '') || lastShape()));
-  const shape = (s: '9:16' | '16:9') => ((shaped.current = true), setAspect(s));
+  const shaped = useRef(!!(initialShape || shapeFromText(initialContext || '') || lastChoice()));
+  const choose = (c: Choice) => ((shaped.current = true), setGoal(c));
   const write = (v: string) => {
-    const s = typedShape(context, v);
-    if (s) (keepShape(s), shape(s));
+    const c = typedChoice(goal, context, v);
+    if (c !== goal) (keepChoice(c), choose(c));
     setContext(v);
   };
   const started = useRef(false);
@@ -115,7 +120,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   useEffect(() => {
     live.current = true;
     req('GET', `/api/projects/${projectId}/pro/auto${want ? `?want=${want}` : ''}`)
-      .then((r) => (setPlan(r.plan), setNatural((x) => x || r.plan.kind), !shaped.current && r.plan.kind === 'polish' && r.plan.main?.wide && setAspect('16:9'), setTaste(r.taste), setVoiceReady(!!r.voiceReady), setNarrator(!!r.narrator), setStyles(r.styles || []), setStyleId((x) => x || r.styleId || null)))
+      .then((r) => (setPlan(r.plan), setNatural((x) => x || r.plan.kind), !shaped.current && r.plan.kind === 'polish' && r.plan.main?.wide && setGoal((c) => usual('youtube', c.cover)), setTaste(r.taste), setVoiceReady(!!r.voiceReady), setNarrator(!!r.narrator), setStyles(r.styles || []), setStyleId((x) => x || r.styleId || null)))
       .catch((e) => setError(String(e.message || e)));
     return () => void (live.current = false);
   }, [projectId, want]);
@@ -191,7 +196,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
         track('auto_edit_done', { plan: String(r.kind || ''), sec: Math.round((Date.now() - t0) / 1000), clips: (r.run?.clips || []).length });
         // Asked a little later, once they had a look at it.
         setTimeout(() => askRating(`auto_${r.kind || 'edit'}`), 25_000);
-        if (r.kind === 'reel') onDone({ kind: 'reel', projectId: r.projectId, notes: r.notes });
+        if (r.kind === 'reel') onDone({ kind: 'reel', projectId: r.projectId, notes: r.notes, also: r.also });
         else onDone({ kind: r.kind, projectId, clips: (r.run?.clips || []).map((c: any) => c.projectId), notes: r.run?.notes });
         return;
       }
@@ -222,9 +227,9 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
     setError('');
     setRun({ progress: 0.01, message: L('מתחיל', 'Starting') });
     const t0 = Date.now();
-    track('auto_edit_start', { plan: String(plan?.kind || ''), styled: !!styleId, aspect });
+    track('auto_edit_start', { plan: String(plan?.kind || ''), styled: !!styleId, dest: goal.dest, shapes: goal.shapes });
     try {
-      const job = await req('POST', `/api/projects/${projectId}/pro/auto`, { context: context.trim(), aspect, ui: isHe ? 'he' : 'en', follow: followName.trim(), ...(want ? { want } : isTalk ? { want: plan!.kind === 'polish' ? 'one' : 'clips' } : {}), ...(isTalk ? { broll: pics === 'find', own: pics !== 'none' } : {}), ...(plan?.kind === 'reel' ? { narration } : {}), ...(styleId ? { brandId: styleId } : {}), ...(initialContext !== undefined ? { inPlace: true } : {}) });
+      const job = await req('POST', `/api/projects/${projectId}/pro/auto`, { context: context.trim(), ...choiceBody(goal), ui: isHe ? 'he' : 'en', follow: followName.trim(), ...(want ? { want } : isTalk ? { want: plan!.kind === 'polish' ? 'one' : 'clips' } : {}), ...(isTalk ? { broll: pics === 'find', own: pics !== 'none' } : {}), ...(plan?.kind === 'reel' ? { narration } : {}), ...(styleId ? { brandId: styleId } : {}), ...(initialContext !== undefined ? { inPlace: true } : {}) });
       await watch(job.id, t0);
     } catch (e: any) {
       failed(e, t0);
@@ -310,8 +315,8 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
             {fromPrompt && contextBox}
             {whatBox}
             <div className="efm-context">
-              <span className="efm-q">{L('באיזו צורה?', 'Which shape?')}</span>
-              <ShapePick value={aspect} onChange={shape} />
+              <span className="efm-q">{L('לאן הסרטון?', 'Where does it go?')}</span>
+              <DestPick value={goal} onChange={choose} />
             </div>
             {!fromPrompt && contextBox}
             <ul className="efm-steps">
@@ -437,7 +442,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
               <CopyForAgent
                 projectId={projectId}
                 main
-                request={[`${what}. ${L(`בצורה ${aspect === '9:16' ? 'לאורך (9:16)' : 'לרוחב (16:9)'}, שהתמונה תמלא את כל המסך.`, `${aspect === '9:16' ? 'Tall (9:16)' : 'Wide (16:9)'}, with the picture filling the frame.`)}`, context.trim(), ...steps.map((x) => `- ${x}`)].filter(Boolean).join('\n')}
+                request={[`${what}. ${choiceWords(goal, isHe)}`, context.trim(), ...steps.map((x) => `- ${x}`)].filter(Boolean).join('\n')}
               />
             )}
             <div className="cta-wrap" hidden={owner && !!ready && !ready.ai}>
@@ -537,7 +542,7 @@ export function TasteEditor({ taste, onSaved, onCancel }: { taste: Taste; onSave
         ])}
       </div>
       <div className="efm-field">
-        <span>{L('אפקטים: הבזקים, ציורים וצלילים', 'Effects: flash, stickers, swishes and clicks')}</span>
+        <span>{L('אפקטים: ציורים, הדגשות וצלילים', 'Effects: stickers, highlights and sounds')}</span>
         {seg('fx', [
           ['full', L('מלא', 'Full')],
           ['light', L('עדין', 'Light')],

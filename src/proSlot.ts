@@ -23,7 +23,7 @@ export interface ProModule {
   /** What is attached right now: `take` hands it to the message being sent and clears it. */
   agentAttachments?: { count: () => number; take: () => { ids: string[]; preview: string } };
   /** "Edit it for me": one window for any upload, run in the creator's taste; onDone opens the result. */
-  EditForMe?: ComponentType<{ projectId: string; initialContext?: string; initialShape?: '9:16' | '16:9'; autoStart?: boolean; canLeave?: boolean; onClose: () => void; onDone: (r: { kind: 'reel' | 'clips' | 'polish'; projectId: string; clips?: string[]; notes?: string[] }) => void }>;
+  EditForMe?: ComponentType<{ projectId: string; initialContext?: string; initialShape?: '9:16' | '16:9'; autoStart?: boolean; canLeave?: boolean; onClose: () => void; onDone: (r: { kind: 'reel' | 'clips' | 'polish'; projectId: string; clips?: string[]; notes?: string[]; also?: { projectId: string }[] }) => void }>;
   /** Every project in one grid (cost, runs, add media) and the analytics of tokens and spend. */
   Dashboard?: ComponentType<{ initialTab?: 'projects' | 'clients'; onClose: () => void; onOpen?: (id: string) => void }>;
   /** What happened to every published video: numbers, what worked, and the edit behind it. */

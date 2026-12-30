@@ -86,7 +86,7 @@ const outroDir = (brandId: string) => {
 };
 
 /** What a file really is, from its first bytes: the extension it may have, or '' for anything else. */
-function sniff(b: Buffer): string {
+export function sniff(b: Buffer): string {
   if (b.length < 12) return '';
   if (b[0] === 0x89 && b.toString('latin1', 1, 4) === 'PNG') return '.png';
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return '.jpg';

@@ -57,6 +57,34 @@ const sortTrack = (t: Track) => t.clips.sort((a, b) => a.start - b.start);
 const snapFrame = (p: Project, t: number) => Math.max(0, Math.round(t * p.fps) / p.fps);
 
 /** Tracks are ordered top layer first: text and captions, then video, then audio. */
+/**
+ * Close the hairline holes between shots: a gap of up to a frame and a half shows as one black frame, a flicker at the
+ * cut (30.12.2026). The clip before is held to the next one; when its file has no more, the next one starts earlier.
+ */
+export function sealGaps(p: Project): number {
+  const most = 1.5 / (p.fps || 30);
+  let n = 0;
+  for (const t of p.tracks) {
+    if (t.kind !== 'video') continue;
+    const cs = [...t.clips].sort((a, b) => a.start - b.start);
+    for (let i = 1; i < cs.length; i++) {
+      const [a, b] = [cs[i - 1], cs[i]];
+      const gap = b.start - (a.start + a.duration);
+      if (!(gap > 1e-6 && gap <= most)) continue;
+      const asset = p.assets.find((x) => x.id === a.assetId);
+      const room = a.type !== 'video' || !asset?.duration || a.in + (a.duration + gap) * a.speed <= asset.duration;
+      if (room) a.duration = b.start - a.start;
+      else {
+        b.in = Math.max(0, b.in - (b.type === 'video' ? gap * b.speed : 0));
+        b.start -= gap;
+        b.duration += gap;
+      }
+      n++;
+    }
+  }
+  return n;
+}
+
 export function addTrack(p: Project, kind: TrackKind, name?: string): Track {
   const count = p.tracks.filter((t) => t.kind === kind).length + 1;
   const label = { video: 'Video', audio: 'Audio', text: 'Text', caption: 'Captions' }[kind];
@@ -864,7 +892,7 @@ export function setProjectSettings(p: Project, s: Partial<Pick<Project, 'name' |
  * Until 0.23.0 clips with keyframes were skipped. An automatic edit gives every shot keyframes, so a change to 9:16
  * left the wide shots as a band in the middle and the tall ones cropped three times over (Yuval, 30.12.2026).
  */
-export function reshapeProject(p: Project, width: number, height: number, mode: 'fill' | 'fit' = 'fill') {
+export function reshapeProject(p: Project, width: number, height: number, how: 'fill' | 'fit' | ((c: Clip) => 'fill' | 'fit') = 'fill') {
   if (!(width >= 16 && height >= 16 && width <= 7680 && height <= 7680)) throw Object.assign(new Error('width and height must be 16-7680'), { status: 400 });
   const old = { ...p, width: p.width, height: p.height } as Project;
   setProjectSettings(p, { width, height });
@@ -874,6 +902,7 @@ export function reshapeProject(p: Project, width: number, height: number, mode: 
     for (const c of t.clips) {
       const a = c.assetId ? p.assets.find((x) => x.id === c.assetId) : undefined;
       if (!a || a.kind === 'audio') continue;
+      const mode = typeof how === 'function' ? how(c) : how;
       const was = c.keyframes?.length ? c.keyframes : [c.transform];
       if (!was.some((k) => isPicture(old, a, c, k))) continue;
       const cover = coverScale(old, a);

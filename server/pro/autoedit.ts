@@ -5,6 +5,7 @@
 //   - one short talk (a minute or two to the camera)     -> one polished clip of it
 //   - nothing but a prompt ("a video about the new phone") -> a story from official footage the studio fetches (broll.ts)
 // The plan is shown before it runs (what it found, what it will make), and the result says where to look.
+import { cleanChoice, lengthFromText } from '../../shared/destinations';
 import { shapeFromText } from '../../shared/shape';
 import { voiceConfig } from '../settings';
 import { currentMember } from '../who';
@@ -94,11 +95,15 @@ export interface AutoChoices {
 export const autoChoices = (b: any): AutoChoices => Object.fromEntries((['silences', 'shorten', 'music', 'effects', 'captions', 'brand'] as const).filter((k) => typeof b?.[k] === 'boolean').map((k) => [k, b[k]]));
 
 /** The request for the chosen engine, with the creator's taste and the optional context. */
-export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: string; aspect?: string; ui?: string; follow?: string; brandId?: string; /** Pictures of what is said. */ broll?: boolean; /** The other videos and photos in the project over the talk; false leaves them out. */ own?: boolean; /** Over many clips: who tells the story. */ narration?: 'none' | 'mine' | 'record' } & AutoChoices) {
+export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: string; aspect?: string; ui?: string; follow?: string; brandId?: string; dest?: string; /** Seconds; 0 = as long as the material holds up. */ length?: number; /** Pictures of what is said. */ broll?: boolean; /** The other videos and photos in the project over the talk; false leaves them out. */ own?: boolean; /** Over many clips: who tells the story. */ narration?: 'none' | 'mine' | 'record' } & AutoChoices) {
   const taste = getTaste();
   // The words count too: an agent (or an old window) that sends no shape, and a request that says "9:16".
   const aspect = b.aspect === '16:9' || b.aspect === '9:16' ? b.aspect : shapeFromText(b.context || '') || '9:16';
   const ui = b.ui === 'en' ? 'en' : 'he';
+  // How long: chosen, or written in their words, or the usual for the material.
+  const chosen = cleanChoice(b);
+  const asked = b.length !== undefined || b.dest ? chosen.length : (lengthFromText(b.context || '') ?? undefined);
+  const most = chosen.dest?.max || 900;
   // The customer's house style: whose name closes the video, the end card, how calm it is. The person's own choice
   // in the window (follow) wins over the saved one.
   const house = b.brandId ? getHouse(b.brandId) : undefined;
@@ -112,7 +117,8 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
       options: cleanReelOptions({
         aspect,
         // A story as long as the material can carry: 90 s from a few minutes of footage, up to 180 from more.
-        length: plan.kind === 'prompt' || plan.media.seconds + plan.media.images * 2 < 240 ? 90 : 180,
+        length: asked ? asked : asked === 0 ? (plan.media.seconds + plan.media.images * 2 < 240 ? Math.min(180, most) : most < 480 ? most : 'long') : plan.kind === 'prompt' || plan.media.seconds + plan.media.images * 2 < 240 ? 90 : 180,
+        ...(asked ? { exact: true } : {}),
         // Without a voice that works the story is told in text on the screen: it used to fail after all the work.
         narration: { on: tells === 'record' || (tells === 'mine' && (voiceReady() || (plan.kind === 'prompt' && narratorReady()))), voice: tells === 'record' ? 'record' : 'mine', lang: ui },
         captions: b.captions !== false,
@@ -140,7 +146,8 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
       whole: plan.kind === 'polish' && plan.main!.duration <= WHOLE_TALK,
       talk: plan.main!.assetId,
       pace: house?.pace === 'calm' ? 'calm' : 'fast',
-      maxSec: plan.kind === 'polish' ? 90 : plan.main!.duration < 90 ? 30 : plan.main!.duration < LONG_TALK ? 45 : 60,
+      ...(asked && plan.kind === 'polish' ? { fitLength: true } : {}),
+      maxSec: asked ? asked : asked === 0 && plan.kind === 'polish' ? Math.min(most, Math.max(90, Math.round(plan.main!.duration))) : plan.kind === 'polish' ? 90 : plan.main!.duration < 90 ? 30 : plan.main!.duration < LONG_TALK ? 45 : 60,
       aspect,
       style: house?.style || 'auto',
       focus: b.context || '',

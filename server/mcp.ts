@@ -494,10 +494,11 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   // Tools added by optional modules (the private edition's server/pro registers its own here at startup).
   const page = (uri: string, name: string, html: string) =>
     void server.registerResource(name, uri, { mimeType: 'text/html;profile=mcp-app' }, async () => ({ contents: [{ uri, mimeType: 'text/html;profile=mcp-app', text: html, _meta: { ui: { prefersBorder: true } } }] }));
-  for (const add of mcpExtensions) add({ tool, api, waitJob, pid, z, page });
+  for (const add of mcpExtensions) add({ tool, api, waitJob, pid, z, page, remote });
   return server;
 }
 
 type ToolFn = (name: string, description: string, shape: Record<string, z.ZodTypeAny>, fn: (a: any) => Promise<any>, opts?: { ui?: string }) => unknown;
 /** Optional modules add MCP tools here; each is called for every MCP server the studio creates. */
-export const mcpExtensions: ((h: { tool: ToolFn; api: (method: string, url: string, body?: any) => Promise<any>; waitJob: (id: string) => Promise<any>; pid: z.ZodTypeAny; z: typeof z; page?: (uri: string, name: string, html: string) => void }) => void)[] = [];
+/** `remote`: see createMcp. A tool that takes a file path must refuse when it is true: its own call to the API comes from this computer. */
+export const mcpExtensions: ((h: { remote: boolean; tool: ToolFn; api: (method: string, url: string, body?: any) => Promise<any>; waitJob: (id: string) => Promise<any>; pid: z.ZodTypeAny; z: typeof z; page?: (uri: string, name: string, html: string) => void }) => void)[] = [];

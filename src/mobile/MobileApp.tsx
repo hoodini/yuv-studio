@@ -2,14 +2,17 @@
 // one choice (only captions, or an advanced edit; src/flow), then the finished video with one button to save it. Fixing a
 // word, another look, a request in words and the shape to save in are tabs behind it; everything rarer is under
 // "more". The heavy work runs on the computer that hosts the studio; the phone is the remote.
-import { guardLeave } from '../actions';
+import { actions, guardLeave } from '../actions';
 import { A11yButton } from '../components/A11yPanel';
 import { ErrorNote } from '../components/ErrorNote';
 import { ReadyNote } from '../components/Setup';
 import { Shelf } from '../components/Shelf';
 import { useMe } from '../me';
-import { playback, usePlayhead } from '../playback';
-import { BookOpen, RefreshCw, ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, ChevronLast, Download, Film, FolderOpen, Images, LayoutDashboard, Lightbulb, TrendingUp, Loader2, MessageCircle, Monitor, MoreHorizontal, Palette, RectangleHorizontal, RectangleVertical, RotateCcw, Scissors, Send, Share2, Sparkles, Square, Upload, X } from 'lucide-react';
+import { playback, usePlayhead, usePlaying } from '../playback';
+import { BookOpen, RefreshCw, ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, Download, Film, FolderOpen, Images, Image as ImageIcon, LayoutDashboard, Lightbulb, TrendingUp, Loader2, MessageCircle, Monitor, Maximize, MoreHorizontal, Palette, Pause, Play, RotateCcw, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { DESTINATIONS, destinationOf, destinationOfPreset } from '../../shared/destinations';
+import { CoverHost, openCover } from '../components/Cover';
+import { destNote } from '../components/DestPick';
 import { GuideDialog } from '../components/Guide';
 import { UpdateDialog, useUpdate } from '../components/UpdateDialog';
 import { useEffect, useRef, useState } from 'react';
@@ -81,13 +84,6 @@ const S = {
   pickOther: { he: 'בחירת קובץ אחר', en: 'Choose another file' },
   install: { he: 'אפשר להוסיף את הסטודיו למסך הבית מתפריט הדפדפן.', en: 'Add the studio to your home screen from the browser menu.' },
 } satisfies Record<string, L2>;
-
-/** Where a video goes, by its shape. Reels, TikTok, Shorts and WhatsApp take the same file, so they are one choice. */
-const SHAPES: { id: string; icon: typeof Square; label: L2; sub: L2 }[] = [
-  { id: 'reels', icon: RectangleVertical, label: { he: 'לאורך', en: 'Tall' }, sub: { he: 'רילס, טיקטוק, שורטס, סטורי, וואטסאפ', en: 'Reels, TikTok, Shorts, Stories, WhatsApp' } },
-  { id: 'youtube', icon: RectangleHorizontal, label: { he: 'לרוחב', en: 'Wide' }, sub: { he: 'יוטיוב, מחשב, טלוויזיה', en: 'YouTube, a computer, a TV' } },
-  { id: 'square', icon: Square, label: { he: 'ריבוע', en: 'Square' }, sub: { he: 'פוסט בפייסבוק או בלינקדאין', en: 'A Facebook or LinkedIn post' } },
-];
 
 function useL() {
   const lang = useStore((s) => s.lang);
@@ -662,7 +658,12 @@ function ExportPanel({ project }: { project: Project }) {
   const { t, he } = useL();
   const reload = useStore((s) => s.reload);
   const ratio = project.width / project.height;
-  const [preset, setPreset] = useState(() => SHAPES.map((x) => x.id).find((id) => { const p = EXPORT_PRESETS.find((x) => x.id === id)!; return Math.abs(p.width / p.height - ratio) < 0.02; }) || 'reels');
+  // Where it was said to go before the edit; else the first place of its shape.
+  const [preset, setPreset] = useState(() => {
+    const own = destinationOf(project.dest);
+    const fits = (id: string) => Math.abs(EXPORT_PRESETS.find((x) => x.id === id)!.width / EXPORT_PRESETS.find((x) => x.id === id)!.height - ratio) < 0.02;
+    return own && fits(own.preset) ? own.preset : DESTINATIONS.find((d) => fits(d.preset))?.preset || (fits('square') ? 'square' : 'reels');
+  });
   const [reshaped, setReshaped] = useState(false);
   const [busy, setBusy] = useState<{ label: string; value: number } | null>(null);
   /** The finished export. On iOS `file` holds the video, already downloaded, so a tap saves it at once. */
@@ -770,18 +771,20 @@ function ExportPanel({ project }: { project: Project }) {
       ) : (
         <>
           <h3 className="m-q">{t('where')}</h3>
-          <div className="m-choices" role="radiogroup">
-            {SHAPES.map(({ id, icon: Icon, label }) => (
-              <button key={id} role="radio" aria-checked={preset === id} className="m-choice" onClick={() => void choose(id)}>
-                <Icon size={24} aria-hidden="true" />
-                <b>{he ? label.he : label.en}</b>
+          <div className="dest-chips" role="radiogroup" aria-label={t('where')}>
+            {[...DESTINATIONS.map((d) => [d.preset, he ? d.he : d.en]), ['square', he ? 'ריבוע' : 'Square']].map(([id, label]) => (
+              <button key={id} role="radio" aria-checked={preset === id} onClick={() => void choose(id)}>
+                {label}
               </button>
             ))}
           </div>
-          <p className="m-hint">{(() => { const x = SHAPES.find((y) => y.id === preset); return x ? (he ? x.sub.he : x.sub.en) : ''; })()}</p>
+          <p className="m-hint">{destNote(destinationOfPreset(preset), projectDuration(project), he)}</p>
           {reshaped && <p className="m-hint">{t('reshaped')}</p>}
           <button className="m-cta" onClick={go} disabled={!projectDuration(project)}>
             <Download size={20} /> {t('start')}
+          </button>
+          <button className="m-btn" onClick={openCover}>
+            <ImageIcon size={20} /> {he ? 'קאבר לסרטון' : 'A cover for it'}
           </button>
         </>
       )}
@@ -795,10 +798,14 @@ function Scrubber({ project }: { project: Project }) {
   const t = usePlayhead();
   const end = projectDuration(project);
   const was = useRef(false);
+  const playing = usePlaying();
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   if (!end) return null;
   return (
     <div className="m-scrub" dir="ltr">
+      <button className="m-play" onClick={() => playback.toggle()} aria-label={he ? 'ניגון' : 'Play'} aria-pressed={playing}>
+        {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
+      </button>
       <button className="m-edge" onClick={() => playback.toEdge(false)} aria-label={he ? 'לתחילת הסרטון' : 'To the start'}>
         <ChevronFirst size={22} />
       </button>
@@ -820,9 +827,12 @@ function Scrubber({ project }: { project: Project }) {
         onChange={(e) => playback.seek(Number(e.target.value))}
       />
       <span>{fmt(end)}</span>
-      <button className="m-edge" onClick={() => playback.toEdge(true)} aria-label={he ? 'לסוף הסרטון' : 'To the end'}>
-        <ChevronLast size={22} />
-      </button>
+      {/* An iPhone has no full screen for a page, and there the button did nothing. */}
+      {document.fullscreenEnabled && (
+        <button className="m-edge" onClick={() => actions.toggleFullscreen()} aria-label={he ? 'מסך מלא' : 'Full screen'}>
+          <Maximize size={20} />
+        </button>
+      )}
     </div>
   );
 }
@@ -830,7 +840,7 @@ function Scrubber({ project }: { project: Project }) {
 type Tab = 'captions' | 'style' | 'agent' | 'export';
 
 /** What the finished work gave: one video, or several short ones. */
-type Made = { id: string; clips: string[]; /** The footage it was made from: another edit starts there. */ from: string; notes: string[] };
+type Made = { id: string; clips: string[]; /** The footage it was made from: another edit starts there. */ from: string; notes: string[]; /** The same video in the other shape. */ also?: string[] };
 
 function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, onSwitch }: { /** Open what a finished edit made. */ onReady: (r: FlowDone) => void; /** They chose to work on it by hand: the tabs, and not the question. */ hand: boolean; setHand: (v: boolean) => void; made: Made | null; setMade: (m: Made | null) => void; onNew: (s: FlowStart) => void; onBack: () => void; onSwitch: (id: string) => Promise<void> }) {
   const project = useStore((s) => s.project)!;
@@ -846,7 +856,7 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
   const videos = project.assets.filter((a) => a.kind === 'video' && used.has(a.id) && !a.broll && !a.alpha && !/^(VO|SFX|FX|Music|Credit|Logo|Card) · /.test(a.name)).length;
   // Footage with no edit yet (no titles or captions): one question, and nothing else on the screen.
   const raw = videos >= 1 && !project.tracks.some((x) => (x.kind === 'text' || x.kind === 'caption') && x.clips.length);
-  const view = made && made.clips.concat(made.id).includes(project.id) ? 'made' : raw && !hand ? 'ask' : 'tabs';
+  const view = made && made.clips.concat(made.id, made.also || []).includes(project.id) ? 'made' : raw && !hand ? 'ask' : 'tabs';
   /** An edit of this footage that ended while they were away. */
   const [ended, setEnded] = useState<FlowDone | null>(null);
   // Still being worked on, from before: back to that, and not to the question.
@@ -888,7 +898,7 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
   ];
   const goTab = (x: Tab) => (setMade(null), setHand(true), setTab(x));
   return (
-    <div className="m-screen m-project">
+    <div className={`m-screen m-project${view === 'tabs' && tab !== 'captions' ? ' m-low' : ''}`}>
       <header className="m-top">
         <button className="m-icon" onClick={onBack} aria-label={he ? 'חזרה' : 'Back'}>
           <ArrowLeft size={22} className="flip-rtl" />
@@ -906,6 +916,9 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
                   <Sparkles size={20} /> {he ? 'עריכה מתקדמת' : 'Advanced edit'}
                 </button>
               )}
+              <button role="menuitem" onClick={openCover}>
+                <ImageIcon size={20} /> {he ? 'קאבר' : 'Cover'}
+              </button>
               <button role="menuitem" onClick={() => setLibrary(true)}>
                 <Images size={20} /> {he ? 'להוסיף מהספרייה' : 'Add from the library'}
               </button>
@@ -953,8 +966,20 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
           ) : (
             <p className="m-hint">{he ? 'לוחצים על הנגן כדי לראות אותו.' : 'Press play to watch it.'}</p>
           )}
+          {!!made.also?.length && made.clips.length < 2 && (
+            <div className="m-nums" role="radiogroup" aria-label={he ? 'צורה' : 'Shape'}>
+              {[made.id, ...made.also].map((id, i) => (
+                <button key={id} role="radio" aria-checked={id === project.id} onClick={() => void onSwitch(id)}>
+                  {(project.width > project.height) === (id === project.id) ? (he ? 'לרוחב' : 'Wide') : he ? 'לאורך' : 'Tall'}
+                </button>
+              ))}
+            </div>
+          )}
           <button className="m-cta" onClick={() => goTab('export')}>
             <Download size={20} /> {t('start')}
+          </button>
+          <button className="m-btn" onClick={openCover}>
+            <ImageIcon size={20} /> {he ? 'קאבר' : 'Cover'}
           </button>
           {made.notes.length > 0 && (
             <details className="m-notes" open={made.clips.length > 0}>
@@ -1043,7 +1068,7 @@ export function MobileApp() {
   const [hand, setHand] = useState(false);
   const done = async (r: FlowDone) => {
     await (screen === 'project' ? swap(r.projectId) : open(r.projectId));
-    setMade(r.kind === 'free' ? null : { id: r.projectId, clips: r.clips, from: r.from, notes: r.notes });
+    setMade(r.kind === 'free' ? null : { id: r.projectId, clips: r.clips, from: r.from, notes: r.notes, also: (r.also || []).map((x) => x.projectId) });
     setHand(r.kind === 'free');
     setFlow(null);
   };
@@ -1067,6 +1092,7 @@ export function MobileApp() {
   return (
     <div className="m-app">
       {screen === 'project' && project ? <ProjectScreen onReady={(r) => void done(r).catch((e) => useStore.getState().notify(String(e.message || e)))} hand={hand} setHand={setHand} made={made} setMade={setMade} onNew={setFlow} onBack={back} onSwitch={swap} /> : screen === 'project' ? <div className="m-loading"><Loader2 className="spin" /></div> : <Home key={flow ? 'flow' : 'home'} onNew={setFlow} onOpen={(id) => void open(id)} />}
+      <CoverHost />
       {flow && <NewVideo start={flow} onClose={(working) => (setFlow(null), working && screen === 'project' && back())} onDone={(r) => void done(r).catch((e) => useStore.getState().notify(String(e.message || e)))} />}
       {toast && <div className="m-toast" dir="auto">{toast}</div>}
       {screen === 'project' && project && <AgentFx />}

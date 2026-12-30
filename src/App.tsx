@@ -33,6 +33,10 @@ import { IconFill, IconFit } from './components/icons';
 import { TL_LEAVES, sizeOf, useLayout } from './layout';
 import { playback } from './playback';
 import { openTool } from './tools';
+import { Image as ImageIcon } from 'lucide-react';
+import { destinationOf, destinationOfPreset } from '../shared/destinations';
+import { CoverHost, openCover } from './components/Cover';
+import { destNote } from './components/DestPick';
 import { type FlowDone, type FlowStart, NewVideo } from './flow/NewVideo';
 import { Library } from './flow/Library';
 import { TOOLS, ToolDock } from './components/ToolDock';
@@ -161,7 +165,11 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const [fps, setFps] = useState(0);
   const [fullSound, setFullSound] = useState(false);
   // Several destinations can be picked: one export each, rendered one after the other.
-  const [picked, setPicked] = useState<string[]>([]);
+  // Where it was said to go before the edit is picked already.
+  const [picked, setPicked] = useState<string[]>(() => {
+    const d = destinationOf(project.dest);
+    return d && (d.shape === '16:9') === project.width > project.height ? [d.preset] : [];
+  });
   const preset = picked.length === 1 ? picked[0] : '';
   const [reframe, setReframe] = useState<'fit' | 'fill'>('fit');
   const [jobIds, setJobIds] = useState<string[]>([]);
@@ -246,6 +254,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
                 </button>
               </div>
             )}
+            {chosen && destinationOfPreset(chosen.id) && <p className="hint">{destNote(destinationOfPreset(chosen.id), projectDuration(project), isHe)}</p>}
             {chosen && <p className="hint" dir="ltr">{`${chosen.width}×${chosen.height} · ${fps || chosen.fps} fps · ≤${chosen.maxrate} Mbit/s`}</p>}
             <div className="field-row" hidden={picked.length > 0}>
               <label className="select">
@@ -328,6 +337,11 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
             )}
           </div>
         )}
+        {(!jobIds.length || many || job?.status === 'done') && (
+          <button className="pill export-cover" onClick={openCover}>
+            <ImageIcon size={18} /> {isHe ? 'קאבר לסרטון' : 'A cover for the video'}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -395,6 +409,8 @@ export function App() {
   const [library, setLibrary] = useState(false);
   /** Just made: one line that says so, with what to do next. */
   const [fresh1, setFresh1] = useState('');
+  /** The same video in both shapes, when both were asked for. */
+  const [twins, setTwins] = useState<string[]>([]);
   const [showApi, setShowApi] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   // ?guide=1: a link straight to the guide.
@@ -516,7 +532,7 @@ export function App() {
     setFlow(null);
     setSimple(true);
     if (many) setReview(true);
-    else if (r.kind !== 'free') setFresh1(r.projectId);
+    else if (r.kind !== 'free') (setFresh1(r.projectId), setTwins([r.projectId, ...(r.also || []).map((x) => x.projectId)]));
     for (const n of r.notes.slice(0, 1)) useStore.getState().notify(n);
   };
   return (
@@ -640,7 +656,7 @@ export function App() {
           onDone={(r) => {
             setAutoEdit(false);
             setAutoCtx(null);
-            if (r.kind === 'reel') void openProject(r.projectId);
+            if (r.kind === 'reel') void openProject(r.projectId).then(() => (setFresh1(r.projectId), setTwins([r.projectId, ...(r.also || []).map((x) => x.projectId)])));
             else setReview(true);
           }}
         />
@@ -666,11 +682,26 @@ export function App() {
         <button className="pill" onClick={() => (setFresh1(''), playback.seek(0), playback.play())}>
           {isHe ? 'לצפות' : 'Watch'}
         </button>
+        <button className="pill" onClick={openCover}>
+          <ImageIcon size={18} /> {isHe ? 'קאבר' : 'Cover'}
+        </button>
+        {twins.length > 1 && twins.includes(project.id) && (
+          <button
+            className="pill"
+            onClick={() => {
+              const next = twins[(twins.indexOf(project.id) + 1) % twins.length];
+              void openProject(next).then(() => setFresh1(next));
+            }}
+          >
+            {project.width > project.height ? (isHe ? 'לגרסה לאורך' : 'The tall version') : isHe ? 'לגרסה לרוחב' : 'The wide version'}
+          </button>
+        )}
         <button className="pill" onClick={() => setFresh1('')}>
           {isHe ? 'לערוך' : 'Edit'}
         </button>
       </div>
     )}
+    <CoverHost />
     {dashboard && pro?.Dashboard && <pro.Dashboard initialTab={dashboard} onClose={() => setDashboard(false)} />}
     {results && pro?.Results && <pro.Results start={results === 'next' ? 'next' : undefined} onClose={() => setResults(false)} onOpen={(id) => (setResults(false), void openProject(id))} />}
     {showApi && <ApiDialog onClose={() => setShowApi(false)} />}

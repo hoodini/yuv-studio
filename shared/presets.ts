@@ -216,6 +216,8 @@ export interface ExportPreset {
   fps: number;
   /** Video bitrate ceiling in Mbit/s, so uploads are not re-compressed harder than needed. */
   maxrate: number;
+  /** The biggest file the platform takes, in MB: a long video is compressed to fit under it. */
+  maxMB?: number;
   /**
    * Edges the platform's own interface covers (buttons, caption, top bar), as fractions of the output frame.
    * Approximate: each app moves them a little between versions and screen sizes.
@@ -226,12 +228,14 @@ export const EXPORT_PRESETS: ExportPreset[] = [
   { id: 'youtube', label: 'YouTube · 16:9', labelHe: 'יוטיוב · 16:9', width: 1920, height: 1080, fps: 60, maxrate: 16, safe: { top: 0.05, bottom: 0.05, left: 0.05, right: 0.05 } },
   { id: 'youtube-4k', label: 'YouTube 4K', labelHe: 'יוטיוב 4K', width: 3840, height: 2160, fps: 60, maxrate: 60 },
   { id: 'shorts', label: 'YouTube Shorts · 9:16', labelHe: 'שורטס · 9:16', width: 1080, height: 1920, fps: 60, maxrate: 16, safe: { top: 0.1, bottom: 0.2, left: 0.05, right: 0.14 } },
-  { id: 'reels', label: 'Instagram Reels · 9:16', labelHe: 'רילס · 9:16', width: 1080, height: 1920, fps: 30, maxrate: 10, safe: { top: 0.12, bottom: 0.22, left: 0.05, right: 0.12 } },
-  { id: 'tiktok', label: 'TikTok · 9:16', labelHe: 'טיקטוק · 9:16', width: 1080, height: 1920, fps: 30, maxrate: 10, safe: { top: 0.08, bottom: 0.25, left: 0.05, right: 0.14 } },
-  { id: 'ig-post', label: 'Instagram post · 4:5', labelHe: 'פוסט אינסטגרם · 4:5', width: 1080, height: 1350, fps: 30, maxrate: 10 },
+  { id: 'reels', label: 'Instagram Reels · 9:16', labelHe: 'רילס · 9:16', width: 1080, height: 1920, fps: 30, maxrate: 10, maxMB: 300, safe: { top: 0.12, bottom: 0.22, left: 0.05, right: 0.12 } },
+  { id: 'story', label: 'Story · 9:16', labelHe: 'סטורי · 9:16', width: 1080, height: 1920, fps: 30, maxrate: 10, maxMB: 100, safe: { top: 0.14, bottom: 0.2, left: 0.05, right: 0.05 } },
+  { id: 'tiktok', label: 'TikTok · 9:16', labelHe: 'טיקטוק · 9:16', width: 1080, height: 1920, fps: 30, maxrate: 10, maxMB: 287, safe: { top: 0.08, bottom: 0.25, left: 0.05, right: 0.14 } },
+  { id: 'ig-post', label: 'Instagram post · 4:5', labelHe: 'פוסט אינסטגרם · 4:5', width: 1080, height: 1350, fps: 30, maxrate: 10, maxMB: 300 },
   { id: 'square', label: 'Square · 1:1', labelHe: 'ריבוע · 1:1', width: 1080, height: 1080, fps: 30, maxrate: 10 },
-  { id: 'x', label: 'X post · 16:9', labelHe: 'פוסט X · 16:9', width: 1920, height: 1080, fps: 30, maxrate: 12 },
-  { id: 'linkedin', label: 'LinkedIn · 1:1', labelHe: 'לינקדאין · 1:1', width: 1080, height: 1080, fps: 30, maxrate: 10 },
+  { id: 'x', label: 'X post · 16:9', labelHe: 'פוסט X · 16:9', width: 1920, height: 1080, fps: 30, maxrate: 12, maxMB: 512 },
+  { id: 'linkedin-wide', label: 'LinkedIn · 16:9', labelHe: 'לינקדאין · 16:9', width: 1920, height: 1080, fps: 30, maxrate: 12, maxMB: 5000 },
+  { id: 'linkedin', label: 'LinkedIn · 1:1', labelHe: 'לינקדאין · 1:1', width: 1080, height: 1080, fps: 30, maxrate: 10, maxMB: 5000 },
 ];
 
 /** Languages captions can be translated into (by the model set in the AI agent tab). */

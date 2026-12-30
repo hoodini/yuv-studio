@@ -371,7 +371,9 @@ Needs a Cartesia key, see [VOICE.md](VOICE.md).
 | Tool | What it does |
 |---|---|
 | `plan_edit_for_me` | What the automatic edit would make of a project, and which house style it would use. Read-only |
-| `edit_for_me` | The one-button edit: many clips become a story video, a long talk becomes clips, a short talk one polished clip; `style` picks the customer's look |
+| `edit_for_me` | The one-button edit: many clips become a story video, a long talk becomes clips, a short talk one polished clip; `style` picks the customer's look; `dest` (reel, story, tiktok, shorts, youtube, linkedin, x), `length` in seconds (0 = as needed), `shapes` (`both` = 9:16 and 16:9) and `cover` |
+| `make_cover` | A cover from the video's own footage: a sharp frame, a two-line title, the brand's colours and logo |
+| `set_cover` | Keep a cover made elsewhere with the video, from a file on this computer |
 | `make_ready_clips` | Clips ready to post from a long talk, with every option: count, length, style, `pace` (`fast` / `calm`), `whole` (one video of the whole talk), B-roll, effects, end slide, exact spellings |
 | `list_ready_clips` | The clips made last time from a talk |
 | `auto_edit` | The fast high-energy edit of many clips and photos, with music, captions and a hook |

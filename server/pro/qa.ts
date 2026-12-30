@@ -5,6 +5,8 @@
 //   - nothing runs past the end of the picture (a black ending), the picture has no holes, voices do not overlap
 import type { Asset, Project } from '../../shared/types';
 import { projectDuration } from '../../shared/types';
+import { sealGaps } from '../../shared/ops';
+import { overlap } from '../../shared/ledger';
 import { loadProject, mutate } from '../store';
 import { transcribe } from '../transcribe';
 
@@ -78,10 +80,15 @@ export interface TimelineCheck {
   holes: [number, number][];
   /** Narration clips that overlap another. */
   overlaps: number;
+  /** Seconds of footage that are on screen more than once. */
+  repeated: number;
+  /** Videos and photos of the creator that never appear. */
+  unused: string[];
 }
 
 /** Check (and where it is safe, fix) the timeline of a finished automatic edit. */
 export function checkTimeline(projectId: string, origin = 'qa'): TimelineCheck {
+  if (sealGaps(structuredClone(loadProject(projectId)))) mutate(projectId, (d) => void sealGaps(d), origin);
   const p = loadProject(projectId);
   const full = (p: Project) => p.tracks.filter((t) => t.kind === 'video' && !t.hidden && !/^(FX|B-roll)$/.test(t.name || ''));
   const pieces = full(p).flatMap((t) => t.clips.map((c) => [c.start, c.start + c.duration] as [number, number])).sort((a, b) => a[0] - b[0]);
@@ -117,7 +124,12 @@ export function checkTimeline(projectId: string, origin = 'qa'): TimelineCheck {
     const cs = [...t.clips].sort((a, b) => a.start - b.start);
     for (let i = 1; i < cs.length; i++) if (cs[i].start < cs[i - 1].start + cs[i - 1].duration - 0.02) overlaps++;
   }
-  return { end: Math.round(end * 100) / 100, trimmed, holes, overlaps };
+  const shown = new Map<string, [number, number][]>();
+  for (const t of p.tracks) if (t.kind === 'video' && !t.hidden) for (const c of t.clips) if (c.type === 'video' && c.assetId && !c.fx?.blur) shown.set(c.assetId, [...(shown.get(c.assetId) || []), [c.in, c.in + c.duration * c.speed]]);
+  const seen = new Set(p.tracks.flatMap((t) => (t.kind === 'video' ? t.clips.map((c) => c.assetId) : [])));
+  const own = p.assets.filter((a) => (a.kind === 'video' || a.kind === 'image') && !a.broll && !a.alpha && !a.source && !/^(VO|SFX|FX|Music|Credit|Logo|Card|B-roll|Cover) · /.test(a.name));
+  const repeated = own.reduce((n, a) => n + overlap(shown.get(a.id) || []), 0);
+  return { end: Math.round(end * 100) / 100, trimmed, holes, overlaps, repeated: Math.round(repeated * 10) / 10, unused: own.filter((a) => !seen.has(a.id)).map((a) => a.name) };
 }
 
 /** The check in the creator's language, as notes on the result (only what is worth saying). */
@@ -129,6 +141,8 @@ export function qaNotes(tl: TimelineCheck, lines: LineCheck[], M: (he: string, e
   for (const l of off.slice(0, 6)) notes.push(M(`כדאי להקשיב למשפט ${l.line + 1}: נשמע "${l.heard.slice(0, 80)}" (חסר: ${l.miss.join(', ')}).`, `Listen to line ${l.line + 1}: it sounds like "${l.heard.slice(0, 80)}" (missing: ${l.miss.join(', ')}).`));
   if (tl.trimmed) notes.push(M(`${tl.trimmed} פריטים חרגו מסוף התמונה וקוצרו (בלי מסך שחור בסוף).`, `${tl.trimmed} items ran past the picture and were trimmed (no black ending).`));
   if (tl.holes.length) notes.push(M(`יש ${tl.holes.length} חורים בתמונה (${tl.holes.map(([a, b]) => `${a}-${b}`).join(', ')} שניות).`, `The picture has ${tl.holes.length} holes (${tl.holes.map(([a, b]) => `${a}-${b}`).join(', ')} s).`));
+  if (tl.repeated >= 1) notes.push(M(`${tl.repeated} שניות של צילום מופיעות פעמיים.`, `${tl.repeated} s of footage appear twice.`));
+  if (tl.unused.length) notes.push(M(`${tl.unused.length} קבצים לא נכנסו: מטושטשים, לא קשורים, או שלא היה להם מקום באורך שבחרת (${tl.unused.slice(0, 4).join(', ')}${tl.unused.length > 4 ? '…' : ''}).`, `${tl.unused.length} files were left out: blurry, off the subject, or no room in the length you chose (${tl.unused.slice(0, 4).join(', ')}${tl.unused.length > 4 ? '…' : ''}).`));
   if (tl.overlaps) notes.push(M(`${tl.overlaps} משפטי קריינות חופפים.`, `${tl.overlaps} narration lines overlap.`));
   return notes;
 }

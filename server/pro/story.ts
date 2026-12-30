@@ -36,7 +36,7 @@ function ranges(ids: number[]): [number, number][] {
   return out;
 }
 
-export async function storyCut(lines: { id: number; text: string; start: number; end: number }[], o: { calm: boolean; lang: string; context?: string }): Promise<StoryCut | null> {
+export async function storyCut(lines: { id: number; text: string; start: number; end: number }[], o: { calm: boolean; lang: string; context?: string; /** The length that was asked for, in seconds. */ maxSec?: number }): Promise<StoryCut | null> {
   if (lines.length < 4) return null;
   const total = lines[lines.length - 1].end - lines[0].start;
   const system = [
@@ -45,7 +45,7 @@ export async function storyCut(lines: { id: number; text: string; start: number;
     '- "keep": the line ids that stay, so the video is shorter but loses nothing of the essence: the setup that makes the story understandable, every turn of the argument or story, the conclusion / ruling / answer / punchline, and the message. Drop repetitions, tangents, slow restatements, throat-clearing, greetings and sign-offs that add nothing. Never cut a line that a kept line depends on to be understood.',
     `- "conclusion": the line ids that carry the conclusion, ruling, answer or punchline. They are always kept.`,
     '- "hooks": the 3 best candidates, strongest first, each a short range [first, last] (1-2 lines, at most ~6 seconds) to OPEN the video with, before the story starts: the line that makes a stranger scrolling stop - the central dilemma as a question ("is he liable or not?"), a sharp tension, a surprising claim, a vivid moment. NOT a setup line that only introduces the situation, NOT a greeting, NOT the answer or the conclusion (do not spoil the ending). Prefer the heart of the talk, from its middle or later: it will play again in its own place.',
-    `Aim for roughly 55-80% of the original length (${Math.round(total)} s now), less when much of it is repetition; never cut what the essence needs just to be shorter.`,
+    o.maxSec && o.maxSec < total * 0.8 ? `The creator asked for a video of about ${o.maxSec} seconds: the kept lines and the hook together must not be longer than that (add up the times of the lines). Keep the essence and the conclusion, and drop the rest.` : `Aim for roughly 55-80% of the original length (${Math.round(total)} s now), less when much of it is repetition; never cut what the essence needs just to be shorter.`,
     o.calm ? 'This is respectful content (a class, Torah, a lecture): keep the speaker\'s meaning exact; never take a sentence out of its context.' : '',
     `- "question": when the talk answers a question a viewer could have asked, that question as a viewer would write it in a comment: first person, casual, at most 12 words, in ${o.lang === 'en' ? 'English' : 'Hebrew'} (e.g. "שכחתי חפץ של חבר באוטובוס, אני חייב לשלם?"). It opens the video as a "replying to a comment" card. "" when the talk answers no such question.`,
     'Answer with JSON only: {"keep":[ids],"conclusion":[ids],"hooks":[[first,last],[first,last],[first,last]],"question":"...","why":"one sentence"}',

@@ -51,6 +51,8 @@ export const FEATURES: FeatureGroup[] = [
       f('idea', '0.8.0', 'setup', w('סרטון מרעיון בלבד, בלי צילומים', 'A video from an idea alone'), w('כותבים על מה הסרטון. הסטודיו קורא מקורות, מביא צילומים רשמיים, כותב, מקריין ומשווה על המסך.', 'Write what it is about. The studio reads sources, brings official footage, writes, narrates and compares on screen.'), w('כל הפרויקטים: רק רעיון', 'All projects: just an idea'), { open: 'home', needs: AI, ai: true }),
       f('taste', '0.8.0', 'ready', w('ההעדפות הקבועות שלי', 'My usual preferences'), w('הכללים שכל עריכה אוטומטית קוראת: קצב, מוזיקה, אפקטים, סיום, ומה אף פעם לא לעשות.', 'The rules every automatic edit reads: pace, music, effects, ending, and what never to do.'), w('ערוך לי, ואז "ההעדפות הקבועות שלי"', 'Edit for me, then My usual preferences'), { open: 'edit' }),
       f('landing', '0.11.0', 'ready', w('מילים נוחתות', 'Words that land'), w('עד שש מילים נוחתות על המסך במתכת בדיוק כשהן נאמרות. העריכה האוטומטית מוסיפה את זה לבד כשיש רגע שמתאים.', 'Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
+      f('goal', '0.24.0', 'ready', w('לאן הסרטון, כמה זמן ובאיזו צורה', 'Where it goes, how long, which shape'), w('בוחרים ריל, סטורי, טיקטוק, שורטס, יוטיוב, לינקדאין או X. האורך והצורה מוצעים לבד, אפשר גם לאורך וגם לרוחב יחד, והקובץ נדחס לגודל שהיעד מקבל.', 'Choose Reel, Story, TikTok, Shorts, YouTube, LinkedIn or X. The length and shape are suggested, you can have both shapes at once, and the file is compressed to the size it accepts.'), w('בחלון של סרטון חדש, ובמסך השמירה', 'In the new video window, and when saving'), { open: 'edit' }),
+      f('cover', '0.24.0', 'ready', w('קאבר לסרטון', 'A cover for the video'), w('תמונה חדה מהסרטון עם כותרת גדולה, בצבעים ובלוגו שלך, 9:16 או 16:9. יש גם בקשה מוכנה למודל תמונות משלך.', 'A sharp picture from the video with a big title, in your colours and logo, 9:16 or 16:9. There is also a ready request for an image model of your own.'), w('כשהסרטון מוכן: הכפתור "קאבר". אפשר גם לבקש מראש, בחלון של סרטון חדש', 'When the video is ready: the "Cover" button. You can also ask for it up front, in the new video window')),
       f('shape', '0.23.0', 'ready', w('לאורך או לרוחב, מההתחלה', 'Tall or wide, from the start'), w('בוחרים צורה לפני העריכה, או כותבים "9:16" בבקשה. החלפה אחר כך ממלאת את כל המסך סביב מה שחשוב בתמונה.', 'Choose the shape before the edit, or write "9:16" in the request. Changing it later fills the whole frame around what matters in the picture.'), w('בחלון של סרטון חדש ובערוך לי', 'In the new video window and in Edit for me'), { open: 'edit' }),
       f('concepts', '0.8.0', 'setup', w('קונספטים: לערוך את הבא כמו זה', 'Concepts: edit the next one like this'), w('שומר איך נערך סרטון שאהבת, ומחיל את זה על הבא.', 'Keeps how a video you liked was edited, and applies it to the next.'), w('לצד הסרטון: לבקש מה-AI, ואז "קונספטים"', 'Beside the video: Ask the AI, then Concepts'), { open: 'tool:agent', needs: w('מפתח API למודל', 'An API key for a model') }),
     ],
@@ -124,6 +126,28 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.24.0',
+    date: '2026-12-30',
+    title: w('בלי חזרות ובלי הבזקים, לאן שצריך, ועם קאבר', 'No repeats, no flashes, made for where it goes, with a cover'),
+    added: [
+      w('לפני העריכה בוחרים לאן הסרטון: ריל, סטורי, טיקטוק, שורטס, יוטיוב, לינקדאין או X. האורך והצורה מוצעים לבד.', 'Before the edit you choose where the video goes: Reel, Story, TikTok, Shorts, YouTube, LinkedIn or X. The length and shape are suggested.'),
+      w('"גם וגם": אותו סרטון לאורך (9:16) וגם לרוחב (16:9), וכל אחד ממוסגר מחדש.', '"Both": the same video tall (9:16) and wide (16:9), each framed anew.'),
+      w('קאבר לסרטון: תמונה מהצילומים עם כותרת, בארבעה עיצובים, או בקשה מוכנה למודל תמונות משלך.', 'A cover for the video: a picture from the footage with a title, in four looks, or a ready request for an image model of your own.'),
+      w('הקובץ נדחס לבד לגודל שהיעד מקבל, ויש הודעה כשהסרטון ארוך מדי בשבילו.', 'The file is compressed to the size the destination accepts, and you are told when the video is too long for it.'),
+    ],
+    better: [
+      w('העריכה האוטומטית משתמשת בכל הקליפים שיש בהם רגע חד.', 'The automatic edit uses every clip that has a sharp moment in it.'),
+      w('ביקשת 60 שניות? התוכנית מקוצרת לאורך הזה לפני שהסרטון נבנה.', 'Asked for 60 seconds? The plan is cut to that length before the video is built.'),
+      w('בטלפון: שורת נגן אחת, ויותר מקום לכלים שמתחת לסרטון.', 'On the phone: one row of player controls, and more room for the tools under the video.'),
+    ],
+    fixed: [
+      w('אותם קטעים כבר לא חוזרים שוב ושוב. כשאין חומר חדש, הסרטון יוצא קצר יותר והסטודיו אומר את זה.', 'The same shots no longer come back again and again. When there is nothing new left, the video is shorter and the studio says so.'),
+      w('קטעים שחורים שנמצאים בתוך סרטונים רשמיים כבר לא נכנסים לעריכה.', 'Black parts inside official footage no longer get into the edit.'),
+      w('הבזקים שחורים בין קטעים בנגן, והבזקים לבנים שהעריכה עצמה הוסיפה.', 'Black flashes between shots in the player, and white flashes that the edit itself added.'),
+      w('בטלפון: הודעת שגיאה שנחתכה, כפתור ריק ליד תיבת הבקשה, וכפתור מסך מלא שלא עבד באייפון.', 'On the phone: an error message that was cut off, a blank button beside the request box, and a full screen button that did nothing on an iPhone.'),
+    ],
+  },
   {
     version: '0.23.0',
     date: '2026-12-30',

@@ -277,6 +277,8 @@ export function AgentTab({ phone = false }: { phone?: boolean }) {
   useEffect(() => {
     pinned.current = true;
     log.current?.scrollTo({ top: log.current.scrollHeight });
+    // On the phone the page scrolls, and not the log.
+    if (phone && items.length) log.current?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [items.length]);
 
   const provider = settings?.providers.find((p) => p.id === settings.provider);

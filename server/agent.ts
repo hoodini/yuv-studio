@@ -250,6 +250,8 @@ const HIDDEN = new Set([
   'save_studio_state',
   'update_studio',
   'restore_studio_state',
+  // Reads a file of this computer by its path, and the chat may be open on a phone far away.
+  'set_cover',
   'list_projects',
   'list_videos',
   'organize_videos',

@@ -1,4 +1,5 @@
-import { BLEND_MODES } from '../shared/ops';
+import { BLEND_MODES, sealGaps } from '../shared/ops';
+import { destinationOfPreset, fitRate } from '../shared/destinations';
 import { currentMember, memberPrefix } from './who';
 import type { BlendMode } from '../shared/types';
 // Export: one ffmpeg run builds the whole timeline. Video and image layers are stacked with overlay
@@ -88,6 +89,7 @@ export function safeProject(p: Project): Project {
     return track;
   });
   for (const key of ['watermark', 'marks'] as const) if ((p as any)[key]) (p as any)[key] = clean((p as any)[key]);
+  if (Array.isArray(p.assets)) sealGaps(p);
   return p;
 }
 const ff = (p: string) => p.replace(/\\/g, '/');
@@ -589,7 +591,6 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const codec = nv
     ? ['-c:v', 'h264_nvenc', '-preset', q === 'draft' ? 'p3' : 'p6', '-rc', 'vbr', '-cq', { high: '18', medium: '23', draft: '29' }[q], '-b:v', '0']
     : ['-c:v', 'libx264', '-preset', q === 'draft' ? 'veryfast' : 'medium', '-crf', { high: '17', medium: '21', draft: '27' }[q]];
-  if (preset) codec.push('-maxrate', `${preset.maxrate}M`, '-bufsize', `${preset.maxrate * 2}M`);
   // Sound: AAC that follows the quality. The networks other than YouTube recompress it and ask for less, so 192k there.
   const network = preset && !preset.id.startsWith('youtube');
   const kbps = q === 'draft' ? 128 : q === 'medium' || network ? 192 : 320;
@@ -597,6 +598,9 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   const a = Math.max(0, opts.start ?? 0);
   const b = Math.min(D, opts.end ?? D);
   const span = Math.max(1 / fps, b - a);
+  // A long video for a network with a file limit gets a lower ceiling, so it goes up without a problem.
+  const rate = preset ? Math.min(preset.maxrate, preset.maxMB ? fitRate(preset.maxMB, span, kbps) : preset.maxrate) : 0;
+  if (rate) codec.push('-maxrate', `${n(rate)}M`, '-bufsize', `${n(rate * 2)}M`);
   // The picture and the raw mix are written apart: the loudness is known only when the whole mix exists, and this way
   // the sound is still encoded once. Float samples, so a mix that goes over full scale is not clipped before the limiter.
   const picture = path.join(work, 'picture.mp4');
@@ -658,5 +662,14 @@ export async function exportProject(src: Project, opts: ExportOpts, baseUrl: str
   } finally {
     if (!process.env.STUDIO_KEEP_TMP) fs.rmSync(work, { recursive: true, force: true });
   }
-  return { file: outFile, url: `/exports/${encodeURIComponent(path.basename(outFile))}`, duration: span, width: finalW, height: finalH, preset: preset?.id, fps, encoder: nv ? 'h264_nvenc' : 'libx264', loudness, size: fs.statSync(outFile).size };
+  // Checked, not assumed: if it is still over the limit, the picture is compressed once more.
+  if (preset?.maxMB && fs.statSync(outFile).size > preset.maxMB * 1e6) {
+    update(0.98, 'Encoding');
+    const small = outFile.replace(/\.mp4$/, '.small.mp4');
+    const again = fitRate(preset.maxMB, span, kbps) * 0.8;
+    await run(FFMPEG, ['-hide_banner', '-v', 'error', '-i', outFile, '-c:v', 'libx264', '-preset', 'medium', '-b:v', `${n(again)}M`, '-maxrate', `${n(again)}M`, '-bufsize', `${n(again * 2)}M`, '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', '-y', small]);
+    fs.renameSync(small, outFile);
+  }
+  const most = preset && destinationOfPreset(preset.id)?.max;
+  return { ...(most && span > most + 0.5 ? { over: most } : {}), file: outFile, url: `/exports/${encodeURIComponent(path.basename(outFile))}`, duration: span, width: finalW, height: finalH, preset: preset?.id, fps, encoder: nv ? 'h264_nvenc' : 'libx264', loudness, size: fs.statSync(outFile).size };
 }
