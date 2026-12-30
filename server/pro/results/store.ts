@@ -155,12 +155,16 @@ export class Gone extends Error {
     super('The account was disconnected');
   }
 }
+/** Grows each time an account is forgotten, so long work can tell that what it read is no longer allowed (also after a reconnect). */
+let forgets = 0;
+export const forgotten = () => forgets;
 export const isGone = (account: string) => gone.has(account);
 /** A new read of an account that is connected (again). */
 export const welcome = (account: string) => void gone.delete(account);
 /** Everything the studio kept about an account: when it is disconnected, its numbers go too. */
 export function forgetAccount(account: string) {
   gone.add(account);
+  forgets++;
   const d = open();
   for (const t of ['items', 'snaps', 'daily', 'sources', 'curves']) d.prepare(`DELETE FROM ${t} WHERE account = ?`).run(account);
   // Ideas and labels made from its posts go too (what the creator said about ideas is theirs, and stays).

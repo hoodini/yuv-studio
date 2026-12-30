@@ -255,6 +255,8 @@ const HIDDEN = new Set([
   'organize_videos',
   // Said by the person, on their own ideas; a chat that reads captions does not decide it.
   'mark_idea',
+  // It can start work that is paid for.
+  'what_to_post_next',
   'create_project',
   'list_templates',
   'save_template',

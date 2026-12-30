@@ -7,7 +7,8 @@ import path from 'node:path';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-next-'));
 process.env.STUDIO_DATA = dir;
 const { checkIdeas, markIdea, measure, nextState, startNext } = await import('../server/pro/results/next');
-const { forgetAccount, readDoc, saveItem, writeDoc } = await import('../server/pro/results/store');
+const { forgetAccount, readDoc, saveItem, welcome, writeDoc } = await import('../server/pro/results/store');
+const saveItemAgain = (i: any) => (welcome(i.account), saveItem('local', i));
 let bad = 0;
 const ok = (c: boolean, w: string, got?: unknown) => (c || bad++, console.log(c ? 'ok  ' : 'FAIL', w, c ? '' : JSON.stringify(got)?.slice(0, 300)));
 let seed = 11;
@@ -59,6 +60,30 @@ writeDoc('local', 'next-plan', { at: 'now', lang: 'he', from: 180, groups: g, id
 ok(markIdea('i_aaaa', 'taken').taken.length === 1 && nextState().plan?.ideas.length === 1, 'a taken idea moves to the list');
 ok(markIdea('i_bbbb', 'no').plan?.ideas.length === 0 && readDoc('local', 'next-memory').no[0] === 'the other', 'a refused idea is remembered');
 ok(markIdea('i_aaaa', 'open').plan?.ideas.length === 1 && !nextState().taken.length, 'and it can be undone');
+{
+  // Disconnected in the middle: the model answers after the account is gone (a stand-in for the model, on this computer).
+  const http = await import('node:http');
+  let asked = 0;
+  const srv = http.createServer((_q, r) => {
+    asked++;
+    forgetAccount('acc_1');
+    r.setHeader('content-type', 'application/json');
+    r.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ topics: topics, posts: [] }) } }] }));
+  });
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+  const { saveAgentSettings } = await import('../server/agent');
+  saveAgentSettings({ provider: 'ollama', model: 'test', baseUrl: `http://127.0.0.1:${(srv.address() as any).port}/v1` } as any);
+  writeDoc('local', 'next-labels', { topics: [], of: {} });
+  delete process.env.STUDIO_THINK;
+  const { make } = await import('../server/pro/results/next');
+  const e = await make('he', '').then(() => '', (x: any) => x.message);
+  ok(/disconnected/.test(e) && asked === 1 && !readDoc('local', 'next-plan') && !(readDoc('local', 'next-labels')?.topics || []).length, 'an account disconnected in the middle: the work stops and nothing is kept', { e, asked });
+  srv.close();
+}
+for (const i of real) saveItemAgain(i);
+writeDoc('local', 'next-labels', label(real));
+writeDoc('local', 'next-plan', { at: 'now', lang: 'he', from: 180, groups: g, ideas: [good] });
+ok(!!nextState().plan, 'connected again, with a plan');
 forgetAccount('acc_1');
 ok(!readDoc('local', 'next-plan') && !readDoc('local', 'next-labels') && !nextState().plan, 'a disconnected account takes its ideas and labels along');
 console.log(bad ? `${bad} failed` : 'all passed');
