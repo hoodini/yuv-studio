@@ -34,11 +34,11 @@ Edit in the browser on your own machine. Or tell Claude, Codex or Cursor what yo
 
 Video editors were built for hands on a mouse. AI agents can write code, but they can't open Premiere.
 
-YUV.AI Studio makes **every edit an API call**. The same operations sit behind the editor, a REST API and 114 MCP tools, so an agent can do anything a person can do in the interface, and you see it happen on the timeline. When it's wrong, you undo it like any other edit.
+YUV.AI Studio makes **every edit an API call**. The same operations sit behind the editor, a REST API and 126 MCP tools, so an agent can do anything a person can do in the interface, and you see it happen on the timeline. When it's wrong, you undo it like any other edit.
 
 - **Yours.** It runs on `127.0.0.1`. Your footage never leaves your computer unless you choose a cloud service.
 - **Agent-native.** Not a chat bolted onto an editor: the editor *is* the API.
-- **Free, all of it.** Everything that runs on your computer is free: the editor, the automatic edits, customers and styles, all 114 MCP tools. AGPL-3.0, no watermark, no account, no credits, no export limits. Only what runs on our cloud is paid.
+- **Free, all of it.** Everything that runs on your computer is free: the editor, the automatic edits, customers and styles, all 126 MCP tools. AGPL-3.0, no watermark, no account, no credits, no export limits. Only what runs on our cloud is paid.
 - **Hebrew and English.** Right-to-left captions done right, word-by-word highlight, in both languages.
 
 I released it on my birthday, 23 November 2026, as a gift to everyone who makes videos. If it saves you an evening, [a ⭐ helps other people find it](https://github.com/hoodini/yuv-studio/stargazers).
@@ -97,7 +97,7 @@ No agent? The editor has its own AI chat: bring a key for Claude, OpenAI, Grok, 
 | 🎨 **Brand kits** | Your logo, colours and fonts once; every title, caption, intro and outro follows them, in every project. One kit per client. |
 | 🧩 **Ready-made templates** | YouTube video, Reel · Short · TikTok, Podcast clip, Tutorial, Feed post: the canvas, layout, captions and titles in place, in your brand. |
 | 🤖 **AI agent** | A chat inside the editor that edits while you watch. Its replies stream word by word, and a live line shows what it is doing (thinking, writing, running a tool), the seconds and the tokens. A glow around the frame and a guided cursor show each step. Plans to approve, changes to review. |
-| 🔌 **MCP + REST** | 114 MCP tools and a REST API over the same operations. Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI. |
+| 🔌 **MCP + REST** | 126 MCP tools and a REST API over the same operations. Claude Code, Claude Desktop, Codex, Cursor, VS Code, Gemini CLI. |
 | 💬 **Captions** | Hebrew and English, transcribed locally (faster-whisper) or in the cloud. Word-by-word highlight, 9 styles, an editor to fix mistakes. Captions follow your cuts. |
 | 🌍 **Translated captions** | Into Hebrew, English, Spanish, French, German, Italian, Portuguese or Russian, timing kept. Two languages at once: the translation sits just under the main captions, smaller and lighter (in capitals for Latin-script languages). Every caption layer can be picked and removed. |
 | 🎙️ **Voice** | Narration from text in Hebrew or English. A voice library, or clone your own from a clip you choose. |
@@ -126,6 +126,7 @@ Upload, press **Edit it for me**, and get a finished video. What comes out is a 
 | 📤 **Publishing center** | Queue posts that wait for your approval, then go out now, at your weekly slots or when you choose; a Telegram bot to approve from the phone. Uses your own app keys for each network. |
 | 👀 **Agents that see** | Send the open video to Codex, Claude, Copilot, Grok or Muse on your own plan. The agent looks at the finished frames, edits, looks again, and reports back; you review the changes. It works the other way too: an agent can send what it made into the studio in one step. |
 | 📈 **Results** | How every published video did on Instagram and YouTube, each one against your own usual, and what went together with doing better, with the videos behind it. It says so when there are not enough videos to tell. Your agent can answer with it too, with a chart inside the chat. |
+| 💡 **What to post next** | Ideas for your next videos from the subjects that did better than your usual, each with the videos of yours behind it. The numbers are counted by the studio, not written by the AI. |
 | 💡 **Taste** | Your standing rules ("open on a question", "no music under Torah classes") and pronunciation fixes hold in every automatic edit. |
 
 All of it is an MCP tool too: `edit_for_me`, `make_ready_clips`, `create_client`, `set_house_style`, `save_look_from_project`... Tell your agent *"make three clips from this class in Studio Noga's style"* and watch the editor fill up.
@@ -177,7 +178,7 @@ flowchart LR
   end
 
   you -- "UI" --> gate
-  agent -- "/mcp · 114 tools" --> gate
+  agent -- "/mcp · 126 tools" --> gate
   script -- "/api" --> gate
 
   ops -- "live events" --> you
@@ -212,7 +213,7 @@ Projects, uploads, exports and settings live in `data/`, which is not committed.
 | [Transcription](docs/TRANSCRIPTION.md) | Local Whisper, cloud providers, fixing captions |
 | [Voice and AI clips](docs/VOICE.md) | Narration and voice cloning, importing generated clips by link |
 | [AI agent](docs/AGENT.md) | The chat in the editor, providers and keys, plans, reviewing its changes |
-| [MCP server](docs/MCP.md) | Connect an AI client; the 114 tools; example prompts |
+| [MCP server](docs/MCP.md) | Connect an AI client; the 126 tools; example prompts |
 | [REST API](docs/API.md) | Endpoints and edit operations |
 | [Use it from anywhere](docs/REMOTE.md) | A private address on your own domain through a Cloudflare Tunnel |
 | [Architecture](docs/ARCHITECTURE.md) | Diagrams of the logic and the infrastructure |
