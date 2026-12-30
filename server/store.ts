@@ -120,8 +120,17 @@ export function listProjects() {
     .sort((a, b) => (a!.updatedAt < b!.updatedAt ? 1 : -1));
 }
 
+/** Run before a project goes away: the media library takes in its files first (server/library.ts). */
+export const beforeDelete: ((id: string) => void)[] = [];
 export function deleteProject(id: string) {
   if (currentMember()) loadProject(id);
+  for (const f of beforeDelete) {
+    try {
+      f(id);
+    } catch (e: any) {
+      console.error('[before delete]', e?.message || e);
+    }
+  }
   cache.delete(id);
   fs.rmSync(file(id), { force: true });
 }

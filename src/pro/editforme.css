@@ -273,10 +273,3 @@ html .m-app .efm h2 {
 .efm-own label {
   cursor: pointer;
 }
-.efm-caps {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-}

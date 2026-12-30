@@ -2,6 +2,7 @@
 // what a person thinks in ("the bit about the keynote"), where the full timeline shows 80 clips on 9 tracks.
 // Clicking a scene jumps to it; the tools of the chosen scene hand a request, already scoped to its seconds, to the
 // assistant beside the video, who edits the timeline. The full timeline is one button away.
+import { nameDir } from '../../shared/names';
 import { useMemo, useState } from 'react';
 import { Layers, Pencil, Replace, Scissors, Trash2 } from 'lucide-react';
 import { cutRange, updateClip } from '../../shared/ops';
@@ -144,7 +145,7 @@ export function ScenesStrip({ onFull }: { onFull: () => void }) {
         <div className="scenes-edit">
           {s.caps.map((id) => {
             const cap = project.tracks.flatMap((t) => t.clips).find((c) => c.id === id);
-            return cap ? <input key={id} className="text-input" dir="auto" aria-label={L('טקסט הכתובית', 'Caption text')} value={cap.text || ''} onFocus={() => useStore.getState().checkpoint()} onChange={(e) => useStore.getState().edit((p) => void updateClip(p, id, { text: e.target.value }), true)} /> : null;
+            return cap ? <input key={id} className="text-input" dir={nameDir(cap.text || '')} aria-label={L('טקסט הכתובית', 'Caption text')} value={cap.text || ''} onFocus={() => useStore.getState().checkpoint()} onChange={(e) => useStore.getState().edit((p) => void updateClip(p, id, { text: e.target.value }), true)} /> : null;
           })}
           <button className="pill" onClick={() => setEditing(false)}>
             {L('סיום', 'Done')}
@@ -178,7 +179,7 @@ export function ScenesStrip({ onFull }: { onFull: () => void }) {
               {clock(x.start)} · {Math.max(1, Math.round(x.end - x.start))}
               {L(' ש׳', 's')}
             </b>
-            <span dir="auto">{x.text || L('(בלי דיבור)', '(no speech)')}</span>
+            <span dir={nameDir(x.text || L('(בלי דיבור)', ''))}>{x.text || L('(בלי דיבור)', '(no speech)')}</span>
           </button>
         ))}
       </div>

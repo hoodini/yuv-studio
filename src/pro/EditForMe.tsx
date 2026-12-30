@@ -64,7 +64,7 @@ const req = async (method: string, url: string, body?: any) => {
   return j;
 };
 
-export function EditForMe({ projectId, initialContext, initialShape, autoStart, canLeave, want: asked, onCaptions, onClose, onDone }: { projectId: string; /** Chosen before: this one video, one story from many, or clips from a talk. */ want?: 'one' | 'reel' | 'clips'; onCaptions?: () => void; /** Written on the home screen. */ initialContext?: string; initialShape?: '9:16' | '16:9'; /** Run at once when the project has no media (a video from the prompt alone). */ autoStart?: boolean; /** The edit can be left running: the screen behind shows it again. */ canLeave?: boolean; onClose: () => void; onDone: (r: EditDone) => void }) {
+export function EditForMe({ projectId, initialContext, initialShape, autoStart, canLeave, onClose, onDone }: { projectId: string; /** Written on the home screen. */ initialContext?: string; initialShape?: '9:16' | '16:9'; /** Run at once when the project has no media (a video from the prompt alone). */ autoStart?: boolean; /** The edit can be left running: the screen behind shows it again. */ canLeave?: boolean; onClose: () => void; onDone: (r: EditDone) => void }) {
   const { isHe } = useT();
   const L = (he: string, en: string) => (isHe ? he : en);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -84,7 +84,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   const style = styles.find((s) => s.id === styleId);
   const followName = follow ?? (typeof style?.house.follow === 'string' ? style.house.follow : taste?.follow ? taste.creator : '');
   /** What to make, when the person chooses it rather than taking the suggestion. */
-  const [want, setWant] = useState<'one' | 'reel' | 'clips' | undefined>(asked);
+  const [want, setWant] = useState<'one' | 'reel' | 'clips' | undefined>();
   /** Pictures over the talk: none, what the studio finds, or the person's own. Unset = the suggestion. */
   const [picked, setPicked] = useState<'none' | 'find' | 'own' | null>(null);
   /** Their own videos and photos in this project, beside the talk. */
@@ -297,7 +297,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
         {plan && !run && !tasteOpen && (
           <>
             {fromPrompt && contextBox}
-            {!asked && whatBox}
+            {whatBox}
             <ul className="efm-steps">
               {steps.map((s) => (
                 <li key={s}>
@@ -380,7 +380,6 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
             </button>
             {open && (
               <div className="efm-fold">
-                {asked && whatBox}
                 {!fromPrompt && contextBox}
                 <div className="efm-context">
                   <span className="efm-q">{L('צורת הסרטון', 'Shape of the video')}</span>
@@ -435,11 +434,6 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
                 <Sparkles size={20} /> {L('להתחיל', 'Start')}
               </button>
             </div>
-            {onCaptions && !fromPrompt && plan.media.videos === 1 && (
-              <button className="linkish efm-caps" onClick={onCaptions}>
-                <Captions size={17} /> {L('לא לערוך, רק להוסיף כתוביות', 'No editing, only add captions')}
-              </button>
-            )}
           </>
         )}
         {run && (

@@ -97,9 +97,9 @@ export const FEATURES: FeatureGroup[] = [
     name: w('לקוחות והסטודיו עצמו', 'Customers and the studio itself'),
     items: [
       f('clients', '0.10.0', 'ready', w('לקוחות', 'Customers'), w('לכל לקוח לוגו, צבעים, כתוביות ושקף סיום, וגם כניסה פרטית שמראה רק את הסרטונים שלו.', 'Each customer has a logo, colours, captions and an end slide, and a private entrance that shows only their videos.'), w('תפריט הצד: לקוחות', 'Side menu: Customers'), { open: 'clients', needs: w('כניסה מבחוץ צריכה כתובת אינטרנט לסטודיו', 'Entering from outside needs an internet address for the studio') }),
-      f('projects', '0.9.0', 'ready', w('כל הפרויקטים', 'All projects'), w('מסך הבית: להתחיל סרטון, לחפש ולפתוח קיים.', 'The home screen: start a video, search and open one.'), w('תפריט הצד: כל הפרויקטים', 'Side menu: All projects'), { open: 'home' }),
-      f('again', '0.16.0', 'ready', w('סרטון שכבר העליתי', 'A video I already uploaded'), w('כל סרטון שעלה נשאר ברשימה, ואפשר לערוך אותו שוב בלי להעלות. גם העלאה שנקטעה ממשיכה.', 'Every video that came up stays in a list and can be edited again with no upload. A cut-off upload carries on too.'), w('מסך הבית: סרטון שכבר העליתי', 'Home screen: a video I already uploaded'), { open: 'home' }),
-      f('phone', '0.5.0', 'ready', w('בטלפון', 'On the phone'), w('מעלים סרטון או בוחרים אחד שכבר עלה, בוחרים רק כתוביות או עריכה מלאה, ושומרים.', 'Upload a video or pick one that already came up, choose only captions or a full edit, and save.'), w('פותחים את כתובת הסטודיו בטלפון', "Open the studio's address on a phone"), { needs: w('המחשב של הסטודיו צריך להיות דלוק', "The studio's computer has to be on") }),
+      f('projects', '0.9.0', 'ready', w('כל הפרויקטים', 'All projects'), w('מסך הבית: להעלות סרטון, לחפש ולפתוח קיים.', 'The home screen: start a video, search and open one.'), w('תפריט הצד: כל הפרויקטים', 'Side menu: All projects'), { open: 'home' }),
+      f('library', '0.17.0', 'ready', w('ספריית המדיה', 'Media library'), w('כל קובץ שהעליתם נשמר כאן, גם אחרי שמוחקים פרויקט. בוחרים אותו לסרטון חדש או מוסיפים לפרויקט, בלי להעלות שוב.', 'Every file you uploaded stays here, also after a project is deleted. Pick it for a new video or add it to a project, with no second upload.'), w('תפריט הצד ומסך הבית: ספריית המדיה', 'Side menu and home screen: Media library'), { open: 'home' }),
+      f('phone', '0.5.0', 'ready', w('בטלפון', 'On the phone'), w('מעלים סרטון או בוחרים מהספרייה, בוחרים כתוביות או עריכה מתקדמת, ושומרים.', 'Upload a video or pick one from the library, choose captions or an advanced edit, and save.'), w('פותחים את כתובת הסטודיו בטלפון', "Open the studio's address on a phone"), { needs: w('המחשב של הסטודיו צריך להיות דלוק', "The studio's computer has to be on") }),
       f('look', '0.11.0', 'ready', w('התאמה אישית ונגישות', 'Personalise and accessibility'), w('צבעים, גודל טקסט, גופן, שפה, ניגודיות ופחות תנועה.', 'Colours, text size, font, language, contrast and less motion.'), w('תפריט הצד: התאמה אישית', 'Side menu: Personalise')),
       f('guide', '0.11.0', 'ready', w('מדריך ומה חדש', "Guide and what's new"), w('המסך הזה: כל מה שיש, איפה זה, ומה השתנה בכל גרסה.', 'This screen: everything there is, where it is, and what changed in each version.'), w('תפריט הצד: מדריך ומה חדש', "Side menu: Guide and what's new")),
     ],
@@ -118,6 +118,28 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.17.0',
+    date: '2026-12-30',
+    title: w('מעלים, בוחרים, מקבלים סרטון', 'Upload, choose, get the video'),
+    added: [
+      w('מסך אחד לסרטון חדש: מעלים, בוחרים "תמלול וכתוביות" או "עריכה מתקדמת", ומקבלים סרטון מוכן. אותו מסך בטלפון ובמחשב, בלי הסטודיו ברקע.', 'One screen for a new video: upload, choose "Captions" or "Advanced edit", and get the finished video. The same on a phone and a computer, with no studio behind it.'),
+      w('בעריכה מתקדמת יש מתג לכל דבר: הסרת שתיקות, קיצור לעיקר, סרטוני רקע, מוזיקה, אפקטים, קריינות וכמה סרטונים קצרים.', 'The advanced edit has a switch for each thing: silences, cutting to the essence, B-roll, music, effects, narration and several short videos.'),
+      w('ספריית מדיה: כל קובץ שהעליתם נשמר ואפשר להשתמש בו שוב, גם אחרי שהפרויקט נמחק.', 'A media library: every file you uploaded stays and can be used again, also after its project is deleted.'),
+      w('מי שהגדיר מותג רואה אותו מסומן ויכול להוריד. מי שמנהל כמה מותגים בוחר של מי הסרטון. בלי מותג השאלה לא מופיעה.', 'Whoever set up a brand sees it ticked and can take it off. Whoever runs several chooses whose video it is. With no brand the question does not appear.'),
+      w('אפשר לבחור מה לעשות כבר בזמן ההעלאה. העבודה מתחילה לבד כשהיא מסתיימת.', 'You can choose while the video uploads. The work starts by itself when it ends.'),
+    ],
+    better: [
+      w('בכתוביות, מילים שנשמעו לא נכון מתוקנות לפי ההקשר, כשמחובר AI.', 'In captions, misheard words are put right from the context when an AI is connected.'),
+      w('מסך הבית במחשב: להעלות סרטון או לבחור מהספרייה. סרטון מרעיון ופרויקט ריק נמצאים מתחת.', 'The home screen on a computer: upload a video or pick from the library. A video from an idea and an empty project are below.'),
+      w('בטלפון הכפתורים ומה שכתוב בהם באמצע, הנגן באותו גובה בכל מסך, והכפתור הראשי נשאר במקום.', 'On a phone the buttons and their labels are centred, the player keeps one height on every screen, and the main button stays in place.'),
+      w('טלפון מתקפל שפתוח מקבל גם הוא את המסך הפשוט.', 'A folding phone that is open gets the simple screen too.'),
+    ],
+    fixed: [
+      w('עריכה נוספת של סרטון שכבר נערך נשמרת לידו ולא במקומו.', 'Another edit of a video that was already edited is kept beside it and not in its place.'),
+      w('מחיקת פרויקט מחקה לפעמים את הדרך היחידה להשתמש שוב בקובץ שלו.', 'Deleting a project sometimes removed the only way to use its file again.'),
+    ],
+  },
   {
     version: '0.16.0',
     date: '2026-12-29',

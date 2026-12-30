@@ -21,7 +21,7 @@
 }
 /* Not inside the stage or the editor's own dialogs: their white buttons carry dark text and icons,
    which this rule painted white (an empty circle, a blank pill). */
-.m-app :is(button, select, textarea, a):not(.m-stage *, .dialog *, .err-note *, .ready-note *) {
+.m-app :is(button, select, textarea, a):not(.m-stage *, .dialog *, .err-note *, .ready-note *, .fl *) {
   font: inherit;
   color: inherit;
 }
@@ -317,8 +317,9 @@ html.m-mode body {
 }
 .m-stage {
   margin-inline: calc(var(--m-gut) * -1);
-  height: min(46vh, 430px);
-  min-height: 240px;
+  /* One height on every screen of a project, so nothing jumps between them. */
+  flex: none;
+  height: clamp(180px, 40dvh, 460px);
   display: flex;
   flex-direction: column;
   background: #000;
@@ -897,4 +898,76 @@ html.m-mode body {
   margin: 8px 0 0;
   color: var(--ink-2);
   line-height: 1.45;
+}
+
+/* ---------- One line down the middle (0.17.0). Buttons and what is on them are centred, and never move. ---------- */
+.m-app :is(.m-cta, .m-btn, .m-link, .m-opt, .m-chip, .m-icon):not(.m-stage *) {
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+}
+.m-hero,
+.m-ask,
+.m-panel {
+  text-align: center;
+  justify-items: stretch;
+}
+.m-hero > .m-btn,
+.m-ask > .m-btn {
+  width: 100%;
+}
+.m-ask .m-q {
+  justify-content: center;
+}
+.m-nums {
+  justify-content: center;
+}
+.m-ask > .m-link,
+.m-hero > .m-link {
+  justify-self: center;
+}
+/* Everything keeps to one column a hand can reach, also on a phone that opens to a small tablet. */
+@media (min-width: 620px) {
+  .m-screen {
+    width: 100%;
+    max-width: 640px;
+    margin-inline: auto;
+  }
+  .m-stage {
+    margin-inline: 0;
+    border-radius: 28px;
+  }
+}
+/* A short screen (the outside of a folding phone): the picture gives its room to the buttons. */
+@media (max-height: 620px) {
+  .m-top {
+    min-height: 52px;
+  }
+  .m-stage {
+    height: 44dvh;
+    min-height: 150px;
+  }
+  .m-stage .transport {
+    margin-block: 2px;
+    padding-block: 0;
+  }
+  .m-ask > .m-hint {
+    display: none;
+  }
+  .m-ask {
+    gap: 8px;
+  }
+  .m-cta {
+    min-height: 54px;
+  }
+}
+/* While a project is open, only what is under the picture scrolls. */
+.m-project > .m-ask {
+  padding-inline: 4px;
+  margin-inline: -4px;
+  padding-top: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
 }

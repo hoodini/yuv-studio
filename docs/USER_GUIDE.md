@@ -18,21 +18,28 @@ The rest of this page describes the full editor in detail.
 
 The screen has four parts: the library on one side (Media, Text, Captions, Sounds), the preview in the middle, the inspector for the selected clip on the other side, and the timeline at the bottom. The language toggle in the top bar switches between Hebrew and English.
 
+## A new video, step by step
+
+On a computer it is the same: **Upload a video** on the home screen (or drop files on it), choose **Captions** or **Advanced edit**, and the finished video opens with **Save**. The steps are written under "On your phone".
+
+**Media library** (home screen and side menu): every file you uploaded, also after its project was deleted. Tap files to choose them, then make a new video from them. In an open project: **My files**, then **From my library**.
+
 ## On your phone
 
 Open the studio's address on a phone and it opens in mobile mode (or add `?m=1` to the address anywhere).
 
-1. **Upload a video:** pick one video or several from the gallery. They upload with a progress bar and carry on by themselves if the signal drops.
-2. **What should we do with it?** Two choices:
-   - **Edit it for me:** silences are cut, and captions, music and sounds are added. A long talk becomes several short videos. Press **Start**; you can leave and come back, the edit goes on by itself, and the list of videos says it is being edited.
-   - **Only add captions:** the video stays exactly as it was filmed.
-3. **Your video is ready:** watch it, then **Save**. **Fix something** opens four tabs:
+1. **Upload a video**, or take one from **My media library**. The upload carries on by itself if the signal drops.
+2. **What should we do with it?** You can choose while it uploads:
+   - **Captions:** the video stays exactly as it was filmed.
+   - **Advanced edit:** a switch for each thing: remove silences, cut to the essence, B-roll, background music, effects and sounds, narration, several short videos (a video of a minute or more), and your own pictures and clips.
+   - **Look:** if you set up a brand it is ticked; take it off if you do not want it. With several brands you choose whose video it is.
+3. **Your video is ready:** watch it, then **Save to phone**. **Fix or edit** opens four tabs:
    - **Captions:** tap a wrong word and fix it. Translation and the text file are under **More options**.
    - **Style:** tap a look; the video shows it at once.
    - **Ask:** say in words what to change ("add a title at the start").
    - **Save:** pick where it goes: tall (Reels, TikTok, Shorts, WhatsApp), wide (YouTube) or square. Then **Download** or **Share**.
 
-Everything rarer is under **More options** on the home screen (Google Photos, a video from many photos and clips, publishing, results) and under the **...** button of an open video (edit it again, record a narration, the full editor).
+Everything rarer is under **More options** on the home screen (Google Photos, publishing, results) and under the **...** button of an open video (an advanced edit, add from the library, record a narration, the full editor).
 
 **Install it:** in the browser menu, "Add to Home screen" (Android) or Share > "Add to Home Screen" (iPhone). On Android you can then share a video from the gallery to "YUV Studio".
 

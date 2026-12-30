@@ -1,3 +1,4 @@
+import { nameDir } from '../../shared/names';
 import { Captions, Cloud, Cpu, Download, Languages, Merge, Plus, Replace, Settings2, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { addCaption, deleteClips, mergeCaptions, removeTrack, replaceInCaptions, setCaptionPreset, toSrt, updateClip } from '../../shared/ops';
@@ -151,7 +152,7 @@ function TranscriptEditor({ track, L }: { track: Track; L: (h: string, e: string
               {stamp(c.start)}
             </button>
             <textarea
-              dir="auto"
+              dir={nameDir(c.text || '')}
               rows={1}
               value={c.text || ''}
               onFocus={() => {

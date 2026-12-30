@@ -98,6 +98,12 @@ export interface ShortsOptions {
    * words of caption at a time, a graphic or bubble every ~15 s. calm: long pauses only, slower zooms, three words.
    */
   pace?: 'fast' | 'calm';
+  /** false: no music on this run, whatever the taste says; true: music, also when the taste has none. */
+  music?: boolean;
+  /** false: no logo in the corner on this run. */
+  logo?: boolean;
+  /** With `whole`: every sentence stays, in its order and at its speed. Nothing is chosen, moved or quickened. */
+  keep?: boolean;
 }
 
 export function cleanShortsOptions(b: any): ShortsOptions {
@@ -127,6 +133,9 @@ export function cleanShortsOptions(b: any): ShortsOptions {
     ...(b?.whole === true ? { whole: true } : {}),
     ...(typeof b?.talk === 'string' && /^[\w-]{1,80}$/.test(b.talk) ? { talk: b.talk } : {}),
     ...(b?.own === false ? { own: false } : {}),
+    ...(typeof b?.music === 'boolean' ? { music: b.music } : {}),
+    ...(b?.logo === false ? { logo: false } : {}),
+    ...(b?.keep === true ? { keep: true } : {}),
     pace: b?.pace === 'calm' ? 'calm' : 'fast',
   };
 }
@@ -795,7 +804,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
     });
   }
   // Fast: the talk plays a little quicker (the voice keeps its pitch), and everything over it moves with it.
-  if (o.pace !== 'calm') mutate(p.id, (d) => speedUpTalk(d, FAST_SPEED), 'shorts');
+  if (o.pace !== 'calm' && !o.keep) mutate(p.id, (d) => speedUpTalk(d, FAST_SPEED), 'shorts');
   update(0.3, M('ממקם את הדובר במרכז', 'Fitting the shape, following the speaker'));
 
   // The new shape: follow the speaker's face; without face tracking, the whole picture over a blurred copy of itself.
@@ -893,7 +902,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
   }
   // The creator's taste on top (server/pro/taste.ts): music under the voice, stickers on the strongest lines, the
   // sounds of the edit, the logo and the closing "follow". A calm talk gets a light touch.
-  await finishWithTaste(p.id, plan, lines, toClipH, keep, o, music, portrait, pics, hookDur);
+  await finishWithTaste(p.id, plan, lines, toClipH, keep, o, music, portrait, pics, hookDur, (v, he, en) => update(0.62 + v * 0.13, M(he, en)));
   update(0.75, M('מוסיף פתיחה וסיום', 'Intro, outro and cover'));
 
   // The cover: a strong frame (a second into the hook) with the title, rendered the way an export renders.
@@ -967,7 +976,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
 }
 
 /** The taste layer of a clip (see buildClip). */
-async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[], toClip: (t: number) => number, keep: [number, number][], o: ShortsOptions, music: string, portrait: boolean, pics: Pictures | null = null, hookDur = 0) {
+async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[], toClip: (t: number) => number, keep: [number, number][], o: ShortsOptions, music: string, portrait: boolean, pics: Pictures | null = null, hookDur = 0, tell: (v: number, he: string, en: string) => void = () => {}) {
   const taste = getTaste();
   const calm = o.style !== 'energetic';
   const followName = o.follow !== undefined ? o.follow : taste.follow ? taste.creator : '';
@@ -993,6 +1002,11 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
   // Words that land (server/pro/landing.ts): the strongest build-up of the talk, chosen first so the graphics and
   // bubbles leave it alone; drawn at the end, when the logo it steps around is in its place. The point of a talk is
   // often its last words: only the closing "follow" card, when there is one, keeps them from it.
+  tell(0.05, 'בוחר מה להדגיש על המסך', 'Choosing what to stress on the screen');
+  // Asked at the same time as the words that land: neither needs the other, and each takes a model half a minute.
+  const fastPace = o.pace !== 'calm';
+  const labelling = fx !== 'off' ? beatLabels(clipLines, { calm, lang, ...(fastPace ? { max: Math.round(clipLines.length / 2.5) } : {}) }) : Promise.resolve([]);
+  labelling.catch(() => {});
   const landings = fx !== 'off' && taste.landing ? await findLandings(loadProject(projectId), { calm, busy: [[0, 6.5], ...sources, [after - (followName ? 2.7 : 0), after + 30]] }) : [];
   for (const l of landings) busy.push([l.from, l.to]);
   // Pictures under the lines that name what they show (server/pro/cutaways.ts). The ones the person asked for or
@@ -1014,16 +1028,19 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
       busy.push([c.at, c.at + dur]);
     }
   };
-  if (asked) await placeCuts();
+  if (asked) {
+    tell(0.3, 'מניח תמונות במקומות המתאימים', 'Placing pictures where they fit');
+    await placeCuts();
+  }
   // The beats of the talk (server/pro/beats.ts): labels for the turns, used by the motion graphics and the bubbles.
-  const fastPace = o.pace !== 'calm';
-  const labels = fx !== 'off' ? await beatLabels(clipLines, { calm, lang, ...(fastPace ? { max: Math.round(clipLines.length / 2.5) } : {}) }) : [];
+  const labels = await labelling;
   // Motion graphics made in code for the most visual beats (server/pro/motion.ts), in the customer's colours, made
   // three at a time. Each lies over the speaker's chest for ~3 s, below the captions, with a whoosh.
   const motions: { at: number; file: string; line: number }[] = [];
   if (labels.length && fx !== 'off') {
     const br = loadProject(projectId).brand;
     const P = br ? { ...br.colors } : { primary: '#17BCCF', accent: '#7A6BFF', light: '#FFFFFF', dark: '#08080C' };
+    tell(0.5, 'מצייר גרפיקה', 'Drawing the graphics');
     const ideas = await motionIdeas(clipLines, labels, { calm, lang, max: Math.max(1, Math.min(o.pace === 'calm' ? 4 : 6, Math.floor(after / (o.pace === 'calm' ? 22 : 15)))) });
     const files: (string | null)[] = [];
     for (let i = 0; i < ideas.length; i += 3) files.push(...(await Promise.all(ideas.slice(i, i + 3).map((idea) => makeMotion(idea, P, { lang, calm }).catch(() => null)))));
@@ -1056,6 +1073,7 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
         console.error('[shorts sticker]', err?.message || err);
       }
     }
+  tell(0.9, 'מוסיף מוזיקה וצלילים', 'Adding music and sounds');
   const musicId = music ? (await imp(music, music.includes('reel-music-') ? 'Music · composed' : 'Music · beat')).id : '';
   // Quiet speech (a TV segment, a phone far away) up to social loudness: about -15 LUFS, at most x6.
   const main0 = loadProject(projectId);
@@ -1179,9 +1197,9 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
     if (!tSfx.clips.length) d.tracks = d.tracks.filter((t) => t.id !== tSfx.id);
   }, 'shorts');
   // The logo of the clip's own brand kit (a customer's brand always shows its logo); the default kit's otherwise.
-  if (taste.logo || o.brandId) await brandWatermark(projectId, 'shorts').catch(() => {});
+  if (o.logo !== false && (taste.logo || o.brandId)) await brandWatermark(projectId, 'shorts').catch(() => {});
   // Where the customer put their logo on the approved video.
-  if (look?.logo)
+  if (look?.logo && o.logo !== false)
     mutate(projectId, (d) => {
       if (d.watermark) d.watermark = { ...d.watermark, corner: look.logo!.corner, size: look.logo!.size, opacity: look.logo!.opacity, ...(look.logo!.margin != null ? { margin: look.logo!.margin } : {}) };
     }, 'shorts');
@@ -1263,7 +1281,8 @@ export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: s
   // A short talk is one story (server/pro/story.ts): understood whole, cut to its essence (setup, turns, conclusion
   // and message kept), opened with its strongest hook, then told in order to its conclusion. The reading above still
   // gives the title, sources and post. Without a story cut, every line stays.
-  if (o.whole && plans.length) {
+  if (o.whole && o.keep && plans.length) plans = [{ ...plans[0], segments: [[1, lines.length]] as [number, number][] }];
+  else if (o.whole && plans.length) {
     update(0.39, M('מבין את הסיפור ובוחר איך לפתוח', 'Understanding the whole story and choosing a hook'));
     const cut = await storyCut(lines.map((l) => ({ id: l.id, text: l.text, start: l.start, end: l.end })), { calm: o.style === 'respectful', lang: o.language === 'en' ? 'en' : 'he', context: o.focus });
     const story = cut ? (cut.hook ? cut.segments.slice(1) : cut.segments) : ([[1, lines.length]] as [number, number][]);
@@ -1282,10 +1301,10 @@ export async function makeReadyClips(sourceId: string, o: ShortsOptions, base: s
   // One track of music for the whole run (each clip uses it from its start): composed in the talk's feel, or the beat.
   const taste = getTaste();
   let music = '';
-  if (taste.music !== 'none') {
+  if (o.music ?? taste.music !== 'none') {
     const calm = o.style !== 'energetic';
     try {
-      if (taste.music === 'compose' && musicKey()) music = await makeMusic(topic.slice(0, 160), o.maxSec + 10, calm ? 'calm' : 'hype');
+      if (taste.music !== 'beat' && musicKey()) music = await makeMusic(topic.slice(0, 160), o.maxSec + 10, calm ? 'calm' : 'hype');
     } catch (e: any) {
       console.error('[shorts music]', e?.message || e);
       notes.add(M(`המוזיקה לא הולחנה: ${String(e?.message || e).slice(0, 140)}`, `The music was not composed: ${String(e?.message || e).slice(0, 140)}`));

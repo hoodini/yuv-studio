@@ -44,7 +44,7 @@ const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} $
  * three-minute talk came back silent). About the rest:
  * a 40-second lecture under "clips from a talk" used to come back as one polished clip without a word.
  */
-export function autoPlan(p: Project, want?: string): AutoPlan {
+export function autoPlan(p: Project, want?: string, /** A narration was asked for in so many words: it tells the story instead of the voice in the footage. */ narrated = false): AutoPlan {
   const media = p.assets.filter((a) => (a.kind === 'video' || a.kind === 'image') && !studioMade(a) && !a.alpha && !a.broll);
   const videos = media.filter((a) => a.kind === 'video');
   const images = media.filter((a) => a.kind === 'image');
@@ -56,7 +56,7 @@ export function autoPlan(p: Project, want?: string): AutoPlan {
   // to say something. Otherwise it is material for a reel.
   const talk = [...videos].filter((a) => a.hasAudio).sort((a, b) => b.duration - a.duration)[0];
   const alone = videos.length === 1 && !images.length;
-  const isTalk = !!talk && talk.duration >= 10 && (want === 'clips' || want === 'one' || alone || (want !== 'reel' && talk.duration >= 20 && (media.length <= 2 || talk.duration >= 0.8 * seconds)));
+  const isTalk = !narrated && !!talk && talk.duration >= 10 && (want === 'clips' || want === 'one' || alone || (want !== 'reel' && talk.duration >= 20 && (media.length <= 2 || talk.duration >= 0.8 * seconds)));
   if (!isTalk)
     return { kind: 'reel', media: info, speaks: !!talk && talk.duration >= 20, why: { he: `${count(videos.length, 'סרטון אחד', 'סרטונים')}${images.length ? ` ו${images.length === 1 ? 'תמונה אחת' : `-${images.length} תמונות`}` : ''}: יוצא סרטון אחד מהיר עם סיפור.`, en: `${videos.length} ${videos.length === 1 ? 'clip' : 'clips'}${images.length ? ` and ${images.length} ${images.length === 1 ? 'photo' : 'photos'}` : ''}: one fast video with a story.` } };
   const main = { assetId: talk.id, name: talk.name, duration: Math.round(talk.duration), wide: (talk.width || 0) > (talk.height || 0) };
@@ -77,8 +77,23 @@ export const voiceReady = () => {
   return !!v.apiKey && !!v.voiceId && !currentMember();
 };
 
+/** What the person switched on or off for this one edit. Unset = the creator's taste. */
+export interface AutoChoices {
+  /** Pauses and fillers out. */
+  silences?: boolean;
+  /** Cut to the essence, opened with the strongest sentence. false = everything that was said stays, in its order. */
+  shorten?: boolean;
+  music?: boolean;
+  /** Effects, stickers, graphics and their sounds. */
+  effects?: boolean;
+  captions?: boolean;
+  /** false: no brand at all, also not the default one's logo and closing name. */
+  brand?: boolean;
+}
+export const autoChoices = (b: any): AutoChoices => Object.fromEntries((['silences', 'shorten', 'music', 'effects', 'captions', 'brand'] as const).filter((k) => typeof b?.[k] === 'boolean').map((k) => [k, b[k]]));
+
 /** The request for the chosen engine, with the creator's taste and the optional context. */
-export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: string; aspect?: string; ui?: string; follow?: string; brandId?: string; /** Pictures of what is said. */ broll?: boolean; /** The other videos and photos in the project over the talk; false leaves them out. */ own?: boolean; /** Over many clips: who tells the story. */ narration?: 'none' | 'mine' | 'record' }) {
+export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: string; aspect?: string; ui?: string; follow?: string; brandId?: string; /** Pictures of what is said. */ broll?: boolean; /** The other videos and photos in the project over the talk; false leaves them out. */ own?: boolean; /** Over many clips: who tells the story. */ narration?: 'none' | 'mine' | 'record' } & AutoChoices) {
   const taste = getTaste();
   const ui = b.ui === 'en' ? 'en' : 'he';
   // The customer's house style: whose name closes the video, the end card, how calm it is. The person's own choice
@@ -97,13 +112,16 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
         length: plan.kind === 'prompt' || plan.media.seconds + plan.media.images * 2 < 240 ? 90 : 180,
         // Without a voice that works the story is told in text on the screen: it used to fail after all the work.
         narration: { on: tells === 'record' || (tells === 'mine' && (voiceReady() || (plan.kind === 'prompt' && narratorReady()))), voice: tells === 'record' ? 'record' : 'mine', lang: ui },
-        captions: true,
+        captions: b.captions !== false,
+        ...(typeof b.music === 'boolean' ? { beat: b.music } : {}),
+        ...(typeof b.effects === 'boolean' ? { fx: b.effects, sfx: b.effects } : {}),
+        ...(b.brand === false ? { logo: false, follow: false } : {}),
         cta: { on: false },
         context: b.context || '',
         ui,
         assets,
         ...(typeof b.broll === 'boolean' ? { broll: b.broll } : {}),
-        ...(typeof b.follow === 'string' ? { follow: b.follow || false } : {}),
+        ...(typeof b.follow === 'string' && b.brand !== false ? { follow: b.follow || false } : {}),
       }),
     };
   }
@@ -128,6 +146,12 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
       ...(b.brandId ? { brandId: b.brandId, endCard: !!house?.endCard, ...(house?.fx ? { fx: house.fx } : {}), ...(house?.words?.length ? { words: house.words } : {}), ...(house?.broll === 'on' ? { broll: true } : house?.broll === 'off' ? { broll: false } : {}) } : {}),
       ...(typeof b.broll === 'boolean' ? { broll: b.broll } : {}),
       ...(b.own === false ? { own: false } : {}),
+      ...(b.captions === false ? { captions: false } : {}),
+      ...(b.silences === false ? { tighten: false } : {}),
+      ...(b.shorten === false ? { keep: true } : {}),
+      ...(typeof b.music === 'boolean' ? { music: b.music } : {}),
+      ...(b.effects === false ? { fx: 'off' } : b.effects === true && house?.fx === 'off' ? { fx: 'light' } : {}),
+      ...(b.brand === false ? { logo: false, follow: '' } : {}),
     }),
   };
 }

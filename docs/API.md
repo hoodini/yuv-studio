@@ -22,7 +22,9 @@ From the same machine no authentication is needed. Through a public address ever
 | `POST /api/projects/:id/assets` | Upload, multipart field `files` (one request: over a Cloudflare tunnel, 100 MB at most; use the resumable upload below for larger files) |
 | `POST /api/projects/:id/uploads` | `{ name, size }`: start a resumable upload. Returns `{ uploadId, chunkSize, received }` |
 | `GET /api/uploads` | `{ videos, unfinished }`: videos already in the studio, each once, and uploads that were cut off |
-| `POST /api/projects/:id/assets/reuse` | `{ projectId, assetId }` from that list: the same video in this project, with no upload |
+| `GET /api/library` | The media library: every file that was sent up, also after its project is gone (`{ items }`, with `assetId`, `kind`, `name`, `duration`, `thumb`) |
+| `DELETE /api/library/:id` | Take a file off the library. The file itself is deleted only when no project uses it |
+| `POST /api/projects/:id/assets/reuse` | `{ assetId }` of the library (or `{ projectId, assetId }`): the same file in this project, with no upload |
 | `PUT /api/uploads/:uid?offset=N` | Raw bytes of the next piece (at most `chunkSize`, 8 MB). `N` must equal what already arrived, or the answer is 409 |
 | `GET /api/uploads/:uid` | `{ received, size }`: where to continue after a dropped connection |
 | `POST /api/uploads/:uid/complete` | Import the finished file; returns the asset. `DELETE /api/uploads/:uid` cancels |

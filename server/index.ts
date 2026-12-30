@@ -21,6 +21,7 @@ import { exportProject } from './export';
 import { forgetTasks, mountHandoff } from './handoff';
 import { lookAtAsset, lookAtProject } from './look';
 import { mountUploads } from './uploads';
+import { mountLibrary } from './library';
 import { downloadMedia } from './fetchUrl';
 import { assetCache, buildThumbs, getPeaks, importAsset, mediaExt, thumbTime, run, FFMPEG } from './media';
 import { createMcp } from './mcp';
@@ -588,6 +589,7 @@ app.post(
 app.post('/share', (_req, res) => res.redirect(303, '/?m=1'));
 // Chunked, resumable uploads (phones, and anything over Cloudflare's 100 MB request limit).
 mountUploads(app, wrap, importAsset, origin);
+mountLibrary(app, wrap);
 restoreJobs();
 app.post(
   '/api/projects/:id/assets/import',
@@ -709,6 +711,9 @@ app.post(
     });
   }),
 );
+/** What server/pro adds to captions, when it is there: proofreading, and a brand's saved caption look. */
+let CAPTION_EXTRAS: { proofread: (tr: Record<string, Word[]>, brandId?: string) => Promise<{ tr: Record<string, Word[]>; fixed: number }>; look: (projectId: string, brandId: string) => void } | undefined;
+
 app.post(
   '/api/projects/:id/captions',
   wrap((req) => {
@@ -717,18 +722,32 @@ app.post(
     const from = lang(b.language);
     // Captions in another language than the speech: transcribe, then translate the text, keeping the times.
     const to = b.translateTo && b.translateTo !== from ? checkLang(String(b.translateTo)) : '';
+    const brandId = b.brandId ? resolveBrandId(b.brandId) : undefined;
     if (to) {
       const ready = textModel();
       if (!ready.ok) throw Object.assign(new Error(ready.error), { status: 400 });
     }
     return startJob('captions', p.id, async (update) => {
-      const tr = await transcripts(p, from, to ? (f, m) => update(f * 0.7, m) : update, { force: !!b.force, engine: b.engine });
-      let track = mutate(p.id, (draft) => buildCaptions(draft, tr, { maxWords: b.maxWords, maxChars: b.maxChars, gap: b.gap, preset: b.preset }));
+      const heard = await transcripts(p, from, to ? (f, m) => update(f * 0.7, m) : b.proofread ? (f, m) => update(f * 0.85, m) : update, { force: !!b.force, engine: b.engine });
+      const smart = CAPTION_EXTRAS;
+      let tr = heard;
+      let fixed = 0;
+      // The words that were misheard, put right from the sense of the whole talk (without a model they stay as heard).
+      if (b.proofread && smart && textModel().ok && Object.values(heard).some((w) => w.length)) {
+        update(to ? 0.7 : 0.86, b.ui === 'en' ? 'Checking the words' : 'בודק שהמילים נכונות');
+        ({ tr, fixed } = await smart.proofread(heard, brandId));
+      }
+      let track = mutate(p.id, (draft) => buildCaptions(draft, tr, { maxWords: b.maxWords, maxChars: b.maxChars, gap: b.gap, preset: b.preset || (brandId ? getBrand(brandId).captionPreset : undefined) }));
       if (to) {
         const texts = await translateLines(track.clips.map((c) => c.text || ''), to, from === 'auto' ? undefined : from, (f, m) => update(0.7 + f * 0.3, m));
         track = mutate(p.id, (draft) => setCaptionTexts(draft, track.id, texts, to));
       }
-      return { trackId: track.id, captions: track.clips.length, language: to || from, preview: track.clips.slice(0, 5).map((c) => c.text) };
+      // The brand: its colours, its way of showing captions, and its logo. The picture itself is not touched.
+      if (brandId) {
+        await applyBrand(p.id, brandId, 'captions');
+        smart?.look(p.id, brandId);
+      }
+      return { trackId: track.id, captions: track.clips.length, language: to || from, ...(b.proofread ? { fixed } : {}), preview: track.clips.slice(0, 5).map((c) => c.text) };
     });
   }),
 );
@@ -1228,6 +1247,7 @@ if (fs.existsSync(path.join(ROOT, 'server', 'pro', 'index.ts'))) {
   const spec = './pro/index.ts';
   const pro = await import(spec);
   pro.mount(app, { wrap, pid, base: BASE, token: TOKEN });
+  CAPTION_EXTRAS = pro.captionExtras;
 }
 
 // ---------- the editor UI ----------

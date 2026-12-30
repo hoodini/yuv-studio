@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.16.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.17.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -56,8 +56,8 @@ As of version 0.16.0. The same guide, with a button that opens each thing, is in
 |---|---|---|---|---|
 | **Customers** | Each customer has a logo, colours, captions and an end slide, and a private entrance that shows only their videos. | Side menu: Customers | Works. Note: Entering from outside needs an internet address for the studio | 0.10.0 |
 | **All projects** | The home screen: start a video, search and open one. | Side menu: All projects | Works | 0.9.0 |
-| **A video I already uploaded** | Every video that came up stays in a list and can be edited again with no upload. A cut-off upload carries on too. | Home screen: a video I already uploaded | Works | 0.16.0 |
-| **On the phone** | Upload a video or pick one that already came up, choose only captions or a full edit, and save. | Open the studio's address on a phone | Works. Note: The studio's computer has to be on | 0.5.0 |
+| **Media library** | Every file you uploaded stays here, also after a project is deleted. Pick it for a new video or add it to a project, with no second upload. | Side menu and home screen: Media library | Works | 0.17.0 |
+| **On the phone** | Upload a video or pick one from the library, choose captions or an advanced edit, and save. | Open the studio's address on a phone | Works. Note: The studio's computer has to be on | 0.5.0 |
 | **Personalise and accessibility** | Colours, text size, font, language, contrast and less motion. | Side menu: Personalise | Works | 0.11.0 |
 | **Guide and what's new** | This screen: everything there is, where it is, and what changed in each version. | Side menu: Guide and what's new | Works | 0.11.0 |
 

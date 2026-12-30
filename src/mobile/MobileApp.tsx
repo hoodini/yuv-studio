@@ -1,5 +1,5 @@
 // Mobile mode: the studio on a phone, for one job done well. One path: pick a video, it uploads in pieces (resumable),
-// one question ("captions only" first, or "edit it for me"), then the finished video with one button to save it. Fixing a
+// one choice (only captions, or an advanced edit; src/flow), then the finished video with one button to save it. Fixing a
 // word, another look, a request in words and the shape to save in are tabs behind it; everything rarer is under
 // "more". The heavy work runs on the computer that hosts the studio; the phone is the remote.
 import { guardLeave } from '../actions';
@@ -22,14 +22,16 @@ import { AgentTab } from '../components/AgentTab';
 import { Stage } from '../components/Stage';
 import { connectEvents, flushSave, useStore } from '../store';
 import { pro } from '../proSlot';
+import { type FlowDone, type FlowStart, NewVideo, doneOf } from '../flow/NewVideo';
+import { Library } from '../flow/Library';
 import { takeShared } from './share';
 import './mobile.css';
 
 type L2 = { he: string; en: string };
 const S = {
   newVideo: { he: 'להעלות סרטון', en: 'Upload a video' },
-  newHint: { he: 'בוחרים סרטון, ואז בוחרים: רק כתוביות, או עריכה מלאה.', en: 'Pick a video, then choose: only captions, or a full edit.' },
-  uploaded: { he: 'לבחור סרטון שכבר העליתי', en: 'Use a video I already uploaded' },
+  newHint: { he: 'בוחרים סרטון, ואז: כתוביות, או עריכה מתקדמת.', en: 'Pick a video, then: captions, or an advanced edit.' },
+  uploaded: { he: 'ספריית המדיה שלי', en: 'My media library' },
   recent: { he: 'הסרטונים שלי', en: 'My videos' },
   none: { he: 'עוד אין סרטונים.', en: 'No videos yet.' },
   uploading: { he: 'מעלה', en: 'Uploading' },
@@ -164,12 +166,9 @@ async function fetchFile(url: string, name: string, onProgress: (value: number, 
 
 function useDesktop() {
   return () => {
-    try {
-      // For this visit only: a phone always comes back to the simple screen (main.tsx).
-      sessionStorage.setItem('studio.ui', 'desktop');
-    } catch {}
+    // For this one load only: a phone always comes back to the simple screen (main.tsx).
     const id = new URLSearchParams(location.search).get('project');
-    location.href = id ? `/?project=${encodeURIComponent(id)}` : '/';
+    location.href = id ? `/?m=0&project=${encodeURIComponent(id)}` : '/?m=0';
   };
 }
 
@@ -218,19 +217,16 @@ function PickedFile({ file, ask, onUpload, onOther, onCancel }: { file: File; as
 
 // ---------- home: new video + recent projects ----------
 
-function Home({ onOpen }: { onOpen: (id: string) => void }) {
+function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: FlowStart) => void }) {
   const { t, he, lang } = useL();
   const [list, setList] = useState<{ id: string; name: string; createdAt?: string; updatedAt: string; clips: number }[] | null>(null);
-  const [up, setUp] = useState<{ label: string; value: number } | null>(null);
   const [error, setError] = useState('');
   const owner = useMe((s) => s.owner);
   const [more, setMore] = useState(false);
   /** A file picked from the gallery or shared to the studio: shown first, uploaded only after a tap. */
   const [pending, setPending] = useState<{ file: File; from: 'pick' | 'share' } | null>(null);
-  const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const toDesktop = useDesktop();
-  const [reel, setReel] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [dashboard, setDashboard] = useState(false);
   const [guide, setGuide] = useState(() => new URLSearchParams(location.search).has('guide'));
@@ -250,7 +246,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
     const id = gp;
     setGp('');
     for (const assetId of ids.filter(Boolean)) await api.op(id, 'add_clip', { assetId }).catch(() => {});
-    onOpen(id);
+    onNew({ projectId: id });
   };
   /** Cancelled before anything came in: the empty project goes away. */
   const gpCancel = async () => {
@@ -260,71 +256,15 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
     if (p && !p.assets.length) await api.remove(id).catch(() => {});
   };
 
-  /** Videos that already came up: any of them can be worked on again with no upload. */
   const [ups, setUps] = useState<{ videos: Uploaded[]; unfinished: Unfinished[] }>({ videos: [], unfinished: [] });
-  const [again, setAgain] = useState(false);
+  const [library, setLibrary] = useState(false);
   const loadUps = () => void api.uploaded().then(setUps).catch(() => {});
-  /** A new project's name, that no other project has. */
-  const nameFor = (own: string) => {
-    // A name the camera made up tells nobody which video it is: the day and the hour do.
-    const name = isFileName(own) ? dayName(new Date(), he) : own;
-    const taken = new Set((list || []).map((x) => x.name));
-    let title = name;
-    for (let n = 2; taken.has(title); n++) title = `${name} (${n})`;
-    return title;
-  };
-  const reuse = async (v: Uploaded) => {
-    setError('');
-    let made = '';
-    try {
-      setUp({ label: t('preparing'), value: 1 });
-      made = (await api.create(nameFor(v.name.replace(/\.[^.]+$/, '').slice(0, 60)))).id;
-      const a = await api.reuse(made, v);
-      await api.op(made, 'add_clip', { assetId: a.id });
-      onOpen(made);
-    } catch (e: any) {
-      if (made) await api.remove(made).catch(() => {});
-      setError(String(e.message || e));
-      setUp(null);
-    }
-  };
   const drop = async (u: Unfinished) => {
     setUps((x) => ({ ...x, unfinished: x.unfinished.filter((y) => y.id !== u.id) }));
     await api.dropUpload(u.id).catch(() => {});
   };
 
-  const start = async (files: File[]) => {
-    setError('');
-    abort.current = new AbortController();
-    const free = guardLeave();
-    let made = '';
-    try {
-      setUp({ label: t('uploading'), value: 0 });
-      const p = await api.create(nameFor(files[0].name.replace(/\.[^.]+$/, '').slice(0, 60)));
-      made = p.id;
-      const all = files.reduce((n, f) => n + f.size, 0);
-      let before = 0;
-      for (const [i, file] of files.entries()) {
-        const part = files.length > 1 ? ` ${i + 1} ${he ? 'מתוך' : 'of'} ${files.length}` : '';
-        const a = await uploadChunked(p.id, file, (sent) => setUp({ label: `${t('uploading')}${part}`, value: Math.min(0.99, (before + sent) / all) }), abort.current.signal, i === 0);
-        made = '';
-        before += file.size;
-        if (i === files.length - 1) setUp({ label: t('preparing'), value: 1 });
-        await api.op(p.id, 'add_clip', { assetId: a.id });
-      }
-      setUp(null);
-      onOpen(p.id);
-    } catch (e: any) {
-      setUp(null);
-      // A file that did not come in leaves no empty project behind.
-      if (made) await api.remove(made).catch(() => {});
-      else void api.projects().then(setList).catch(() => {});
-      loadUps();
-      if (e.message !== 'Cancelled') setError(String(e.message || e));
-    } finally {
-      free();
-    }
-  };
+  const start = (files: File[]) => onNew({ files });
   /** Automatic edits that are running, by the project they were started on: the list says so, and learns when they end. */
   const [editing, setEditing] = useState<Record<string, number>>({});
   useEffect(() => {
@@ -333,7 +273,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
     const look = async () => {
       const js = document.hidden ? null : await fetch('/api/jobs').then((r) => (r.ok ? (r.json() as Promise<Job[]>) : null)).catch(() => null);
       if (off || !js) return;
-      const now = Object.fromEntries(js.filter((j) => j.auto && j.status === 'running').map((j) => [j.auto!, j.progress]));
+      const now = Object.fromEntries(js.filter((j) => (j.auto || j.kind === 'captions') && j.status === 'running').map((j) => [j.auto || j.projectId, j.progress]));
       setEditing(now);
       const any = Object.keys(now).length > 0;
       if (had && !any) void api.projects().then((l) => !off && setList(l)).catch(() => {});
@@ -386,16 +326,14 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
             const f = [...(e.target.files || [])];
             e.target.value = '';
             // Picking the file is the choice: it goes up right away (only a file shared from outside asks first).
-            if (f.length) (setPending(null), void start(f));
+            if (f.length) (setPending(null), start(f));
           }}
         />
-        {up ? (
-          <Progress label={up.label} value={up.value} onCancel={up.value < 1 ? () => abort.current?.abort() : undefined} />
-        ) : pending ? (
+        {pending ? (
           <PickedFile
             file={pending.file}
             ask={t('sharedAsk')}
-            onUpload={() => (setPending(null), void start([pending.file]))}
+            onUpload={() => (setPending(null), start([pending.file]))}
             onOther={() => input.current?.click()}
             onCancel={() => setPending(null)}
           />
@@ -421,24 +359,9 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
                     </div>
                   </div>
                 ))}
-                {ups.videos.length > 0 && (
-                  <button className="m-opt" onClick={() => setAgain(!again)} aria-expanded={again}>
-                    <RotateCcw size={20} /> {t('uploaded')}
-                  </button>
-                )}
-                {again && (
-                  <div className="m-ups">
-                    {ups.videos.map((v) => (
-                      <button key={`${v.projectId}.${v.assetId}`} onClick={() => void reuse(v)}>
-                        <img src={v.thumb} alt="" loading="lazy" />
-                        <span>
-                          <b dir="auto">{niceName(v.name.replace(/\.[^.]+$/, ''), v.addedAt, he)}</b>
-                          <small dir="ltr">{`${Math.floor(v.duration / 60)}:${String(Math.floor(v.duration % 60)).padStart(2, '0')}`}</small>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <button className="m-btn" onClick={() => setLibrary(true)}>
+                  <Images size={20} /> {t('uploaded')}
+                </button>
               </>
             )}
             {pro?.GooglePhotosImport && gp && (
@@ -458,11 +381,6 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
             {more && !gp && pro?.GooglePhotosImport && (
               <button className="m-opt" onClick={() => void fromGoogle()}>
                 <Images size={20} /> {he ? 'להביא מגוגל תמונות' : 'Bring from Google Photos'}
-              </button>
-            )}
-            {more && !gp && pro && (
-              <button className="m-opt" onClick={() => setReel(true)}>
-                <Sparkles size={20} /> {he ? 'סרטון מהרבה תמונות וסרטונים' : 'A video from many photos and clips'}
               </button>
             )}
             {more && !gp && owner && pro?.PublishCenter && (
@@ -495,7 +413,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
                 {p.id in editing ? <Loader2 size={20} className="spin" /> : <Film size={20} aria-hidden="true" />}
                 <span>
                   <b dir={nameDir(p.name)}>{niceName(p.name, p.createdAt || p.updatedAt, he)}</b>
-                  <small>{p.id in editing ? `${he ? 'בעריכה' : 'Being edited'} · ${Math.round(editing[p.id] * 100)}%` : new Date(p.updatedAt).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US', { day: 'numeric', month: 'long' })}</small>
+                  <small>{p.id in editing ? `${he ? 'בעבודה' : 'Working'} · ${Math.round(editing[p.id] * 100)}%` : new Date(p.updatedAt).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US', { day: 'numeric', month: 'long' })}</small>
                 </span>
               </button>
             ))}
@@ -505,7 +423,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
         )}
       </section>
 
-      {reel && pro && <pro.ReelWizard onClose={() => setReel(false)} onDone={onOpen} />}
+      {library && <Library useLabel={he ? 'סרטון חדש מזה' : 'New video from this'} onUpload={(files) => (setLibrary(false), start(files))} onClose={() => (setLibrary(false), loadUps())} onUse={(items) => (setLibrary(false), onNew({ items }))} />}
       {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
       {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} onOpen={onOpen} />}
       {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={onOpen} />}
@@ -535,8 +453,7 @@ function Home({ onOpen }: { onOpen: (id: string) => void }) {
 
 // ---------- the project: preview + captions / style / agent / export ----------
 
-/** `begin`: captions were chosen on the way in, so they are made at once. */
-function CaptionsPanel({ project, begin, onSave, onEdit }: { project: Project; begin?: boolean; onSave: () => void; /** Also cut, pictures, music. */ onEdit?: () => void }) {
+function CaptionsPanel({ project, onSave, onEdit }: { project: Project; onSave: () => void; /** Also cut, pictures, music. */ onEdit?: () => void }) {
   const { t, he } = useL();
   const reload = useStore((s) => s.reload);
   const [speech, setSpeech] = useState<'auto' | 'he' | 'en'>(he ? 'he' : 'auto');
@@ -571,7 +488,7 @@ function CaptionsPanel({ project, begin, onSave, onEdit }: { project: Project; b
       .then((r) => r.json())
       .then((js: Job[]) => js.find((j) => j.kind === 'captions' && j.projectId === project.id && j.status === 'running'))
       .catch(() => undefined)
-      .then((j) => (j ? run(he ? 'מוסיף כתוביות' : 'Adding captions', async () => j) : begin ? make() : undefined));
+      .then((j) => (j ? run(he ? 'מוסיף כתוביות' : 'Adding captions', async () => j) : undefined));
   }, []);
   const silences = async () => {
     setError('');
@@ -647,7 +564,7 @@ function CaptionsPanel({ project, begin, onSave, onEdit }: { project: Project; b
             {lines.map((c) => (
               <label key={c.id} className="m-line">
                 <small dir="ltr">{fmt(c.start)}</small>
-                <textarea dir="auto" rows={1} defaultValue={c.text || ''} onBlur={(e) => void save(c.id, e.target.value, c.text || '')} />
+                <textarea dir={nameDir(c.text || '')} rows={1} defaultValue={c.text || ''} onBlur={(e) => void save(c.id, e.target.value, c.text || '')} />
               </label>
             ))}
           </div>
@@ -910,63 +827,64 @@ function Scrubber({ project }: { project: Project }) {
 
 type Tab = 'captions' | 'style' | 'agent' | 'export';
 
-/** What the finished edit gave: one video, or several short ones. */
+/** What the finished work gave: one video, or several short ones. */
 type Made = { id: string; clips: string[]; /** The footage it was made from: another edit starts there. */ from: string; notes: string[] };
-type Want = 'one' | 'clips' | 'reel';
 
-function ProjectScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: (id: string) => Promise<void> }) {
+function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, onSwitch }: { /** Open what a finished edit made. */ onReady: (r: FlowDone) => void; /** They chose to work on it by hand: the tabs, and not the question. */ hand: boolean; setHand: (v: boolean) => void; made: Made | null; setMade: (m: Made | null) => void; onNew: (s: FlowStart) => void; onBack: () => void; onSwitch: (id: string) => Promise<void> }) {
   const project = useStore((s) => s.project)!;
   const { t, he } = useL();
   const [tab, setTab] = useState<Tab>('captions');
-  const [auto, setAuto] = useState(false);
-  const [want, setWant] = useState<Want | undefined>();
-  const editFor = (w?: Want) => (setWant(w), setAuto(true));
   const [menu, setMenu] = useState(false);
-  /** The person chose to work on it: the tabs, and not the question. `captions` starts making them. */
-  const [hand, setHand] = useState<'' | 'captions' | 'free'>('');
-  const [made, setMade] = useState<Made | null>(null);
-  /** An edit of this footage that ended while they were away: it is another project, so the way to it is shown. */
-  const [ended, setEnded] = useState<{ kind: string; projectId: string; clips?: string[]; notes?: string[] } | null>(null);
+  const [library, setLibrary] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const reload = useStore((x) => x.reload);
   const toDesktop = useDesktop();
   // What is on the timeline: pictures added to be shown over a talk are not videos to join to it.
   const used = new Set(project.tracks.flatMap((x) => (x.kind === 'video' ? x.clips.map((c) => c.assetId) : [])));
   const videos = project.assets.filter((a) => a.kind === 'video' && used.has(a.id) && !a.broll && !a.alpha && !/^(VO|SFX|FX|Music|Credit|Logo|Card) · /.test(a.name)).length;
   // Footage with no edit yet (no titles or captions): one question, and nothing else on the screen.
   const raw = videos >= 1 && !project.tracks.some((x) => (x.kind === 'text' || x.kind === 'caption') && x.clips.length);
-  const long = projectDuration(project) >= 60 && videos === 1;
   const view = made && made.clips.concat(made.id).includes(project.id) ? 'made' : raw && !hand ? 'ask' : 'tabs';
-  // Still being edited, or captioned, from before: back to that and not to the question.
+  /** An edit of this footage that ended while they were away. */
+  const [ended, setEnded] = useState<FlowDone | null>(null);
+  // Still being worked on, from before: back to that, and not to the question.
   useEffect(() => {
     let off = false;
-    setEnded(null);
     void fetch('/api/jobs')
       .then((r) => r.json())
       .then((js: Job[]) => {
         if (off) return;
         const last = js.filter((j) => j.auto === project.id && j.status === 'done').pop()?.result;
-        if (last) setEnded({ kind: last.kind, projectId: last.projectId || project.id, clips: (last.run?.clips || []).map((c: any) => c.projectId), notes: last.run?.notes || last.notes });
-        const mine = js.filter((j) => j.status === 'running');
-        if (mine.some((j) => j.auto === project.id)) setAuto(true);
-        else if (mine.some((j) => j.kind === 'captions' && j.projectId === project.id)) setHand('free');
+        setEnded(last ? doneOf(last, project.id) : null);
+        if (js.some((j) => j.status === 'running' && (j.auto === project.id || (j.kind === 'captions' && j.projectId === project.id)))) onNew({ projectId: project.id });
       })
       .catch(() => {});
     return () => void (off = true);
   }, [project.id]);
+  /** Files of the library go into this video, after what is there. */
+  const add = async (items: { assetId: string }[]) => {
+    setAdding(true);
+    try {
+      await flushSave();
+      for (const it of items) {
+        const a = await api.reuse(project.id, it);
+        await api.op(project.id, 'add_clip', { assetId: a.id, ...(a.kind === 'audio' ? { start: 0 } : {}) });
+      }
+      await reload();
+      setLibrary(false);
+    } catch (e: any) {
+      useStore.getState().notify(String(e.message || e));
+    } finally {
+      setAdding(false);
+    }
+  };
   const tabs: [Tab, typeof Captions, keyof typeof S][] = [
     ['captions', Captions, 'captions'],
     ['style', Palette, 'style'],
     ['agent', MessageCircle, 'agent'],
     ['export', Download, 'export'],
   ];
-  const goTab = (x: Tab) => (setMade(null), setHand((h) => h || 'free'), setTab(x));
-  const edited = async (r: { kind: string; projectId: string; clips?: string[]; notes?: string[] }) => {
-    setAuto(false);
-    const from = project.id;
-    const clips = r.clips || [];
-    const id = r.kind === 'reel' ? r.projectId : clips[0] || r.projectId;
-    await onSwitch(id);
-    setMade({ id, clips, from, notes: r.notes || [] });
-  };
+  const goTab = (x: Tab) => (setMade(null), setHand(true), setTab(x));
   return (
     <div className="m-screen m-project">
       <header className="m-top">
@@ -982,10 +900,13 @@ function ProjectScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: (id
             <div className="m-menu-out" onPointerDown={() => setMenu(false)} />
             <div className="m-menu" role="menu" onClick={() => setMenu(false)}>
               {pro?.EditForMe && (
-                <button role="menuitem" onClick={() => editFor(videos === 1 ? 'one' : undefined)}>
-                  <Sparkles size={20} /> {raw ? (he ? 'לערוך לי את הסרטון' : 'Edit it for me') : he ? 'לערוך לי מחדש' : 'Edit it again for me'}
+                <button role="menuitem" onClick={() => onNew({ projectId: project.id, advanced: true })}>
+                  <Sparkles size={20} /> {he ? 'עריכה מתקדמת' : 'Advanced edit'}
                 </button>
               )}
+              <button role="menuitem" onClick={() => setLibrary(true)}>
+                <Images size={20} /> {he ? 'להוסיף מהספרייה' : 'Add from the library'}
+              </button>
               {pro?.VoiceOverButton && <pro.VoiceOverButton variant="menu" />}
               <button role="menuitem" onClick={toDesktop}>
                 <Monitor size={20} /> {t('fullEditor')}
@@ -994,49 +915,22 @@ function ProjectScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: (id
           </>
         )}
       </header>
-      <div className={`m-stage${view === 'tabs' ? '' : ' big'}`}>
+      <div className="m-stage">
         <Stage />
       </div>
       <Scrubber project={project} />
-      {auto && pro?.EditForMe && <pro.EditForMe key={project.id} projectId={project.id} canLeave want={want} onClose={() => setAuto(false)} onDone={(r) => void edited(r)} />}
+      {library && <Library useLabel={he ? 'להוסיף לסרטון' : 'Add to the video'} busy={adding} onClose={() => setLibrary(false)} onUse={(items) => void add(items)} />}
       {view === 'ask' && (
         <div className="m-ask">
           {ended && (
-            <button className="m-pick" onClick={() => void edited(ended)}>
-              <Check size={26} aria-hidden="true" />
-              <span>
-                <b>{(ended.clips?.length || 0) > 1 ? (he ? 'הסרטונים הערוכים מוכנים' : 'The edited videos are ready') : he ? 'הסרטון הערוך מוכן' : 'The edited video is ready'}</b>
-                <small>{he ? 'לחיצה פותחת אותו' : 'Tap to open'}</small>
-              </span>
+            <button className="m-cta" onClick={() => onReady(ended)}>
+              <Check size={20} /> {he ? 'הסרטון הערוך מוכן. לפתוח' : 'The edited video is ready. Open'}
             </button>
           )}
-          <h2 className="m-q">{ended ? (he ? 'לעשות משהו אחר?' : 'Do something else?') : he ? 'מה לעשות עם הסרטון?' : 'What should we do with it?'}</h2>
-          <button className="m-pick main" onClick={() => (setTab('captions'), setHand('captions'))}>
-            <Captions size={26} aria-hidden="true" />
-            <span>
-              <b>{he ? 'רק להוסיף כתוביות' : 'Only add captions'}</b>
-              <small>{he ? 'הסרטון נשאר בדיוק כמו שצולם' : 'The video stays exactly as it was filmed'}</small>
-            </span>
+          <button className={ended ? 'm-btn' : 'm-cta'} onClick={() => onNew({ projectId: project.id })}>
+            <Sparkles size={20} /> {he ? 'כתוביות או עריכה' : 'Captions or an edit'}
           </button>
-          {pro?.EditForMe && (
-            <button className="m-pick" onClick={() => editFor(videos > 1 ? 'reel' : 'one')}>
-              <Sparkles size={26} aria-hidden="true" />
-              <span>
-                <b>{videos > 1 ? (he ? 'לחבר ולערוך לסרטון אחד' : 'Join and edit into one video') : he ? 'לערוך לי את הסרטון' : 'Edit it for me'}</b>
-                <small>{he ? 'חיתוך, כתוביות, תמונות, מוזיקה וצלילים' : 'Cuts, captions, pictures, music and sounds'}</small>
-              </span>
-            </button>
-          )}
-          {pro?.EditForMe && long && (
-            <button className="m-pick" onClick={() => editFor('clips')}>
-              <Scissors size={26} aria-hidden="true" />
-              <span>
-                <b>{he ? 'להכין ממנו כמה סרטונים קצרים' : 'Make several short videos from it'}</b>
-                <small>{he ? 'כל רגע חזק הופך לסרטון נפרד' : 'Each strong moment becomes its own video'}</small>
-              </span>
-            </button>
-          )}
-          <button className="m-link" onClick={() => setHand('free')}>
+          <button className="m-btn" onClick={() => setHand(true)}>
             {he ? 'לערוך לבד' : 'I will edit it myself'}
           </button>
         </div>
@@ -1070,18 +964,11 @@ function ProjectScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: (id
               ))}
             </details>
           )}
-          <h3 className="m-kicker">{he ? 'משהו לא טוב? מה לתקן?' : 'Something not right? What to fix?'}</h3>
-          <button className="m-opt" onClick={() => goTab('captions')}>
-            <Captions size={20} /> {he ? 'מילה שגויה בכתוביות' : 'A wrong word in the captions'}
+          <button className="m-btn" onClick={() => goTab('captions')}>
+            <Captions size={20} /> {he ? 'לתקן או לערוך' : 'Fix or edit'}
           </button>
-          <button className="m-opt" onClick={() => goTab('style')}>
-            <Palette size={20} /> {he ? 'איך הכתוביות נראות' : 'How the captions look'}
-          </button>
-          <button className="m-opt" onClick={() => goTab('agent')}>
-            <MessageCircle size={20} /> {he ? 'משהו אחר, אכתוב מה לשנות' : 'Something else, I will write what to change'}
-          </button>
-          <button className="m-opt" onClick={() => void onSwitch(made.from).then(() => (setMade(null), setHand(''), editFor(want)))}>
-            <RotateCcw size={20} /> {he ? 'לערוך שוב מההתחלה' : 'Edit again from the start'}
+          <button className="m-link" onClick={() => onNew({ projectId: made.from, advanced: true })}>
+            <RotateCcw size={18} /> {he ? 'לנסות שוב, בבחירות אחרות' : 'Try again with other choices'}
           </button>
         </div>
       )}
@@ -1096,8 +983,8 @@ function ProjectScreen({ onBack, onSwitch }: { onBack: () => void; onSwitch: (id
             ))}
           </nav>
           <div className="m-body">
-            {tab === 'captions' && <CaptionsPanel key={project.id} project={project} begin={hand === 'captions'} onSave={() => setTab('export')} onEdit={hand === 'captions' && pro?.EditForMe ? () => editFor(videos === 1 ? 'one' : undefined) : undefined} />}
-            {tab === 'style' && <StylePanel project={project} onMake={() => (setHand('captions'), setTab('captions'))} />}
+            {tab === 'captions' && <CaptionsPanel key={project.id} project={project} onSave={() => setTab('export')} onEdit={pro?.EditForMe && project.tracks.every((x) => x.kind !== 'text' || !x.clips.length) ? () => onNew({ projectId: project.id, advanced: true }) : undefined} />}
+            {tab === 'style' && <StylePanel project={project} onMake={() => setTab('captions')} />}
             {tab === 'agent' && (
               <div className="m-agent">
                 <AgentTab phone />
@@ -1148,8 +1035,20 @@ export function MobileApp() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
+  /** A new video being made, over whatever is open. */
+  const [flow, setFlow] = useState<FlowStart | null>(null);
+  const [made, setMade] = useState<Made | null>(null);
+  const [hand, setHand] = useState(false);
+  const done = async (r: FlowDone) => {
+    await (screen === 'project' ? swap(r.projectId) : open(r.projectId));
+    setMade(r.kind === 'free' ? null : { id: r.projectId, clips: r.clips, from: r.from, notes: r.notes });
+    setHand(r.kind === 'free');
+    setFlow(null);
+  };
   const open = async (id: string) => {
     await useStore.getState().open(id);
+    setHand(false);
+    setMade(null);
     history.pushState(null, '', `/?m=1&project=${encodeURIComponent(id)}`);
     setScreen('project');
   };
@@ -1165,7 +1064,8 @@ export function MobileApp() {
 
   return (
     <div className="m-app">
-      {screen === 'project' && project ? <ProjectScreen onBack={back} onSwitch={swap} /> : screen === 'project' ? <div className="m-loading"><Loader2 className="spin" /></div> : <Home onOpen={(id) => void open(id)} />}
+      {screen === 'project' && project ? <ProjectScreen onReady={(r) => void done(r).catch((e) => useStore.getState().notify(String(e.message || e)))} hand={hand} setHand={setHand} made={made} setMade={setMade} onNew={setFlow} onBack={back} onSwitch={swap} /> : screen === 'project' ? <div className="m-loading"><Loader2 className="spin" /></div> : <Home key={flow ? 'flow' : 'home'} onNew={setFlow} onOpen={(id) => void open(id)} />}
+      {flow && <NewVideo start={flow} onClose={(working) => (setFlow(null), working && screen === 'project' && back())} onDone={(r) => void done(r).catch((e) => useStore.getState().notify(String(e.message || e)))} />}
       {toast && <div className="m-toast" dir="auto">{toast}</div>}
       {screen === 'project' && project && <AgentFx />}
     </div>

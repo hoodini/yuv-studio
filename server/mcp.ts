@@ -138,11 +138,12 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
       return { asset, clip: clip?.result };
     },
   );
-  tool('list_uploads', 'Videos the user already uploaded to the studio, in any project, each once (newest first). Use it when they want to work again on a video they sent before: reuse_upload puts it in another project with no new upload.', {}, async () => ((await api('GET', '/api/uploads')) as any).videos.map(({ thumb, ...v }: any) => v));
+  tool('list_uploads', 'Videos the user already uploaded to the studio, in any project, each once (newest first). Use it when they want to work again on a video they sent before: reuse_upload puts it in another project with no new upload. list_library also has pictures and sounds.', {}, async () => ((await api('GET', '/api/uploads')) as any).videos.map(({ thumb, ...v }: any) => v));
+  tool('list_library', 'The media library: every video, picture and sound the user ever sent to the studio, each once (newest first), also when the project it came with was deleted. reuse_upload puts one into a project with no new upload.', { kind: z.enum(['video', 'image', 'audio']).optional() }, async ({ kind }) => ((await api('GET', '/api/library')) as any).items.filter((x: any) => !kind || x.kind === kind).map(({ thumb, projectId, ...v }: any) => v));
   tool(
     'reuse_upload',
-    'Put a video that is already in the studio (from list_uploads) into a project, with no upload. With addToTimeline it is also placed on the timeline.',
-    { projectId: pid, fromProjectId: z.string().describe('projectId of the row in list_uploads'), assetId: z.string(), addToTimeline: z.boolean().optional() },
+    'Put a file that is already in the studio (from list_library or list_uploads) into a project, with no upload. With addToTimeline it is also placed on the timeline.',
+    { projectId: pid, fromProjectId: z.string().optional().describe('Not needed for a file of the library'), assetId: z.string(), addToTimeline: z.boolean().optional() },
     async (a) => {
       const asset: any = await api('POST', `/api/projects/${a.projectId}/assets/reuse`, { projectId: a.fromProjectId, assetId: a.assetId });
       const clip = a.addToTimeline ? await op(a.projectId, 'add_clip', { assetId: asset.id }) : undefined;
@@ -369,7 +370,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   tool(
     'generate_captions',
     `Transcribe and build the caption track. Captions follow every cut already made. language is the language SPOKEN in the video. translateTo shows the captions in another language (e.g. Hebrew speech with English captions): the speech is transcribed, then the text is translated by the model set in the studio's AI agent tab, keeping every caption's timing. Caption languages: ${CAPTION_LANG_IDS.join(', ')}. Presets: ${CAPTION_PRESETS.map((p) => p.id).join(', ')}.`,
-    { projectId: pid, language: z.enum(['he', 'en', 'auto']), translateTo: z.enum(CAPTION_LANG_IDS).optional().describe('Language of the captions, when it differs from the speech'), preset: z.string().optional(), maxWords: z.number().optional(), maxChars: z.number().optional(), engine: z.enum(['auto', 'local', 'cloud']).optional(), force: z.boolean().optional().describe('Transcribe again instead of using the saved transcript') },
+    { projectId: pid, language: z.enum(['he', 'en', 'auto']), translateTo: z.enum(CAPTION_LANG_IDS).optional().describe('Language of the captions, when it differs from the speech'), preset: z.string().optional(), maxWords: z.number().optional(), maxChars: z.number().optional(), engine: z.enum(['auto', 'local', 'cloud']).optional(), force: z.boolean().optional().describe('Transcribe again instead of using the saved transcript'), proofread: z.boolean().optional().describe('Put misheard words right from the sense of the whole talk before the captions are made (needs a connected AI model)'), brandId: z.string().optional().describe("A brand kit (list_brands) or 'default': captions in its look, and its logo in the corner") },
     async ({ projectId, ...rest }) => waitJob((await api('POST', `/api/projects/${projectId}/captions`, rest)).id),
   );
   tool(

@@ -13,6 +13,18 @@ export interface BrandKit extends BrandStyle {
   isDefault?: boolean;
 }
 
+/** A file of the media library (server/library.ts). */
+export interface LibraryItem {
+  id: string;
+  kind: 'video' | 'image' | 'audio';
+  name: string;
+  duration: number;
+  size: number;
+  addedAt: string;
+  wide: boolean;
+  thumb: string;
+  assetId: string;
+}
 export interface Uploaded {
   projectId: string;
   assetId: string;
@@ -87,7 +99,9 @@ export const api = {
   uploaded: () => req<{ videos: Uploaded[]; unfinished: Unfinished[] }>('GET', '/api/uploads'),
   dropUpload: (id: string) => req('DELETE', `/api/uploads/${id}`),
   /** A video that is already here, in another project: no upload. */
-  reuse: (id: string, v: { projectId: string; assetId: string }) => req<Asset>('POST', `/api/projects/${id}/assets/reuse`, { projectId: v.projectId, assetId: v.assetId }),
+  library: () => req<{ items: LibraryItem[] }>('GET', '/api/library').then((r) => r.items),
+  forget: (id: string) => req('DELETE', `/api/library/${id}`),
+  reuse: (id: string, v: { projectId?: string; assetId: string }) => req<Asset>('POST', `/api/projects/${id}/assets/reuse`, { projectId: v.projectId, assetId: v.assetId }),
   importPath: (id: string, path: string) => req<Asset>('POST', `/api/projects/${id}/assets/import`, { path }),
   /** Download a file from a link; resolves when the import job has finished. */
   importUrl: async (id: string, url: string) => {

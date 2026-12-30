@@ -12,20 +12,16 @@ import './fonts';
 import './styles.css';
 import './fx.css';
 
-const PHONE = matchMedia('(max-width: 820px) and (pointer: coarse)').matches;
+// A phone says so itself. By width alone, a folding phone that is open counted as a computer.
+const PHONE = /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent) || matchMedia('(max-width: 820px) and (pointer: coarse)').matches;
 /**
- * Phones get the mobile mode; ?m=1 forces it. "Full editor" holds for this visit only, with a way back on the screen:
- * the choice used to be saved, and one tap on it left a phone in the computer's screens for good (29.12.2026).
+ * Phones always get the mobile mode; ?m=1 forces it on anything. "Full editor" is ?m=0, which the editor takes off the
+ * address: the next load is the simple screen again. The choice used to be kept (for good, later for the visit, which
+ * on a phone lasts for days), and one tap on it left a phone in the computer's screens (29 and 30.12.2026).
  */
 function wantsMobile() {
   const q = new URLSearchParams(location.search);
   if (q.has('m')) return q.get('m') !== '0';
-  let pref = '';
-  try {
-    localStorage.removeItem('studio.ui');
-    pref = sessionStorage.getItem('studio.ui') || '';
-  } catch {}
-  if (pref) return pref === 'mobile';
   return PHONE;
 }
 
@@ -48,11 +44,6 @@ function BackToPhone() {
 applyA11y(loadA11y());
 applyLook(loadLook());
 const mobile = wantsMobile();
-if (mobile) {
-  try {
-    if (new URLSearchParams(location.search).get('m') === '1') sessionStorage.removeItem('studio.ui');
-  } catch {}
-}
 // Usage measurement: wired always, sends nothing until the person agreed in the banner.
 startAnalytics();
 track('view', { screen: new URLSearchParams(location.search).has('project') ? 'editor' : 'home', mode: mobile ? 'mobile' : 'desktop' });

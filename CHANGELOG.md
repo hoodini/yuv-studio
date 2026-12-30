@@ -1,5 +1,20 @@
 # What's new
 
+## 0.17.0 · 30 December 2026
+
+**Upload, choose, get the video**
+
+- **One screen for a new video** (`src/flow/NewVideo.tsx`), the same on a phone and a computer, with no studio behind it: the file goes up, and meanwhile one choice, **Captions** or **Advanced edit**. The work starts by itself when the upload ends, and the finished video opens with "Save". Work that is running is found again when the video is opened.
+- **Advanced edit:** a switch each for silences, cutting to the essence, B-roll, music, effects and sounds, narration, several short videos, and your own pictures. They hold for this edit only (`POST /pro/auto` and `edit_for_me`: `silences`, `shorten`, `music`, `effects`, `captions`, `brand`, `narrated`).
+- **Brand:** one brand is ticked and can be taken off, several are a choice, none means no question. For captions it sets their look and the logo.
+- **Media library** (`server/library.ts`, `src/flow/Library.tsx`): every file that was sent up, also after its project is deleted. Use it for a new video, add it to a project, or delete it. `GET /api/library`, `DELETE /api/library/:id`; `POST /assets/reuse` needs only `assetId`.
+- **Captions** are proofread from the context when an AI is connected (`proofread: true`), and take `brandId`.
+- **The computer's home screen:** upload, or the library. The idea box and the empty project are one line below.
+- **Phones:** labels are centred, the player has one height on every screen, the main button does not move. A phone is known by its browser, so a folding phone that is open stays in the simple screen; "Full editor" holds for one load.
+- **For agents:** `list_library` (117 MCP tools); `generate_captions` takes `proofread` and `brandId`.
+- Fixed: another edit of a video that already holds an edit is made beside it.
+- `npm run test:library`.
+
 ## 0.16.0 · 29 December 2026
 
 **Only captions, and no second upload**

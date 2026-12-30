@@ -2,7 +2,7 @@
 // the work: home and projects, the video being edited, raw media, publishing, costs. It folds to icons with the label
 // under each (never icons alone: unlabelled icons are not found), and remembers that in this browser.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { BarChart3, BookOpen, ChevronDown, Clapperboard, Home, PanelRightClose, PanelRightOpen, Plug, Send, TrendingUp, Users, Wrench } from 'lucide-react';
+import { BarChart3, BookOpen, ChevronDown, Clapperboard, Home, Images, PanelRightClose, PanelRightOpen, Plug, Send, TrendingUp, Users, Wrench } from 'lucide-react';
 import { A11yButton } from './A11yPanel';
 import { useT } from '../i18n';
 import { useLayout } from '../layout';
@@ -30,6 +30,7 @@ export function Sidebar({
   onMini,
   onHome,
   onEditor,
+  onLibrary,
   onPublish,
   onResults,
   onClients,
@@ -46,6 +47,8 @@ export function Sidebar({
   onMini: (v: boolean) => void;
   onHome: () => void;
   onEditor: () => void;
+  /** Everything that was ever sent to the studio. */
+  onLibrary: () => void;
   /** Absent in the open-source edition. */
   onPublish?: () => void;
   onResults?: () => void;
@@ -92,6 +95,7 @@ export function Sidebar({
       </button>
       <Item id="home" icon={<Home size={22} />} label={L('כל הפרויקטים', 'All projects')} onClick={onHome} current={!screen && view === 'home'} />
       <Item id="editor" icon={<Clapperboard size={22} />} label={L('הסרטון הפתוח', 'The open video')} onClick={onEditor} current={!screen && view === 'editor'} />
+      <Item id="library" icon={<Images size={22} />} label={L('ספריית המדיה', 'Media library')} onClick={onLibrary} current={screen === 'library'} />
       {onClients && <Item id="clients" icon={<Users size={22} />} label={L('לקוחות', 'Customers')} onClick={onClients} current={screen === 'clients'} />}
       {onPublish && <Item id="publish" icon={<Send size={22} />} label={L('פרסום ברשתות', 'Post to networks')} onClick={onPublish} current={screen === 'publish'} />}
       {onResults && <Item id="results" icon={<TrendingUp size={22} />} label={L('תוצאות', 'Results')} onClick={onResults} current={screen === 'results'} />}

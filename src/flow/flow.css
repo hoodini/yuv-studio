@@ -1,0 +1,544 @@
+/* A new video and the media library: a screen of their own, the same on a phone and a computer. The header and the
+   button at the bottom never move; only what is between them scrolls. */
+.fl {
+  position: fixed;
+  inset: 0;
+  z-index: 280;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(760px 460px at 90% -10%, rgba(var(--c2), 0.34), transparent 64%),
+    radial-gradient(640px 420px at -5% 110%, rgba(var(--c1), 0.14), transparent 62%),
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--ui);
+  font-size: calc(17px * var(--ts, 1));
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.fl-lib {
+  z-index: 290;
+}
+.fl *,
+.fl *::before,
+.fl *::after {
+  box-sizing: border-box;
+}
+:where(.fl button:not(.err-note *, .ready-note *)) {
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.fl button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.fl :focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.fl-top,
+.fl-body,
+.fl-foot {
+  width: 100%;
+  max-width: 600px;
+  margin-inline: auto;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+}
+.fl-lib :is(.fl-top, .fl-body, .fl-foot) {
+  max-width: 960px;
+}
+.fl-top {
+  flex: none;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  min-height: 64px;
+  padding-top: env(safe-area-inset-top);
+}
+.fl-top h1 {
+  grid-column: 2;
+  margin: 0;
+  text-align: center;
+  font-size: calc(19px * var(--ts, 1));
+  font-weight: 700;
+}
+.fl .fl-x {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.1);
+}
+.fl-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: 4px 20px;
+  scrollbar-width: thin;
+}
+.fl-body > * {
+  flex: none;
+}
+.fl h2 {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: calc(24px * var(--ts, 1));
+  font-weight: 800;
+  line-height: 1.25;
+}
+.fl h3 {
+  margin: 0;
+  text-align: center;
+  font-size: calc(18px * var(--ts, 1));
+  font-weight: 700;
+}
+.fl-up {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: calc(48px * var(--ts, 1));
+  padding: 0 18px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--panel-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fl-up > :not(i) {
+  position: relative;
+  z-index: 1;
+}
+.fl-up > i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: rgba(var(--c1), 0.32);
+  transition: width 0.3s;
+}
+.fl-up.done > i {
+  background: rgba(var(--c1), 0.16);
+}
+.fl-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.fl-modes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 148px;
+  padding: 16px 10px;
+  border-radius: 26px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.12);
+  text-align: center;
+}
+.fl-modes svg {
+  color: var(--cyan-2);
+}
+.fl-modes b {
+  font-size: calc(18px * var(--ts, 1));
+  line-height: 1.2;
+}
+.fl-modes small,
+.fl-switch small {
+  color: var(--ink-2);
+  font-size: calc(15px * var(--ts, 1));
+  line-height: 1.35;
+}
+.fl [role='radio'][aria-checked='true'] {
+  box-shadow: inset 0 0 0 2.5px var(--cyan);
+  background: rgba(var(--c1), 0.14);
+}
+.fl-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.fl-fixed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-2);
+}
+.fl-fixed svg {
+  color: var(--cyan-2);
+}
+.fl-switch {
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.08);
+}
+.fl-switch > button {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: none;
+  text-align: start;
+}
+.fl-switch > button > svg,
+.fl-switch > button > img {
+  justify-self: center;
+  color: var(--cyan-2);
+}
+.fl-switch > button > span {
+  display: grid;
+  gap: 2px;
+}
+.fl-switch b {
+  font-weight: 700;
+  line-height: 1.25;
+}
+.fl-switch > button > i {
+  position: relative;
+  width: 54px;
+  height: 32px;
+  border-radius: 999px;
+  background: rgba(var(--w), 0.2);
+  transition: background 0.2s;
+}
+.fl-switch > button > i::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  transition: inset-inline-start 0.2s;
+}
+.fl-switch > button[aria-checked='true'] > i {
+  background: var(--violet-2);
+}
+.fl-switch > button[aria-checked='true'] > i::after {
+  inset-inline-start: 25px;
+}
+.fl-switch > .fl-chips {
+  padding: 0 16px 16px;
+}
+.fl img {
+  object-fit: contain;
+}
+.fl-switch img,
+.fl-brands img {
+  width: 28px;
+  height: 28px;
+}
+.fl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.fl-chips button {
+  min-height: 46px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.12);
+  font-weight: 600;
+  text-align: center;
+}
+.fl-brands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(100px * var(--ts, 1)), 1fr));
+  gap: 10px;
+}
+.fl-brands button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 92px;
+  padding: 12px 8px;
+  border-radius: 22px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.12);
+  text-align: center;
+  font-weight: 600;
+}
+.fl button.fl-own,
+.fl button.fl-ended {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgba(var(--w), 0.24);
+  text-align: center;
+  font-weight: 700;
+}
+.fl button.fl-ended {
+  box-shadow: inset 0 0 0 2px var(--cyan);
+}
+.fl button.fl-link,
+.fl button.fl-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 48px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: none;
+  text-align: center;
+  color: var(--ink-2);
+}
+.fl button.fl-link,
+.fl-more span {
+  color: var(--cyan-2);
+  font-weight: 700;
+}
+.fl-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.fl-two label,
+.fl-wish {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  color: var(--ink-2);
+  font-size: calc(15px * var(--ts, 1));
+}
+.fl select,
+.fl textarea {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px rgba(var(--w), 0.12);
+  color: var(--ink);
+  font: 500 max(16px, calc(16px * var(--ts, 1))) / 1.4 var(--ui);
+}
+.fl textarea {
+  resize: none;
+}
+.fl-foot {
+  flex: none;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding-block: 12px calc(12px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+.fl-foot small {
+  min-height: 1.4em;
+  color: var(--ink-2);
+  font-size: calc(14px * var(--ts, 1));
+}
+.fl-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.fl .fl-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 24px;
+  border-radius: 999px;
+  background: var(--pill);
+  color: var(--pill-ink);
+  box-shadow: 0 0 0 3px var(--violet-2);
+  font-size: calc(19px * var(--ts, 1));
+  font-weight: 800;
+}
+.fl-work {
+  align-items: center;
+  justify-content: safe center;
+  text-align: center;
+}
+.fl-ring {
+  display: grid;
+  place-items: center;
+  width: 164px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--bg) 86%, transparent 87%),
+    conic-gradient(var(--cyan), var(--violet-2) calc(var(--v) * 360deg), rgba(var(--w), 0.14) 0);
+}
+.fl-ring b {
+  font: 700 calc(38px * var(--ts, 1)) / 1 'Inter Tight', 'Inter', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.fl-msg,
+.fl-note {
+  margin: 0;
+  min-height: 1.5em;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.fl-note {
+  min-height: 3em;
+  max-width: 34ch;
+}
+.fl-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.fl-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fl-steps i,
+.fl-steps svg {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--panel-2);
+  font-style: normal;
+  font-size: calc(14px * var(--ts, 1));
+}
+.fl-steps svg {
+  background: rgba(var(--c1), 0.3);
+}
+.fl-steps [aria-current] {
+  color: var(--ink);
+}
+.fl-steps [aria-current] i {
+  background: var(--violet-2);
+  color: #fff;
+}
+
+.fl-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(104px * var(--ts, 1)), 1fr));
+  gap: 14px 10px;
+}
+.fl-tiles button {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  text-align: center;
+}
+.fl-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--panel-2);
+  color: var(--cyan-2);
+}
+.fl-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fl-pic em {
+  position: absolute;
+  bottom: 6px;
+  inset-inline-start: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(8, 8, 12, 0.78);
+  color: #fff;
+  font: 600 13px/1.4 'Inter Tight', 'Inter', sans-serif;
+}
+.fl-pic i {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(8, 8, 12, 0.5);
+  box-shadow: inset 0 0 0 2px #fff;
+  color: #fff;
+  font: 700 14px/1 'Inter Tight', 'Inter', sans-serif;
+}
+.fl-tiles [aria-checked='true'] .fl-pic {
+  box-shadow: 0 0 0 3px var(--cyan);
+}
+.fl-tiles [aria-checked='true'] .fl-pic i {
+  background: var(--violet-2);
+}
+.fl-tiles b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(14px * var(--ts, 1));
+  font-weight: 600;
+}
+.fl-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 34ch;
+  margin: 60px auto;
+  text-align: center;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.fl-wait {
+  margin: 60px auto;
+}
+/* A short screen (the outside of a folding phone): the same things, closer together. */
+@media (max-height: 620px) {
+  .fl-modes button {
+    min-height: 112px;
+    padding: 10px 8px;
+  }
+  .fl-ring {
+    width: 120px;
+  }
+  .fl-top {
+    min-height: 54px;
+  }
+}

@@ -15,11 +15,13 @@ import { mountResults } from './results';
 import { resultsTools } from './results/mcp';
 import { narratorReady } from './narrator';
 import { buildReel, checkNarration, cleanReelOptions, type ReelOptions } from './reel';
-import { autoPlan, autoRequest, voiceReady } from './autoedit';
+import { autoChoices, autoPlan, autoRequest, voiceReady } from './autoedit';
+import type { Word } from '../../shared/types';
+import { proofread } from './proofread';
 import { raw as expressRaw } from 'express';
 import { captureLook, getLook, removeLook } from './look';
 import { clientView, createClient, listClients, refreshLook, updateClient } from './clients';
-import { addOutroSlide, lastStyle, listStyles, outroFromAsset, outroPath, pickStyle, rememberStyle, removeOutro, saveHouse, setOutro, stripStyle } from './house';
+import { addOutroSlide, getHouse, lastStyle, listStyles, outroFromAsset, outroPath, pickStyle, rememberStyle, removeOutro, saveHouse, setOutro, stripStyle } from './house';
 import { addTasteNote, getTaste, saveTaste } from './taste';
 import { currentMember } from '../who';
 import { mountUsage, withUsage } from './usage';
@@ -141,7 +143,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
       // The style to offer first: the project's own brand, else the one last used for an automatic edit, else the default.
       const styles = listStyles();
       const own = styles.find((s) => s.id === p.brand?.id)?.id || styles.find((s) => s.id === lastStyle())?.id || styles.find((s) => s.isDefault)?.id || null;
-      return { plan: autoPlan(p, String(req.query.want || '')), taste: getTaste(), voiceReady: voiceReady(), narrator: narratorReady(), styles, styleId: own };
+      return { plan: autoPlan(p, String(req.query.want || ''), req.query.narrated === '1'), taste: getTaste(), voiceReady: voiceReady(), narrator: narratorReady(), styles, styleId: own };
     }),
   );
   /** Run it: the auto reel, or clips from the talk, with the creator's taste, in the chosen house style. */
@@ -150,14 +152,15 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
     h.wrap(async (req) => {
       const id = h.pid(req);
       const b = req.body || {};
-      const plan = autoPlan(loadProject(id), String(b.want || ''));
+      const choices = autoChoices(b);
+      const plan = autoPlan(loadProject(id), String(b.want || ''), b.narrated === true);
       let context = typeof b.context === 'string' ? b.context.slice(0, 4000) : '';
       // "בסגנון של סטודיו נגה" in the context works as well as choosing it; the words then leave the context, so they
       // do not steer what the edit is about.
-      const brandId = pickStyle({ brandId: b.brandId, style: b.style, context });
+      const brandId = choices.brand === false ? undefined : pickStyle({ brandId: b.brandId, style: b.style, context });
       if (brandId) context = stripStyle(context, brandId);
       if (brandId && !currentMember()) rememberStyle(brandId);
-      const r = autoRequest(id, plan, { context, aspect: b.aspect, ui: b.ui, brandId, ...(typeof b.broll === 'boolean' ? { broll: b.broll } : {}), ...(b.own === false ? { own: false } : {}), ...(['none', 'mine', 'record'].includes(b.narration) ? { narration: b.narration } : {}), ...(typeof b.follow === 'string' ? { follow: b.follow.slice(0, 60) } : {}) });
+      const r = autoRequest(id, plan, { ...choices, context, aspect: b.aspect, ui: b.ui, brandId, ...(typeof b.broll === 'boolean' ? { broll: b.broll } : {}), ...(b.own === false ? { own: false } : {}), ...(['none', 'mine', 'record'].includes(b.narration) ? { narration: b.narration } : {}), ...(typeof b.follow === 'string' ? { follow: b.follow.slice(0, 60) } : {}) });
       if (plan.kind === 'prompt' && String(b.context || '').trim().length < 12) throw Object.assign(new Error(b.ui === 'en' ? 'Write what the video is about (a sentence or two).' : 'כתבו על מה הסרטון (משפט או שניים).'), { status: 400 });
       if (r.kind === 'reel') return Object.assign(await startReel(id, r.options, { ...b, brandId }, String(req.headers['x-client-id'] || 'api')), { auto: id });
       return Object.assign(startJob('smart', id, (update) => withUsage({ kind: 'shorts' }, async () => {
@@ -217,12 +220,19 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
         broll: z.boolean().optional().describe('Show pictures of what is said, over the speaker: official footage and free stock. Other videos and photos in the project are used this way by themselves'),
         own: z.boolean().optional().describe('false leaves those other videos and photos of the project out'),
         narration: z.enum(['none', 'mine', 'record']).optional().describe('Only for a story from many clips: a spoken narration or none'),
+        narrated: z.boolean().optional().describe('With narration: a narration tells the story INSTEAD of the voice in the footage, also when it is one video of someone talking. Only when the user asked for a narration'),
+        silences: z.boolean().optional().describe('false keeps the pauses and fillers of a talk'),
+        shorten: z.boolean().optional().describe('false keeps everything that was said, in its order and speed; default: cut to the essence, opened with the strongest sentence'),
+        music: z.boolean().optional().describe('Background music; default: the taste'),
+        effects: z.boolean().optional().describe('Effects, stickers, graphics and their sounds; default: the taste'),
+        captions: z.boolean().optional(),
+        brand: z.boolean().optional().describe('false: no brand on this video (no logo, colours or closing name)'),
         aspect: z.enum(['9:16', '16:9']).optional(),
         follow: z.string().optional().describe("Name in the closing 'follow NAME' card; '' for none (when the speaker is not the creator). Default: the house style's name, else the taste's creator."),
         style: z.string().optional().describe("The house style (a customer / brand kit) by name or id, e.g. 'סטודיו נגה', or 'mine' for the default kit: its logo, colours, fonts, captions, saved look, end slide and closing name go on every clip. list_clients lists them. Without it: the project's own brand, else the last style used."),
       },
-      async ({ projectId, want, broll, own, narration, context, aspect, follow, style }) => {
-        const job = await api('POST', `/api/projects/${projectId}/pro/auto`, { want, broll, own, narration, context, aspect, follow, style });
+      async ({ projectId, ...rest }) => {
+        const job = await api('POST', `/api/projects/${projectId}/pro/auto`, rest);
         const r = await waitJob(job.id);
         return r.kind === 'reel' ? { ...r, editorUrl: `${h.base}/?project=${r.projectId}` } : { kind: r.kind, topic: r.run?.topic, notes: r.run?.notes, clips: (r.run?.clips || []).map((c: any) => ({ title: c.title, duration: c.duration, projectId: c.projectId, editorUrl: `${h.base}/?project=${c.projectId}` })) };
       },
@@ -427,3 +437,23 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
     tool('add_end_slide', "Put a style's end slide at the end of a project now (an edit made before the slide was set).", { projectId: pid, brandId: bid }, (a) => api('POST', `/api/projects/${a.projectId}/pro/outro`, { brandId: a.brandId }));
   });
 }
+
+/** For the captions of the core (server/index.ts): misheard words put right, and a brand's own caption look. */
+export const captionExtras = {
+  proofread: (tr: Record<string, Word[]>, brandId?: string) => proofread(tr, { words: brandId ? getHouse(brandId).words : [] }),
+  look(projectId: string, brandId: string) {
+    const look = getLook(brandId);
+    const p = loadProject(projectId);
+    // A saved look was made for a tall picture.
+    if (!look || p.width > p.height) return;
+    mutate(projectId, (d) => {
+      const t = d.tracks.find((x) => x.kind === 'caption' && x.clips.length);
+      if (t && look.captions) {
+        t.style = structuredClone(look.captions.style);
+        if (look.captions.transform) t.transform = structuredClone(look.captions.transform);
+        if (look.captions.captionPreset) t.captionPreset = look.captions.captionPreset;
+      }
+      if (d.watermark && look.logo) d.watermark = { ...d.watermark, ...look.logo };
+    }, 'captions');
+  },
+};

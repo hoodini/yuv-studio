@@ -1,10 +1,10 @@
-// The home screen: one box that asks what to make, three ways to start, and every project.
-// It follows how the work goes: say what you want (or drop the footage), get a video, then fix and publish it.
+// The home screen: upload a video or take one from the library (src/flow does the rest), and every project. An idea with
+// no footage and an empty project wait under one line.
 // The projects come from the paid edition's dashboard data when it is there (picture, length, cost), and from the
 // plain project list otherwise.
 import { useEffect, useRef, useState } from 'react';
-import { Captions, Film, ImagePlus, Lightbulb, Loader2, Mic, MoreVertical, RotateCcw, Search, Sparkles, Trash2, Upload } from 'lucide-react';
-import { type Uploaded, api } from '../api';
+import { FilePlus, Film, Images, Lightbulb, Loader2, MoreVertical, Search, Sparkles, Trash2, Upload } from 'lucide-react';
+import { type Unfinished, api } from '../api';
 import { useT } from '../i18n';
 import { useMe } from '../me';
 import { ErrorNote } from './ErrorNote';
@@ -28,16 +28,13 @@ interface Card {
 }
 
 export type Shape = '9:16' | '16:9';
-/** What was chosen on the home screen: only captions, one video from all of it, or clips from a talk. */
-export type Want = 'captions' | 'one' | 'reel' | 'clips';
-
 export function Home({
   canAutoEdit,
   currentId,
   onOpen,
   onPrompt,
   onFiles,
-  onReuse,
+  onLibrary,
   onBlank,
   onDeleted,
   notice,
@@ -47,9 +44,8 @@ export function Home({
   currentId?: string;
   onOpen: (id: string) => void;
   onPrompt: (text: string, shape: Shape) => void;
-  onFiles: (files: File[], text: string, shape: Shape, want?: Want) => void;
-  /** A video that already came up, in a new project. */
-  onReuse: (v: Uploaded, text: string, shape: Shape) => void;
+  onFiles: (files: File[]) => void;
+  onLibrary: () => void;
   onBlank: () => void;
   onDeleted: (id: string) => void;
   /** Why the last upload brought nothing in. */
@@ -62,17 +58,16 @@ export function Home({
   const [cards, setCards] = useState<Card[] | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
-  /** "Make it" was pressed with nothing attached: ask whether there is footage, instead of guessing. */
-  const [ask, setAsk] = useState(false);
+  /** The box for an idea is open. */
+  const [idea, setIdea] = useState(false);
+  const [over, setOver] = useState(false);
+  /** An upload that was cut off: the same file, picked again, carries on. */
+  const [cutOff, setCutOff] = useState<Unfinished | null>(null);
+  useEffect(() => void api.uploaded().then((r) => setCutOff(r.unfinished[0] || null)).catch(() => {}), []);
   /** "Make it" was pressed with nothing written: say what is missing instead of a grey button that does nothing. */
   const [nudge, setNudge] = useState(false);
-  /** Videos that already came up; `again` shows them. */
-  const [ups, setUps] = useState<Uploaded[]>([]);
-  const [again, setAgain] = useState(false);
-  useEffect(() => void api.uploaded().then((r) => setUps(r.videos)).catch(() => {}), []);
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const want = useRef<Want | undefined>(undefined);
   const owner = useMe((s) => s.owner);
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [menu, setMenu] = useState('');
@@ -126,10 +121,7 @@ export function Home({
   }, []);
 
   const ready = text.trim().length >= 12;
-  const pick = (w?: Want) => {
-    want.current = w;
-    picker.current?.click();
-  };
+  const pick = () => picker.current?.click();
   const time = (s?: number) => (s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}` : '');
   const when = (iso: string) => new Date(iso).toLocaleDateString(isHe ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'short' });
   const shown = (cards || []).filter((c) => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -143,65 +135,70 @@ export function Home({
       </h1>
       {notice && <ErrorNote error={notice} jump />}
       {canAutoEdit && <ReadyNote />}
-      <div className="home-ask">
-        <label className="visually-hidden" htmlFor="home-ask">
-          {L('תארו את הסרטון', 'Describe the video')}
-        </label>
-        <textarea
-          id="home-ask"
-          ref={box}
-          dir="auto"
-          maxLength={4000}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={canAutoEdit ? L('למשל: סרטון על הכנס שהייתי בו, עם ההכרזות הכי חשובות. או: סרטון על הטלפון החדש, מה חדש בו ולמי הוא מתאים', 'e.g. a video about the conference I went to, with the key announcements. Or: a video about the new phone, what is new and who it is for') : L('שם לפרויקט החדש', 'A name for the new project')}
-        />
-        <div className="home-ask-row">
-          <button className="pill" onClick={() => pick()}>
-            <Upload size={18} /> {L('העלאת קבצים', 'Upload files')}
+      <div
+        className={`home-new${over ? ' over' : ''}`}
+        onDragOver={(e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), setOver(true))}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          setOver(false);
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          onFiles([...e.dataTransfer.files]);
+        }}
+      >
+        <button className="home-up" onClick={pick}>
+          <Upload size={30} />
+          <b>{L('להעלות סרטון', 'Upload a video')}</b>
+          <small>{L('ואז בוחרים: כתוביות, או עריכה מתקדמת', 'Then choose: captions, or an advanced edit')}</small>
+        </button>
+        <button className="home-lib" onClick={onLibrary}>
+          <Images size={30} />
+          <b>{L('ספריית המדיה', 'Media library')}</b>
+          <small>{L('קבצים שכבר העליתי', 'Files I already uploaded')}</small>
+        </button>
+      </div>
+      {cutOff && (
+        <div className="home-cut" role="status">
+          <span>{L(`העלאה נקטעה ב-${Math.round((cutOff.received / cutOff.size) * 100)}%. בוחרים שוב את אותו סרטון, והיא ממשיכה.`, `An upload stopped at ${Math.round((cutOff.received / cutOff.size) * 100)}%. Pick the same video again and it carries on.`)}</span>
+          <button className="pill" onClick={pick}>
+            {L('להמשיך', 'Carry on')}
           </button>
-          {ups.length > 0 && (
-            <button className="pill" onClick={() => setAgain(!again)} aria-expanded={again}>
-              <RotateCcw size={18} /> {L('סרטון שכבר העליתי', 'A video I already uploaded')}
-            </button>
-          )}
-          <div className="home-shape" role="radiogroup" aria-label={L('צורת הסרטון', 'Video shape')}>
-            {(['9:16', '16:9'] as Shape[]).map((s) => (
-              <button key={s} role="radio" aria-checked={shape === s} className={shape === s ? 'active' : ''} onClick={() => setShape(s)}>
-                {s}
-              </button>
-            ))}
-          </div>
-          <button className="home-go" onClick={() => (!canAutoEdit ? onBlank() : ready ? setAsk(true) : (setNudge(true), box.current?.focus()))}>
-            <Sparkles size={18} /> {canAutoEdit ? L('ליצור', 'Make it') : L('פרויקט חדש', 'New project')}
+          <button className="pill" onClick={() => (void api.dropUpload(cutOff.id).catch(() => {}), setCutOff(null))}>
+            {L('לא צריך', 'Not needed')}
           </button>
         </div>
-        {again && (
-          <div className="home-uploads">
-            {ups.map((v) => (
-              <button key={`${v.projectId}.${v.assetId}`} onClick={() => onReuse(v, text.trim(), shape)}>
-                <img src={v.thumb} alt="" loading="lazy" />
-                <b dir="auto">{niceName(v.name.replace(/\.[^.]+$/, ''), v.addedAt, isHe)}</b>
-                <small>{[time(v.duration), when(v.addedAt)].filter(Boolean).join(' · ')}</small>
-              </button>
-            ))}
-          </div>
+      )}
+      <div className="home-else">
+        {canAutoEdit && (
+          <button onClick={() => (setIdea(!idea), setTimeout(() => box.current?.focus()))} aria-expanded={idea}>
+            <Lightbulb size={18} /> {L('אין לי צילומים, יש לי רעיון', 'I have an idea and no footage')}
+          </button>
         )}
-        {ask && (
-          // A person who writes "a video from the clip I filmed" and presses the button expects to be asked for the
-          // clip. Starting at once made a video from the web, or failed with "no official footage found".
-          <div className="home-which" role="group" aria-label={L('מאיפה הצילומים?', 'Where is the footage from?')}>
-            <b>{L('מאיפה הצילומים?', 'Where is the footage from?')}</b>
-            <button className="pill" onClick={() => (setAsk(false), pick())}>
-              <Upload size={18} /> {L('יש לי צילומים: לבחור קבצים', 'I have footage: choose files')}
-            </button>
-            <button className="pill" onClick={() => (setAsk(false), onPrompt(text.trim(), shape))}>
-              <Lightbulb size={18} /> {L('אין לי: שהסטודיו יביא צילומים רשמיים מהרשת', 'I have none: let the studio fetch official footage')}
-            </button>
-          </div>
-        )}
-        {canAutoEdit && !ready && (nudge || text.trim().length > 0) && <p className="hint">{text.trim() ? L('עוד קצת: משפט או שניים על מה הסרטון.', 'A little more: a sentence or two about the video.') : L('כתבו כאן על מה הסרטון, או לחצו על "העלאת קבצים".', 'Write here what the video is about, or press "Upload files".')}</p>}
+        <button onClick={onBlank}>
+          <FilePlus size={18} /> {L('פרויקט ריק', 'Empty project')}
+        </button>
       </div>
+      {idea && (
+        <div className="home-ask">
+          <label className="visually-hidden" htmlFor="home-ask">
+            {L('על מה הסרטון?', 'What is the video about?')}
+          </label>
+          <textarea id="home-ask" ref={box} dir="auto" maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} placeholder={L('על מה הסרטון? למשל: הטלפון החדש, מה חדש בו ולמי הוא מתאים', 'What is it about? e.g. the new phone, what is new and who it is for')} />
+          <div className="home-ask-row">
+            <div className="home-shape" role="radiogroup" aria-label={L('צורת הסרטון', 'Video shape')}>
+              {(['9:16', '16:9'] as Shape[]).map((s) => (
+                <button key={s} role="radio" aria-checked={shape === s} className={shape === s ? 'active' : ''} onClick={() => setShape(s)}>
+                  {s === '9:16' ? L('לאורך', 'Tall') : L('לרוחב', 'Wide')}
+                </button>
+              ))}
+            </div>
+            <button className="home-go" onClick={() => (ready ? onPrompt(text.trim(), shape) : (setNudge(true), box.current?.focus()))}>
+              <Sparkles size={18} /> {L('ליצור', 'Make it')}
+            </button>
+          </div>
+          <p className="hint">{nudge && !ready ? L('עוד קצת: משפט או שניים על מה הסרטון.', 'A little more: a sentence or two about the video.') : L('הסטודיו מביא צילומים רשמיים מהרשת ועורך מהם סרטון.', 'The studio brings official footage from the web and edits a video from it.')}</p>
+        </div>
+      )}
       <input
         ref={picker}
         type="file"
@@ -211,32 +208,9 @@ export function Home({
         onChange={(e) => {
           const files = [...(e.target.files || [])];
           e.target.value = '';
-          if (files.length) onFiles(files, text.trim(), shape, want.current);
+          if (files.length) onFiles(files);
         }}
       />
-      <div className="home-starts" aria-label={L('דרכים להתחיל', 'Ways to start')}>
-        <button onClick={() => pick('captions')}>
-          <Captions size={24} />
-          <b>{L('רק כתוביות', 'Only captions')}</b>
-          <small>{L('הסרטון נשאר כמו שצולם, עם כתוביות', 'The video stays as it was filmed, with captions')}</small>
-        </button>
-        <button onClick={() => pick('reel')}>
-          <ImagePlus size={24} />
-          <b>{L('מהצילומים שלי', 'From my footage')}</b>
-          <small>{L('מעלים קליפים ותמונות, מקבלים סרטון אחד עם סיפור', 'Upload clips and photos, get one video with a story')}</small>
-        </button>
-        <button onClick={() => pick('clips')}>
-          <Mic size={24} />
-          <b>{L('קליפים מהרצאה', 'Clips from a talk')}</b>
-          <small>{L('מעלים שיעור, הרצאה או פודקאסט, מקבלים קליפים מוכנים', 'Upload a class, a lecture or a podcast, get clips ready to post')}</small>
-        </button>
-        <button onClick={() => box.current?.focus()} disabled={!canAutoEdit}>
-          <Lightbulb size={24} />
-          <b>{L('רק רעיון', 'Just an idea')}</b>
-          <small>{L('כותבים נושא, הסטודיו מביא צילומים רשמיים ועורך', 'Write a subject, the studio fetches official footage and edits')}</small>
-        </button>
-      </div>
-
       <div className="home-head">
         <h2>{L('הפרויקטים שלי', 'My projects')}</h2>
         <label className="home-search">
@@ -247,7 +221,7 @@ export function Home({
       </div>
       {error && <ErrorNote error={error} />}
       {!cards && !error && <p className="hint">{L('טוען…', 'Loading…')}</p>}
-      {cards && !shown.length && <p className="hint">{q ? L('אין פרויקט בשם הזה.', 'No project with that name.') : L('עוד אין פרויקטים. הראשון מתחיל בתיבה למעלה.', 'No projects yet. The first one starts in the box above.')}</p>}
+      {cards && !shown.length && <p className="hint">{q ? L('אין פרויקט בשם הזה.', 'No project with that name.') : L('עוד אין פרויקטים. הראשון מתחיל בהעלאת סרטון.', 'No projects yet. The first one starts with an upload.')}</p>}
       <div className="home-grid">
         {shown.map((c) => (
           <div key={c.id} className="home-item">

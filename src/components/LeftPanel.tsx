@@ -1,5 +1,6 @@
-import { AudioLines, Bot, Captions, Clapperboard, Film, FolderOpen, Image as ImageIcon, Layers, Mic, Music, Palette, Play, Plus, Sparkles, Trash2, Type, Upload } from 'lucide-react';
+import { AudioLines, Bot, Captions, Clapperboard, Film, FolderOpen, Image as ImageIcon, Images, Layers, Mic, Music, Palette, Play, Plus, Sparkles, Trash2, Type, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { brandTitleStyle } from '../../shared/brand';
 import { SFX, SFX_GROUPS, TITLE_PRESETS } from '../../shared/presets';
 import { drawTextItem } from '../../shared/renderText';
@@ -12,6 +13,7 @@ import { playback } from '../playback';
 import { openTool } from '../tools';
 import { pro } from '../proSlot';
 import { useStore } from '../store';
+import { Library } from '../flow/Library';
 import { AgentTab } from './AgentTab';
 import { BrandTab } from './BrandTab';
 import { CaptionsTab } from './CaptionsTab';
@@ -54,7 +56,8 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 
 function MediaTab() {
   const project = useStore((s) => s.project)!;
-  const { t } = useT();
+  const { t, isHe } = useT();
+  const [library, setLibrary] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const up = useStore((s) => s.upload);
@@ -74,6 +77,32 @@ function MediaTab() {
         <span>{t('dropHere')}</span>
       </button>
       <input ref={input} type="file" multiple hidden accept="video/*,audio/*,image/*,.mkv,.mov" onChange={(e) => (upload([...(e.target.files || [])]), (e.target.value = ''))} />
+      <button className="cut-act" onClick={() => setLibrary(true)}>
+        <Images size={22} />
+        <span>
+          <b>{isHe ? 'מהספרייה שלי' : 'From my library'}</b>
+          <small>{isHe ? 'קבצים שכבר העליתי, בלי להעלות שוב' : 'Files I already uploaded, with no second upload'}</small>
+        </span>
+      </button>
+      {library &&
+        createPortal(
+          <Library
+            useLabel={isHe ? 'להוסיף לפרויקט' : 'Add to the project'}
+            busy={busy}
+            onClose={() => setLibrary(false)}
+            onUse={(items) => {
+              setBusy(true);
+              void actions
+                .server(async (id) => {
+                  for (const it of items) await api.reuse(id, it);
+                  return true;
+                })
+                .then((ok) => ok && setLibrary(false))
+                .finally(() => setBusy(false));
+            }}
+          />,
+          document.body,
+        )}
       {pro?.GooglePhotosImport && <pro.GooglePhotosImport />}
       <form
         className="path-row"

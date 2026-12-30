@@ -15,16 +15,17 @@
 // cut off, with the pieces that arrived. `fresh` says the project was made for this upload: if it is left empty when
 // the upload moves to a new project, it goes away.
 //   GET  /api/uploads                                -> { videos, unfinished }  what already came up, to use again
-//   POST /api/projects/:id/assets/reuse { projectId, assetId } -> Asset         the same file in another project
+//   POST /api/projects/:id/assets/reuse { assetId, projectId? } -> Asset        a file of the library in a project
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import type { Asset } from '../shared/types';
 import { uid } from '../shared/types';
-import { SIG_MIN, SIG_SAMPLE, sigOf, sigOffsets } from '../shared/fileSig';
+import { SIG_MIN } from '../shared/fileSig';
+import { library, libraryAsset, libraryTwin } from './library';
 import { mediaExt } from './media';
-import { DATA, DIRS, deleteProject, listProjects, loadProject, mutate } from './store';
+import { DATA, DIRS, deleteProject, loadProject, mutate } from './store';
 import { currentMember } from './who';
 
 export const CHUNK = 8 * 1024 * 1024;
@@ -88,33 +89,6 @@ function sweep() {
 // ---------- what already came up ----------
 
 const me = () => currentMember()?.id || '';
-const sigs = new Map<string, string>();
-/** The signature of a file on disk, or '' when it is too small or gone. */
-function fileSig(file: string, size: number): string {
-  if (size < SIG_MIN) return '';
-  const hit = sigs.get(file);
-  if (hit) return hit;
-  let fd: number | undefined;
-  try {
-    fd = fs.openSync(file, 'r');
-    const parts = sigOffsets(size).map((at) => {
-      const b = Buffer.alloc(Math.min(SIG_SAMPLE, size - at));
-      fs.readSync(fd!, b, 0, b.length, at);
-      return b;
-    });
-    const s = sigOf(parts);
-    sigs.set(file, s);
-    return s;
-  } catch {
-    return '';
-  } finally {
-    if (fd !== undefined) fs.closeSync(fd);
-  }
-}
-
-/** Filmed and sent by a person: not a sound, a drawing, fetched footage or a cut-out the studio made. */
-const theirs = (a: Asset) => a.kind === 'video' && !a.broll && !a.source && !a.alpha && !a.words && !/^(VO|SFX|FX|Music|Credit|Logo|Card|B-roll) · |^broll[-_]/.test(a.name);
-
 export interface Uploaded {
   projectId: string;
   assetId: string;
@@ -125,40 +99,8 @@ export interface Uploaded {
   thumb: string;
   wide: boolean;
 }
-/** Every video this person may open, each file once, the newest first. */
-export function uploadedVideos(): Uploaded[] {
-  const rows: { u: Uploaded; path: string }[] = [];
-  const byPath = new Map<string, Uploaded>();
-  for (const x of listProjects()) {
-    const p = loadProject(x!.id);
-    for (const a of p.assets) {
-      if (!theirs(a)) continue;
-      // In several projects: one line, with the day it came up and not the day it was used again.
-      const at = a.addedAt || p.createdAt;
-      const had = byPath.get(a.path);
-      if (had) {
-        if (at < had.addedAt) had.addedAt = at;
-        continue;
-      }
-      if (!fs.existsSync(a.path)) continue;
-      const u: Uploaded = { projectId: p.id, assetId: a.id, name: a.name, duration: a.duration, size: a.size, addedAt: at, thumb: `/api/projects/${p.id}/assets/${a.id}/thumb/${Math.min(3, Math.max(0, a.thumbs - 1))}`, wide: (a.width || 0) > (a.height || 0) };
-      byPath.set(a.path, u);
-      rows.push({ path: a.path, u });
-    }
-  }
-  rows.sort((a, b) => (a.u.addedAt < b.u.addedAt ? 1 : -1));
-  const out: typeof rows = [];
-  for (const r of rows) {
-    // The same video sent up more than once is one line in the list.
-    const twin = out.find((o) => o.u.size === r.u.size && fileSig(o.path, o.u.size) !== '' && fileSig(o.path, o.u.size) === fileSig(r.path, r.u.size));
-    if (!twin) out.push(r);
-  }
-  return out.map((r) => r.u);
-}
-function sameFile(size: number, sig: string): Uploaded | undefined {
-  if (!sig) return undefined;
-  return uploadedVideos().find((u) => u.size === size && fileSig(loadProject(u.projectId).assets.find((a) => a.id === u.assetId)!.path, size) === sig);
-}
+/** The videos of the media library (server/library.ts), each file once, the newest first. */
+export const uploadedVideos = (): Uploaded[] => library().filter((x) => x.kind === 'video').map(({ id: _id, kind: _kind, ...u }) => u);
 
 /** Cut-off uploads of this person, the newest first. */
 function unfinished() {
@@ -184,12 +126,11 @@ export function mountUploads(app: express.Express, wrap: Wrap, importAsset: Impo
   fs.mkdirSync(DIR, { recursive: true });
 
   /** The same file in another project, with no upload: what was prepared for it (preview copy, pictures) comes along. */
-  const reuse = async (to: string, from: string, assetId: string, by?: string): Promise<Asset> => {
-    const a = loadProject(from).assets.find((x) => x.id === assetId);
-    if (!a || !fs.existsSync(a.path)) throw Object.assign(new Error('That video is not here any more'), { status: 404 });
+  const reuse = async (to: string, a: Asset | undefined, by?: string): Promise<Asset> => {
+    if (!a || !fs.existsSync(a.path)) throw Object.assign(new Error('That file is not here any more'), { status: 404 });
     const have = loadProject(to).assets.find((x) => x.path === a.path);
     if (have) return have;
-    if (!a.proxy) return importAsset(to, a.path, a.name, by);
+    if (a.kind === 'video' && !a.proxy) return importAsset(to, a.path, a.name, by);
     const copy: Asset = { ...structuredClone(a), addedAt: new Date().toISOString() };
     mutate(to, (p) => void p.assets.push(copy), by);
     return copy;
@@ -200,13 +141,19 @@ export function mountUploads(app: express.Express, wrap: Wrap, importAsset: Impo
       videos: uploadedVideos().slice(0, 100),
       unfinished: unfinished()
         // Only one that picking the file again really continues: it has a signature, and the video did not come up since.
-        .filter((x) => x.idle > BUSY && x.m.sig && !sameFile(x.m.size, x.m.sig))
+        .filter((x) => x.idle > BUSY && x.m.sig && !libraryTwin(x.m.size, x.m.sig))
         .map((x) => ({ id: x.id, name: x.m.name, createdAt: new Date(x.m.createdAt).toISOString(), size: x.m.size, received: status(x.m).received })),
     })),
   );
   app.post(
     '/api/projects/:id/assets/reuse',
-    wrap((req) => reuse(String(req.params.id), String(req.body?.projectId || ''), String(req.body?.assetId || ''), origin(req))),
+    wrap((req) => {
+      const id = String(req.body?.assetId || '');
+      // A file of the library (also one whose project was deleted), or any file of a project they may open.
+      const known = libraryAsset(id);
+      const from = known || (req.body?.projectId ? loadProject(String(req.body.projectId)).assets.find((x) => x.id === id) : undefined);
+      return reuse(String(req.params.id), from, origin(req));
+    }),
   );
 
   app.post(
@@ -220,8 +167,8 @@ export function mountUploads(app: express.Express, wrap: Wrap, importAsset: Impo
       const ext = mediaExt(name);
       sweep();
       const sig = /^[0-9a-f]{16}$/.test(String(req.body?.sig || '')) && size >= SIG_MIN ? String(req.body.sig) : '';
-      const twin = sameFile(size, sig);
-      if (twin) return { asset: await reuse(p.id, twin.projectId, twin.assetId, origin(req)) };
+      const twin = libraryTwin(size, sig);
+      if (twin) return { asset: await reuse(p.id, twin, origin(req)) };
       const fresh = req.body?.fresh === true;
       const cut = sig ? unfinished().find((x) => x.m.size === size && x.m.sig === sig && x.idle > BUSY) : undefined;
       if (cut) {

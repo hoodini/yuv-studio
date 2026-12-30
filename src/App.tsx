@@ -14,7 +14,7 @@ import { ExportProgress, useFollowJob } from './components/ExportProgress';
 import { UploadStatus } from './components/UploadStatus';
 import { Inspector } from './components/Inspector';
 import { McpGuide } from './components/McpGuide';
-import { Home, type Shape, type Want } from './components/Home';
+import { Home, type Shape } from './components/Home';
 import { ErrorNote } from './components/ErrorNote';
 import { MembersDialog } from './components/Members';
 import { PostLinks } from './components/PostLinks';
@@ -30,7 +30,9 @@ import { SideSplitter, TimelineSplitter } from './components/Splitter';
 import { IconFill, IconFit } from './components/icons';
 import { TL_LEAVES, sizeOf, useLayout } from './layout';
 import { playback } from './playback';
-import { makeCaptions, openTool } from './tools';
+import { openTool } from './tools';
+import { type FlowDone, type FlowStart, NewVideo } from './flow/NewVideo';
+import { Library } from './flow/Library';
 import { TOOLS, ToolDock } from './components/ToolDock';
 import { Stage } from './components/Stage';
 import { Timeline } from './components/Timeline';
@@ -378,7 +380,12 @@ export function App() {
   const [simple, setSimpleState] = useState(() => (localStorage.getItem('studio.mode') || 'simple') === 'simple');
   const setSimple = (v: boolean) => (setSimpleState(v), localStorage.setItem('studio.mode', v ? 'simple' : 'full'));
   /** What was written on the home screen, handed to "edit it for me" (and whether to start at once). */
-  const [autoCtx, setAutoCtx] = useState<{ context: string; start: boolean; shape: Shape; want?: Want } | null>(null);
+  const [autoCtx, setAutoCtx] = useState<{ context: string; start: boolean; shape: Shape } | null>(null);
+  /** A new video on its own screen (src/flow): from the file to the result. */
+  const [flow, setFlow] = useState<FlowStart | null>(null);
+  const [library, setLibrary] = useState(false);
+  /** Just made: one line that says so, with what to do next. */
+  const [fresh1, setFresh1] = useState('');
   const [showApi, setShowApi] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   // ?guide=1: a link straight to the guide.
@@ -485,42 +492,18 @@ export function App() {
     void fresh(text, shape)
       .then(() => (setAutoCtx({ context: text, start: true, shape }), setAutoEdit(true)))
       .catch((e) => useStore.getState().notify(String(e.message || e)));
-  /** The footage is in: what was chosen begins, or the edit window asks. */
-  const begin = (text: string, shape: Shape, want?: Want) => {
-    if (want === 'captions') return makeCaptions();
-    if (pro?.EditForMe) (setAutoCtx({ context: text, start: false, shape, want }), setAutoEdit(true));
+  /** Footage that is in the open project: the choice of what to do with it. */
+  const editThis = () => void flushSave().then(() => setFlow({ projectId: project.id, advanced: true }));
+  /** The new video is made: it opens, or its clips open in their review. */
+  const made = async (r: FlowDone) => {
+    const many = r.clips.length > 1;
+    await openProject(many ? r.from : r.projectId);
+    setFlow(null);
+    setSimple(true);
+    if (many) setReview(true);
+    else if (r.kind !== 'free') setFresh1(r.projectId);
+    for (const n of r.notes.slice(0, 1)) useStore.getState().notify(n);
   };
-  const fromUploaded = (v: Uploaded, text: string, shape: Shape) => {
-    let id = '';
-    void fresh(text || v.name.replace(/\.[^.]+$/, ''))
-      .then(async (made) => {
-        id = made;
-        const a = await api.reuse(id, v);
-        await api.op(id, 'add_clip', { assetId: a.id });
-        await useStore.getState().reload();
-        begin(text, v.wide ? '16:9' : shape);
-      })
-      .catch(async (e) => {
-        if (id) (await api.remove(id).catch(() => {}), await leave(id));
-        go('home');
-        setNotice(String(e.message || e));
-      });
-  };
-  const fromFiles = (files: File[], text: string, shape: Shape, want?: Want) =>
-    void fresh(text || files[0].name.replace(/\.[^.]+$/, ''), want === 'captions' || pro?.EditForMe ? undefined : shape)
-      .then(async (id) => {
-        const r = await actions.upload(files, { quiet: true });
-        if (r.added) {
-          if (r.failed) useStore.getState().notify(r.failed);
-          return begin(text, shape, want);
-        }
-        // Nothing came in (a damaged file, or it was cancelled): no empty project is left behind.
-        await api.remove(id).catch(() => {});
-        await leave(id);
-        go('home');
-        setNotice(r.failed || '');
-      })
-      .catch((e) => useStore.getState().notify(String(e.message || e)));
   return (
    <div className={sideMini ? 'shell' : 'shell side-wide'}>
     {/* First Tab stop: past the side bar and the top bar (it took 34 presses to reach the first tool). */}
@@ -533,7 +516,8 @@ export function App() {
       onMini={(v) => (setSideMini(v), localStorage.setItem('studio.side.2', v ? 'mini' : 'wide'))}
       onHome={() => go('home')}
       onEditor={() => go('editor')}
-      screen={guide ? 'guide' : publishing ? 'publish' : results ? 'results' : dashboard === 'clients' || customers ? 'clients' : dashboard ? 'costs' : ''}
+      screen={library ? 'library' : guide ? 'guide' : publishing ? 'publish' : results ? 'results' : dashboard === 'clients' || customers ? 'clients' : dashboard ? 'costs' : ''}
+      onLibrary={() => setLibrary(true)}
       onClients={owner ? () => (pro?.Dashboard ? setDashboard('clients') : setCustomers(true)) : undefined}
       onPublish={owner && pro?.PublishCenter ? () => setPublishing(true) : undefined}
       onResults={owner && pro?.Results ? () => setResults(true) : undefined}
@@ -543,7 +527,7 @@ export function App() {
       onGuide={() => setGuide(true)}
       news={unseenNews()}
     />
-    {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={fromFiles} onReuse={fromUploaded} onBlank={() => void fresh('', '16:9')} onDeleted={(id) => void leave(id)} notice={notice} />}
+    {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={(files) => setFlow({ files })} onLibrary={() => setLibrary(true)} onBlank={() => void fresh('', '16:9')} onDeleted={(id) => void leave(id)} notice={notice} key={flow ? 'flow' : 'home'} />}
     <div
       hidden={view !== 'editor'}
       className={`app${simple ? ' simple' : ''}`}
@@ -570,7 +554,7 @@ export function App() {
           project={project}
           exported={exported}
           onMedia={() => openTool('media')}
-          onEdit={() => (pro?.EditForMe ? setAutoEdit(true) : setSimple(false))}
+          onEdit={() => (pro?.EditForMe ? editThis() : setSimple(false))}
           onReview={() => (playback.pause(), playback.seek(0), playback.play())}
           onPublish={() => setExporting(true)}
         />
@@ -587,7 +571,7 @@ export function App() {
           <Layers size={16} /> {simple ? (isHe ? 'עורך מלא' : 'Full editor') : isHe ? 'תצוגה פשוטה' : 'Simple view'}
         </button>
         {pro && (
-          <button className="pill auto-pill" onClick={() => setAutoEdit(true)} title={isHe ? 'ערוך לי: הרבה קליפים הופכים לסרטון אחד מהיר, שיעור או הרצאה לקליפים מוכנים, ודיבור קצר לקליפ מלוטש. בטעם שלך.' : 'Edit it for me: many clips become one fast video, a class or a talk becomes ready clips, a short talk one polished clip. In your taste.'}>
+          <button className="pill auto-pill" onClick={editThis} title={isHe ? 'ערוך לי: הרבה קליפים הופכים לסרטון אחד מהיר, שיעור או הרצאה לקליפים מוכנים, ודיבור קצר לקליפ מלוטש. בטעם שלך.' : 'Edit it for me: many clips become one fast video, a class or a talk becomes ready clips, a short talk one polished clip. In your taste.'}>
             <Sparkles size={16} /> {isHe ? 'ערוך לי' : 'Edit for me'}
           </button>
         )}
@@ -635,8 +619,6 @@ export function App() {
           initialContext={autoCtx?.context}
           initialShape={autoCtx?.shape}
           autoStart={autoCtx?.start}
-          want={autoCtx?.want === 'captions' ? undefined : autoCtx?.want}
-          onCaptions={autoCtx ? () => (setAutoEdit(false), setAutoCtx(null), makeCaptions()) : undefined}
           onClose={() => (setAutoEdit(false), setAutoCtx(null))}
           onDone={(r) => {
             setAutoEdit(false);
@@ -656,6 +638,22 @@ export function App() {
     {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} onDownload={() => (setPublishing(false), go('editor'), setExporting(true))} />}
     {customers && <MembersDialog onClose={() => setCustomers(false)} />}
     <UploadResume onOpen={openProject} />
+    {library && <Library useLabel={isHe ? 'סרטון חדש מזה' : 'New video from this'} onUpload={(files) => (setLibrary(false), setFlow({ files }))} onClose={() => setLibrary(false)} onUse={(items) => (setLibrary(false), setFlow({ items }))} />}
+    {flow && <NewVideo start={flow} onSettings={() => (setFlow(null), go('editor'), setAutoEdit(true))} onClose={() => setFlow(null)} onDone={(r) => void made(r).catch((e) => useStore.getState().notify(String(e.message || e)))} />}
+    {fresh1 && fresh1 === project.id && view === 'editor' && (
+      <div className="made-bar" role="status">
+        <b>{isHe ? 'הסרטון מוכן' : 'Your video is ready'}</b>
+        <button className="pill strong" onClick={() => (setFresh1(''), setExporting(true))}>
+          <Download size={18} /> {isHe ? 'לשמור' : 'Save'}
+        </button>
+        <button className="pill" onClick={() => (setFresh1(''), playback.seek(0), playback.play())}>
+          {isHe ? 'לצפות' : 'Watch'}
+        </button>
+        <button className="pill" onClick={() => setFresh1('')}>
+          {isHe ? 'לערוך' : 'Edit'}
+        </button>
+      </div>
+    )}
     {dashboard && pro?.Dashboard && <pro.Dashboard initialTab={dashboard} onClose={() => setDashboard(false)} />}
     {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={(id) => (setResults(false), void openProject(id))} />}
     {showApi && <ApiDialog onClose={() => setShowApi(false)} />}
@@ -664,7 +662,8 @@ export function App() {
         onClose={() => setGuide(false)}
         open={{
           home: () => go('home'),
-          edit: pro?.EditForMe ? () => (go('editor'), setAutoEdit(true)) : undefined,
+          edit: pro?.EditForMe ? () => (go('editor'), editThis()) : undefined,
+          library: () => setLibrary(true),
           full: () => (go('editor'), setSimple(false)),
           export: () => (go('editor'), setExporting(true)),
           publish: owner && pro?.PublishCenter ? () => setPublishing(true) : undefined,

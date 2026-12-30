@@ -4724,37 +4724,103 @@ input[type='search'] {
   font-size: calc(16px * var(--ts, 1));
   font-weight: 800;
 }
-.home-starts {
+.home-new {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
-.home-starts button {
-  display: grid;
-  gap: 4px;
-  justify-items: start;
-  align-content: start;
-  padding: 16px;
-  border-radius: 22px;
+.home-new button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: calc(190px * var(--ts, 1));
+  padding: 22px 18px;
+  border-radius: 28px;
   background: var(--panel);
   box-shadow: inset 0 0 0 1px var(--line);
-  text-align: start;
   color: var(--ink);
+  text-align: center;
 }
-.home-starts button:hover:not(:disabled),
+.home-new .home-up {
+  background: var(--pill);
+  color: var(--pill-ink);
+  box-shadow: 0 0 0 3px var(--violet-2), 0 18px 60px rgba(var(--c2), 0.34);
+}
+.home-new .home-lib:hover,
 .home-card:hover {
   box-shadow: inset 0 0 0 1.5px var(--cyan);
 }
-.home-starts svg {
+.home-new.over .home-up {
+  box-shadow: 0 0 0 5px var(--cyan), 0 18px 60px rgba(var(--c2), 0.34);
+}
+.home-new .home-lib svg {
   color: var(--cyan-2);
 }
-.home-starts b {
-  font-size: calc(17px * var(--ts, 1));
+.home-new b {
+  font-size: calc(22px * var(--ts, 1));
+  line-height: 1.2;
 }
-.home-starts small {
-  color: var(--ink-2);
-  font-size: calc(14px * var(--ts, 1));
+.home-new small {
+  font-size: calc(16px * var(--ts, 1));
   line-height: 1.4;
+  opacity: 0.8;
+}
+.home-else,
+.home-cut {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  text-align: center;
+}
+.home-cut {
+  padding: 14px 20px;
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.home-else button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: calc(16px * var(--ts, 1));
+  font-weight: 600;
+}
+.home-else button:hover {
+  color: var(--ink);
+}
+.home-else svg {
+  color: var(--cyan-2);
+}
+/* "Your video is ready", over the editor. */
+.made-bar {
+  position: fixed;
+  z-index: 260;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 14px 12px 14px;
+  padding-inline-start: 26px;
+  border-radius: 36px;
+  background: var(--panel-2);
+  box-shadow: 0 0 0 1.5px var(--cyan), 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+.made-bar b {
+  margin-inline-end: 10px;
+  font-size: calc(18px * var(--ts, 1));
 }
 .home .home-head,
 .home .home-grid,
@@ -4843,11 +4909,6 @@ input[type='search'] {
   font-size: calc(13px * var(--ts, 1));
   font-weight: 700;
   color: var(--cyan-2);
-}
-@media (max-width: 760px) {
-  .home-starts {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ---------- The simple view: the video, its scenes, the assistant beside it (components/Scenes.tsx) ---------- */
@@ -6261,41 +6322,4 @@ details.path summary {
   font-weight: 700;
   font-size: calc(17px * var(--ts, 1));
   box-shadow: 0 0 0 3px var(--violet), 0 14px 44px rgba(0, 0, 0, 0.6);
-}
-/* Videos that already came up, on the computer's home screen. */
-.home-uploads {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-  max-height: 340px;
-  overflow: auto;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-.home-uploads button {
-  display: grid;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 18px;
-  text-align: start;
-  color: var(--ink);
-}
-.home-uploads button:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1.5px var(--cyan);
-}
-.home-uploads img {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  border-radius: 12px;
-  background: var(--cloud);
-}
-.home-uploads b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.home-uploads small {
-  color: var(--ink-2);
 }
