@@ -433,8 +433,8 @@ function ProjectInspector() {
   const { t, isHe } = useT();
   const res = RESOLUTIONS.find((r) => r.w === project.width && r.h === project.height);
   // What the frame does with pictures of another shape. A new shape fits the whole picture on a blurred copy of itself
-  // unless the user picked "fill"; the buttons show what the clips do now (any blurred background = fit).
-  const [fillMode, setFillMode] = useState<'fit' | 'fill'>('fit');
+  // or fills it (the default); the buttons show what the clips do now (any blurred background = fit).
+  const [fillMode, setFillMode] = useState<'fit' | 'fill'>('fill');
   const shown: 'fit' | 'fill' = project.tracks.some((t) => t.clips.some((c) => c.backdrop === 'blur')) ? 'fit' : project.assets.some((a) => a.kind !== 'audio' && otherShape(project, a)) ? 'fill' : fillMode;
   const keys: [string, string][] = [
     ['Space', 'scPlay'],

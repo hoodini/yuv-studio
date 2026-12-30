@@ -164,6 +164,8 @@ export interface Clip {
   /** Video and image clips: 'blur' fills the frame behind the picture with a blurred, slightly darkened copy of the
    *  same clip, so a 16:9 video in a 9:16 frame has no black bars. Drawn only where the picture leaves frame showing. */
   backdrop?: 'blur';
+  /** Video and image clips: what matters in the picture (0-1 of the source), so a new frame shape keeps it in view. */
+  focus?: { x: number; y: number };
   /** Text clips: the title preset the clip was made from, so a brand kit can restyle it in kind. */
   preset?: string;
 }

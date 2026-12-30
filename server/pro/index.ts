@@ -1,5 +1,6 @@
 // PRO (private edition only). server/index.ts loads this folder when it exists; the open-source export leaves
 // it out (scripts/oss-export.mjs), so the public studio simply has no such routes.
+import { shapeFromText } from '../../shared/shape';
 import type express from 'express';
 import { newProject } from '../../shared/ops';
 import { applyBrand } from '../brands';
@@ -89,7 +90,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
     '/api/projects/:id/pro/reel/shape',
     h.wrap((req) => {
       const p = loadProject(h.pid(req));
-      const wide = req.body?.aspect === '16:9';
+      const wide = (req.body?.aspect || shapeFromText(String(req.body?.context || req.body?.prompt || ''))) === '16:9';
       const [w, hgt] = wide ? [1920, 1080] : [1080, 1920];
       if (p.width !== w || p.height !== hgt) {
         if (p.tracks.some((t: any) => t.clips?.length)) throw Object.assign(new Error('The project already has an edit'), { status: 409 });
@@ -227,7 +228,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
         effects: z.boolean().optional().describe('Effects, stickers, graphics and their sounds; default: the taste'),
         captions: z.boolean().optional(),
         brand: z.boolean().optional().describe('false: no brand on this video (no logo, colours or closing name)'),
-        aspect: z.enum(['9:16', '16:9']).optional(),
+        aspect: z.enum(['9:16', '16:9']).optional().describe('The shape the user asked for. Without it: what their words in context say, else 9:16'),
         follow: z.string().optional().describe("Name in the closing 'follow NAME' card; '' for none (when the speaker is not the creator). Default: the house style's name, else the taste's creator."),
         style: z.string().optional().describe("The house style (a customer / brand kit) by name or id, e.g. 'סטודיו נגה', or 'mine' for the default kit: its logo, colours, fonts, captions, saved look, end slide and closing name go on every clip. list_clients lists them. Without it: the project's own brand, else the last style used."),
       },
@@ -242,6 +243,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
       "Make a finished short video from a prompt alone, with no footage from the user: the studio researches the subject, fetches official footage of it (the keynote, the product film) and official logos, writes the story, narrates it in the creator's voice, adds music, captions and effects, and returns the project to open. Use it for 'make me a video about X' when the user has uploaded nothing. For footage the user did upload, use edit_for_me on that project instead.",
       { prompt: z.string().describe('What the video is about and what must be in it, in the words of the user'), name: z.string().optional(), aspect: z.enum(['9:16', '16:9']).optional(), follow: z.string().optional(), style: z.string().optional().describe('House style by name or id (list_clients); default the last one used') },
       async ({ prompt, name, aspect, follow, style }) => {
+        aspect ||= shapeFromText(prompt) || '9:16';
         const wide = aspect === '16:9';
         const p = await api('POST', '/api/projects', { name: (name || prompt).slice(0, 60), width: wide ? 1920 : 1080, height: wide ? 1080 : 1920, fps: 30 });
         const job = await api('POST', `/api/projects/${p.id}/pro/auto`, { context: prompt, aspect, follow, style });
@@ -300,7 +302,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
         }
         const job = await api('POST', `/api/projects/${projectId}/pro/reel`, {
           ...(brandId ? { brandId } : {}),
-          aspect: aspect || '9:16',
+          aspect: aspect || shapeFromText(context || '') || '9:16',
           length: length === 'long' ? 'long' : Number(length || 90),
           narration: { on: n !== 'none', voice: n === 'none' ? 'mine' : n, lang: lang || 'he' },
           captions: true,

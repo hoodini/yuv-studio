@@ -1,5 +1,51 @@
 [
  {
+  "version": "0.23.0",
+  "date": "2026-12-30",
+  "title": {
+   "he": "הצורה שביקשת, והבקשה שלך עוברת לכל סוכן",
+   "en": "The shape you asked for, and your request goes to any agent"
+  },
+  "added": [
+   {
+    "he": "בוחרים לאורך (9:16) או לרוחב (16:9) כבר בחלון של סרטון חדש, וגם ב\"ערוך לי\". הבחירה נזכרת לפעם הבאה.",
+    "en": "Choose tall (9:16) or wide (16:9) right in the new video window, and in \"Edit for me\". The choice is remembered."
+   },
+   {
+    "he": "כתבת \"9:16\" או \"לרילס\" בבקשה? הבחירה משתנה לבד. גם \"לא 16:9\" מובן.",
+    "en": "Wrote \"9:16\" or \"for Reels\" in the request? The choice follows. \"Not 16:9\" is understood too."
+   },
+   {
+    "he": "\"להעתיק ל-Claude או לסוכן אחר\": הבקשה שלך מוכנה להדבקה, עם פרטי הסרטון. בלי מפתח ובלי לכתוב שוב.",
+    "en": "\"Copy for Claude or another agent\": your request ready to paste, with the details of the video. No key, and nothing to type again."
+   }
+  ],
+  "better": [
+   {
+    "he": "כשאין AI מחובר, הכפתור הגדול מעתיק את הבקשה לסוכן שלך במקום להיכשל.",
+    "en": "With no AI connected, the big button copies the request for your agent instead of failing."
+   },
+   {
+    "he": "כשבקשה נכשלת, המילים חוזרות לתיבה.",
+    "en": "When a request fails, the words go back in the box."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "החלפת צורה ממלאת עכשיו את כל המסך. קודם סצנות עם תנועה נשארו פס באמצע או נחתכו יותר מדי.",
+    "en": "Changing the shape now fills the whole frame. Before, shots with movement stayed a band in the middle or were cropped far too much."
+   },
+   {
+    "he": "סרטון אחד לרוחב בין סרטונים לאורך כבר לא הופך את הכול ל-16:9.",
+    "en": "One wide video among tall ones no longer makes everything 16:9."
+   },
+   {
+    "he": "הלוח שליד הסרטון, הסצנות ושם הסרטון לא נחתכים במסך נמוך.",
+    "en": "The panel beside the video, the scenes and the name of the video are not cut off on a low screen."
+   }
+  ]
+ },
+ {
   "version": "0.22.0",
   "date": "2026-12-30",
   "title": {

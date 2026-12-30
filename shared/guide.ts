@@ -51,6 +51,7 @@ export const FEATURES: FeatureGroup[] = [
       f('idea', '0.8.0', 'setup', w('סרטון מרעיון בלבד, בלי צילומים', 'A video from an idea alone'), w('כותבים על מה הסרטון. הסטודיו קורא מקורות, מביא צילומים רשמיים, כותב, מקריין ומשווה על המסך.', 'Write what it is about. The studio reads sources, brings official footage, writes, narrates and compares on screen.'), w('כל הפרויקטים: רק רעיון', 'All projects: just an idea'), { open: 'home', needs: AI, ai: true }),
       f('taste', '0.8.0', 'ready', w('ההעדפות הקבועות שלי', 'My usual preferences'), w('הכללים שכל עריכה אוטומטית קוראת: קצב, מוזיקה, אפקטים, סיום, ומה אף פעם לא לעשות.', 'The rules every automatic edit reads: pace, music, effects, ending, and what never to do.'), w('ערוך לי, ואז "ההעדפות הקבועות שלי"', 'Edit for me, then My usual preferences'), { open: 'edit' }),
       f('landing', '0.11.0', 'ready', w('מילים נוחתות', 'Words that land'), w('עד שש מילים נוחתות על המסך במתכת בדיוק כשהן נאמרות. העריכה האוטומטית מוסיפה את זה לבד כשיש רגע שמתאים.', 'Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
+      f('shape', '0.23.0', 'ready', w('לאורך או לרוחב, מההתחלה', 'Tall or wide, from the start'), w('בוחרים צורה לפני העריכה, או כותבים "9:16" בבקשה. החלפה אחר כך ממלאת את כל המסך סביב מה שחשוב בתמונה.', 'Choose the shape before the edit, or write "9:16" in the request. Changing it later fills the whole frame around what matters in the picture.'), w('בחלון של סרטון חדש ובערוך לי', 'In the new video window and in Edit for me'), { open: 'edit' }),
       f('concepts', '0.8.0', 'setup', w('קונספטים: לערוך את הבא כמו זה', 'Concepts: edit the next one like this'), w('שומר איך נערך סרטון שאהבת, ומחיל את זה על הבא.', 'Keeps how a video you liked was edited, and applies it to the next.'), w('לצד הסרטון: לבקש מה-AI, ואז "קונספטים"', 'Beside the video: Ask the AI, then Concepts'), { open: 'tool:agent', needs: w('מפתח API למודל', 'An API key for a model') }),
     ],
   },
@@ -79,7 +80,8 @@ export const FEATURES: FeatureGroup[] = [
     items: [
       f('agent', '0.4.0', 'setup', w('לבקש מה-AI', 'Ask the AI'), w('כותבים או אומרים מה לשנות, מציירים על התמונה, והסוכן עורך מול העיניים.', 'Write or say what to change, draw on the picture, and the agent edits while you watch.'), w('לצד הסרטון: לבקש מה-AI', 'Beside the video: Ask the AI'), { open: 'tool:agent', needs: w('מפתח API, או מודל שרץ במחשב. Copilot עובד רק בעריכה האוטומטית, לא בצ\'אט הזה', 'An API key, or a model on this computer. Copilot works for automatic edits only, not in this chat') }),
       f('think', '0.11.0', 'setup', w('עריכה אוטומטית דרך המנוי שלך', 'Automatic edits on your own plan'), w('GitHub Copilot או Codex חושבים במקום מפתח API.', 'GitHub Copilot or Codex think instead of an API key.'), w('לבקש מה-AI, ואז הגדרות: "מי חושב בעריכה האוטומטית"', 'Ask the AI, then settings: Who thinks in automatic edits'), { open: 'tool:agent', needs: w('Copilot או Codex מחוברים במחשב. הטקסט והתמונות נשלחים אליהם', 'Copilot or Codex signed in on the computer. The words and pictures are sent to them') }),
-      f('send', '0.11.0', 'limited', w('שליחה לסוכן אחר', 'Send to another agent'), w('שולח את הסרטון הפתוח ל-Codex, Claude, Copilot, Grok או Muse, והם עורכים ומחזירים.', 'Sends the open video to Codex, Claude, Copilot, Grok or Muse; they edit and send it back.'), w('לצד הסרטון: לבקש מה-AI, ואז "שליחה לסוכן"', 'Beside the video: Ask the AI, then Send'), { open: 'tool:agent', needs: w('נבדק מקצה לקצה רק עם Codex', 'Tested from end to end with Codex only') }),
+      f('copy', '0.23.0', 'ready', w('להעתיק את הבקשה לסוכן שלך, בלי מפתח', 'Copy the request to your own agent, no key'), w('הבקשה שכתבת, עם פרטי הסרטון, מוכנה להדבקה ב-Claude, Codex או כל סוכן אחר שמחובר לסטודיו. גם כשהמפתח לא עובד.', 'What you wrote, with the details of the video, ready to paste into Claude, Codex or any other agent connected to the studio. Also when a key fails.'), w('לצד הסרטון: לבקש מה-AI, ואז "להעתיק ל-Claude או לסוכן אחר"', 'Beside the video: Ask the AI, then "Copy for Claude or another agent"'), { open: 'tool:agent' }),
+      f('send', '0.11.0', 'limited', w('שליחה לסוכן אחר', 'Send to another agent'), w('שולח את הסרטון הפתוח ל-Codex, Claude, Copilot, Grok או Muse, והם עורכים ומחזירים.', 'Sends the open video to Codex, Claude, Copilot, Grok or Muse; they edit and send it back.'), w('לצד הסרטון: לבקש מה-AI, ואז "לפתוח ישר בסוכן שבמחשב"', 'Beside the video: Ask the AI, then "Open it in an agent on this computer"'), { open: 'tool:agent', needs: w('נבדק מקצה לקצה רק עם Codex', 'Tested from end to end with Codex only') }),
       f('mcp', '0.1.0', 'ready', w('חיבור לסוכני AI', 'Connect AI agents'), w('כל פעולה בסטודיו זמינה לסוכנים מבחוץ (MCP), כולל לראות את הסרטון.', 'Every action in the studio is open to outside agents (MCP), including seeing the video.'), w('תפריט הצד: מתקדם, ואז "חיבור לסוכני AI"', 'Side menu: Advanced, then Connect AI agents'), { open: 'connect' }),
     ],
   },
@@ -122,6 +124,25 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.23.0',
+    date: '2026-12-30',
+    title: w('הצורה שביקשת, והבקשה שלך עוברת לכל סוכן', 'The shape you asked for, and your request goes to any agent'),
+    added: [
+      w('בוחרים לאורך (9:16) או לרוחב (16:9) כבר בחלון של סרטון חדש, וגם ב"ערוך לי". הבחירה נזכרת לפעם הבאה.', 'Choose tall (9:16) or wide (16:9) right in the new video window, and in "Edit for me". The choice is remembered.'),
+      w('כתבת "9:16" או "לרילס" בבקשה? הבחירה משתנה לבד. גם "לא 16:9" מובן.', 'Wrote "9:16" or "for Reels" in the request? The choice follows. "Not 16:9" is understood too.'),
+      w('"להעתיק ל-Claude או לסוכן אחר": הבקשה שלך מוכנה להדבקה, עם פרטי הסרטון. בלי מפתח ובלי לכתוב שוב.', '"Copy for Claude or another agent": your request ready to paste, with the details of the video. No key, and nothing to type again.'),
+    ],
+    better: [
+      w('כשאין AI מחובר, הכפתור הגדול מעתיק את הבקשה לסוכן שלך במקום להיכשל.', 'With no AI connected, the big button copies the request for your agent instead of failing.'),
+      w('כשבקשה נכשלת, המילים חוזרות לתיבה.', 'When a request fails, the words go back in the box.'),
+    ],
+    fixed: [
+      w('החלפת צורה ממלאת עכשיו את כל המסך. קודם סצנות עם תנועה נשארו פס באמצע או נחתכו יותר מדי.', 'Changing the shape now fills the whole frame. Before, shots with movement stayed a band in the middle or were cropped far too much.'),
+      w('סרטון אחד לרוחב בין סרטונים לאורך כבר לא הופך את הכול ל-16:9.', 'One wide video among tall ones no longer makes everything 16:9.'),
+      w('הלוח שליד הסרטון, הסצנות ושם הסרטון לא נחתכים במסך נמוך.', 'The panel beside the video, the scenes and the name of the video are not cut off on a low screen.'),
+    ],
+  },
   {
     version: '0.22.0',
     date: '2026-12-30',

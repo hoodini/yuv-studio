@@ -210,13 +210,13 @@ export function ReadyNote({ need = ['transcription', 'ai'] }: { need?: ('ai' | '
             : missing.length === 2
               ? L('הסטודיו עוד לא מחובר לתמלול ול-AI, ולכן עוד לא יכול לערוך לבד. אפשר להעלות ולחתוך ידנית.', 'The studio is not connected to transcription and AI yet, so it cannot edit on its own. You can upload and cut by hand.')
               : missing[0] === 'ai'
-                ? L('הסטודיו עוד לא מחובר ל-AI, ולכן עוד לא יכול לערוך לבד. אפשר להעלות ולחתוך ידנית.', 'The studio is not connected to an AI yet, so it cannot edit on its own. You can upload and cut by hand.')
+                ? L('הסטודיו עוד לא מחובר ל-AI, ולכן לא עורך לבד. יש לכם Claude, Codex או סוכן אחר? מעתיקים לו את הבקשה והוא עורך כאן, בלי מפתח.', 'The studio is not connected to an AI yet, so it does not edit on its own. You have Claude, Codex or another agent? Copy the request to it and it edits here, no key needed.')
                 : L('הסטודיו עוד לא מחובר לתמלול, ולכן עוד לא יכול להכין כתוביות וקליפים.', 'The studio is not connected to transcription yet, so it cannot make captions and clips.')}
         </p>
         {owner && (
           <div className="err-do">
             {missing.map((m) => (
-              <button key={m} className="pill strong" onClick={() => window.dispatchEvent(new CustomEvent('studio:setup', { detail: m }))}>
+              <button key={m} className={m === 'ai' ? 'pill' : 'pill strong'} onClick={() => window.dispatchEvent(new CustomEvent('studio:setup', { detail: m }))}>
                 {m === 'ai' ? L('לחבר AI', 'Connect an AI') : L('לחבר תמלול', 'Connect transcription')}
               </button>
             ))}

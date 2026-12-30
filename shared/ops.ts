@@ -1,7 +1,7 @@
 // Edit operations. Every function mutates the project it is given; the UI runs them inside immer,
 // the server runs them on the stored project. The REST API and the MCP server call the same code.
 import { LAYOUTS, CAPTION_PRESETS, TITLE_PRESETS, baseStyle, neutralFx, noTransition } from './presets';
-import { coverScale, slotTransform, EASES, pickTransform, transformAt } from './geometry';
+import { coverScale, mediaRect, slotTransform, EASES, pickTransform, transformAt } from './geometry';
 import { addBumper, applyBrandStyle, brandCaptionStyle, brandTitleStyle, clearBrandStyle } from './brand';
 import type { Asset, BlendMode, Clip, Ease, Keyframe, Project, TextStyle, Track, TrackKind, Transform, Watermark, Word } from './types';
 import { copyClips, deleteLinked, insertLinked, moveLinked, pasteClips, trimLinked } from './linked';
@@ -855,24 +855,49 @@ export function setProjectSettings(p: Project, s: Partial<Pick<Project, 'name' |
 }
 
 /**
- * Change the frame's shape, e.g. a horizontal recording into a 9:16 reel, and lay the picture out again: each video or
- * image clip that sits full-frame (centred, no keyframes) is re-fitted to the new frame. `fill` (default) covers the
- * frame and crops the sides; `fit` shows the whole picture on a blurred copy of itself. Captions and titles keep their relative place, so they stay
- * inside the new frame. Better than cropping at export, which cuts captions that were laid out for the old shape.
+ * Change the frame's shape, e.g. a horizontal recording into a 9:16 reel, and lay the picture out again. Every clip
+ * that is the picture of its moment (it reaches across the frame) is framed anew: `fill` (default) covers the new
+ * frame around the point the old frame was looking at, `fit` shows the whole picture on a blurred copy of itself.
+ * Zooms made with keyframes keep their rhythm in the new shape. A sticker, a placed logo or a picture in a corner
+ * keeps its spot, and captions and titles keep their relative place.
+ *
+ * Until 0.23.0 clips with keyframes were skipped. An automatic edit gives every shot keyframes, so a change to 9:16
+ * left the wide shots as a band in the middle and the tall ones cropped three times over (Yuval, 30.12.2026).
  */
 export function reshapeProject(p: Project, width: number, height: number, mode: 'fill' | 'fit' = 'fill') {
   if (!(width >= 16 && height >= 16 && width <= 7680 && height <= 7680)) throw Object.assign(new Error('width and height must be 16-7680'), { status: 400 });
+  const old = { ...p, width: p.width, height: p.height } as Project;
   setProjectSettings(p, { width, height });
   let refitted = 0;
   for (const t of p.tracks) {
-    if (t.kind !== 'video') continue;
+    if (t.kind !== 'video' || t.slot) continue;
     for (const c of t.clips) {
       const a = c.assetId ? p.assets.find((x) => x.id === c.assetId) : undefined;
-      if (!a || a.kind === 'audio' || c.keyframes?.length) continue;
-      const tr = c.transform || ({} as any);
-      // Only clips that fill the frame the usual way; a picture-in-picture or a placed logo keeps its spot.
-      if (Math.abs((tr.x ?? 0.5) - 0.5) > 0.02 || Math.abs((tr.y ?? 0.5) - 0.5) > 0.02) continue;
-      c.transform = { ...tr, x: 0.5, y: 0.5, scale: mode === 'fill' ? coverScale(p, a) : 1 };
+      if (!a || a.kind === 'audio') continue;
+      const was = c.keyframes?.length ? c.keyframes : [c.transform];
+      if (!was.some((k) => isPicture(old, a, c, k))) continue;
+      const cover = coverScale(old, a);
+      // The least zoomed moment is the framing; what the others add to it is the movement.
+      const rest = Math.min(...was.map((k) => k.scale));
+      const whole = rest < cover * 0.98;
+      const frame = <T extends Transform>(k: T): T => {
+        const move = clamp(k.scale / (whole ? rest : cover), 1, whole ? 1.6 : 4);
+        if (mode === 'fit') return { ...k, x: 0.5, y: 0.5, scale: move };
+        // The point of the picture that was in the middle of the old frame. A picture shown whole has no such point.
+        const r = mediaRect(old, a, c, k);
+        const u = c.focus && move < 1.35 ? c.focus.x : whole ? 0.5 : clamp(0.5 + (old.width / 2 - r.cx) / r.w, 0, 1);
+        const v = c.focus && move < 1.35 ? c.focus.y : whole ? 0.5 : clamp(0.5 + (old.height / 2 - r.cy) / r.h, 0, 1);
+        const scale = coverScale(p, a) * move;
+        const n = mediaRect(p, a, c, { ...k, scale });
+        return {
+          ...k,
+          scale,
+          x: clamp(p.width / 2 + (0.5 - u) * n.w, p.width - n.w / 2, n.w / 2) / p.width,
+          y: clamp(p.height / 2 + (0.5 - v) * n.h, p.height - n.h / 2, n.h / 2) / p.height,
+        };
+      };
+      if (c.keyframes?.length) c.keyframes = c.keyframes.map(frame);
+      c.transform = frame(c.transform);
       // Fit: the whole picture, with a blurred copy of it filling the rest of the frame (never black bars).
       if (mode === 'fit' && otherShape(p, a)) c.backdrop = 'blur';
       else delete c.backdrop;
@@ -880,6 +905,13 @@ export function reshapeProject(p: Project, width: number, height: number, mode: 
     }
   }
   return { width: p.width, height: p.height, refitted };
+}
+
+/** The clip is the picture of its moment: it reaches from side to side or from top to bottom, over the middle. */
+function isPicture(p: Project, a: Asset, c: Clip, k: Transform) {
+  const r = mediaRect(p, a, c, k);
+  const spans = r.w >= p.width * 0.98 || r.h >= p.height * 0.98;
+  return spans && Math.abs(r.cx - p.width / 2) <= r.w / 2 && Math.abs(r.cy - p.height / 2) <= r.h / 2;
 }
 
 /** Set, change or remove (null) the extra mark of one slot ('text', 'social'...): an image in the project, like the logo. */

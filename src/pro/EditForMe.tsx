@@ -8,6 +8,9 @@ import { useEffect, useRef, useState } from 'react';
 import { track } from '../analytics';
 import { api, uploadChunked } from '../api';
 import { askRating } from '../RateEdit';
+import { shapeFromText } from '../../shared/shape';
+import { CopyForAgent } from '../components/CopyForAgent';
+import { keepShape, lastShape, ShapePick, typedShape } from '../components/ShapePick';
 import { ErrorNote } from '../components/ErrorNote';
 import { ReadyNote } from '../components/Setup';
 import { useT } from '../i18n';
@@ -71,7 +74,15 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   const [taste, setTaste] = useState<Taste | null>(null);
   const [error, setError] = useState('');
   const [context, setContext] = useState(initialContext || '');
-  const [aspect, setAspect] = useState<'9:16' | '16:9'>(initialShape || '9:16');
+  const [aspect, setAspect] = useState<'9:16' | '16:9'>(shapeFromText(initialContext || '') || initialShape || lastShape() || '9:16');
+  /** Chosen by hand, in words or last time: the footage no longer decides. */
+  const shaped = useRef(!!(initialShape || shapeFromText(initialContext || '') || lastShape()));
+  const shape = (s: '9:16' | '16:9') => ((shaped.current = true), setAspect(s));
+  const write = (v: string) => {
+    const s = typedShape(context, v);
+    if (s) (keepShape(s), shape(s));
+    setContext(v);
+  };
   const started = useRef(false);
   /** What it would make if nobody chose otherwise: the way back after trying another choice. */
   const [natural, setNatural] = useState<Plan['kind'] | null>(null);
@@ -104,7 +115,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   useEffect(() => {
     live.current = true;
     req('GET', `/api/projects/${projectId}/pro/auto${want ? `?want=${want}` : ''}`)
-      .then((r) => (setPlan(r.plan), setNatural((x) => x || r.plan.kind), !initialShape && r.plan.kind === 'polish' && r.plan.main?.wide && setAspect('16:9'), setTaste(r.taste), setVoiceReady(!!r.voiceReady), setNarrator(!!r.narrator), setStyles(r.styles || []), setStyleId((x) => x || r.styleId || null)))
+      .then((r) => (setPlan(r.plan), setNatural((x) => x || r.plan.kind), !shaped.current && r.plan.kind === 'polish' && r.plan.main?.wide && setAspect('16:9'), setTaste(r.taste), setVoiceReady(!!r.voiceReady), setNarrator(!!r.narrator), setStyles(r.styles || []), setStyleId((x) => x || r.styleId || null)))
       .catch((e) => setError(String(e.message || e)));
     return () => void (live.current = false);
   }, [projectId, want]);
@@ -277,7 +288,7 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
   const contextBox = (
     <label className="efm-context">
       <span className="efm-q">{fromPrompt ? L('על מה הסרטון?', 'What is the video about?') : L('משהו שחשוב שנדע? (לא חובה)', 'Anything we should know? (optional)')}</span>
-      <textarea dir="auto" rows={fromPrompt ? 5 : 3} maxLength={4000} value={context} onChange={(e) => setContext(e.target.value)} placeholder={fromPrompt ? L('למשל: סרטון על האייפון החדש: מה חדש בו, למי הוא מתאים, והאם שווה לשדרג', 'e.g. a video about the new iPhone: what is new, who it is for, and whether to upgrade') : L('למשל: מדברת דנה לוי. הכי חשוב הסיפור על הלקוח הראשון', 'e.g. Dana Levi speaks. The story about the first customer matters most')} />
+      <textarea dir="auto" rows={fromPrompt ? 5 : 3} maxLength={4000} value={context} onChange={(e) => write(e.target.value)} placeholder={fromPrompt ? L('למשל: סרטון על האייפון החדש: מה חדש בו, למי הוא מתאים, והאם שווה לשדרג', 'e.g. a video about the new iPhone: what is new, who it is for, and whether to upgrade') : L('למשל: מדברת דנה לוי. הכי חשוב הסיפור על הלקוח הראשון', 'e.g. Dana Levi speaks. The story about the first customer matters most')} />
     </label>
   );
   return (
@@ -298,6 +309,11 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
           <>
             {fromPrompt && contextBox}
             {whatBox}
+            <div className="efm-context">
+              <span className="efm-q">{L('באיזו צורה?', 'Which shape?')}</span>
+              <ShapePick value={aspect} onChange={shape} />
+            </div>
+            {!fromPrompt && contextBox}
             <ul className="efm-steps">
               {steps.map((s) => (
                 <li key={s}>
@@ -380,18 +396,6 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
             </button>
             {open && (
               <div className="efm-fold">
-                {!fromPrompt && contextBox}
-                <div className="efm-context">
-                  <span className="efm-q">{L('צורת הסרטון', 'Shape of the video')}</span>
-                  <div className="chip-row wrap" role="radiogroup" aria-label={L('צורת הסרטון', 'Shape of the video')}>
-                    <button role="radio" aria-checked={aspect === '9:16'} className={`chip-btn${aspect === '9:16' ? ' active' : ''}`} onClick={() => setAspect('9:16')}>
-                      {L('לאורך: רילס, טיקטוק', 'Tall: Reels, TikTok')}
-                    </button>
-                    <button role="radio" aria-checked={aspect === '16:9'} className={`chip-btn${aspect === '16:9' ? ' active' : ''}`} onClick={() => setAspect('16:9')}>
-                      {L('לרוחב: יוטיוב', 'Wide: YouTube')}
-                    </button>
-                  </div>
-                </div>
                 <label className="efm-context">
                   <span className="efm-q">{L('את מי לבקש לעקוב בסוף? (ריק = בלי)', 'Who to follow, at the end? (empty = nobody)')}</span>
                   <input className="text-input" dir="auto" value={followName} maxLength={60} onChange={(e) => setFollow(e.target.value)} placeholder={L('שם', 'A name')} />
@@ -429,7 +433,14 @@ export function EditForMe({ projectId, initialContext, initialShape, autoStart, 
               </div>
             )}
             {error ? <ErrorNote error={error} onRetry={() => void go()} jump /> : <ReadyNote need={plan.kind === 'reel' || fromPrompt ? ['ai'] : ['transcription', 'ai']} />}
-            <div className="cta-wrap">
+            {(missing || error) && !(fromPrompt && context.trim().length < 12) && (
+              <CopyForAgent
+                projectId={projectId}
+                main
+                request={[`${what}. ${L(`בצורה ${aspect === '9:16' ? 'לאורך (9:16)' : 'לרוחב (16:9)'}, שהתמונה תמלא את כל המסך.`, `${aspect === '9:16' ? 'Tall (9:16)' : 'Wide (16:9)'}, with the picture filling the frame.`)}`, context.trim(), ...steps.map((x) => `- ${x}`)].filter(Boolean).join('\n')}
+              />
+            )}
+            <div className="cta-wrap" hidden={owner && !!ready && !ready.ai}>
               <button className="cta" disabled={(fromPrompt && context.trim().length < 12) || missing || adding !== null || (isTalk && pics === 'own' && !extras)} onClick={() => void go()}>
                 <Sparkles size={20} /> {L('להתחיל', 'Start')}
               </button>

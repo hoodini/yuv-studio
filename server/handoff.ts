@@ -100,7 +100,7 @@ function change(id: string, fn: (t: Task) => void): Task {
 }
 
 /** What the agent is told. The words in the app are the user's own; how to work comes with get_task. */
-const promptFor = (t: Task) => `${t.request}\n\n(YUV.AI Studio, task ${t.id}: call get_task with this id on the "yuv-studio" MCP server first. It says which video this is and how to work on it.)`;
+const promptFor = (t: Task, name = '') => `${t.request}\n\n(YUV.AI Studio${name ? `, video ${JSON.stringify(name.slice(0, 80))} (${t.projectId})` : ''}, task ${t.id}: call get_task with this id on the "yuv-studio" MCP server first. It says which video this is and how to work on it.${name ? ` If that server is not connected here, it is at ${studioUrl}/mcp on the computer the studio runs on.` : ''})`;
 /** The same without the user's words, so nothing they typed ever reaches a command line. */
 const shortPrompt = (t: Task) => `Do task ${t.id} of YUV.AI Studio. Call get_task with this id on the yuv-studio MCP server and follow it.`;
 
@@ -155,15 +155,17 @@ export function mountHandoff(app: express.Express, h: { wrap: Wrap; base: string
     '/api/projects/:id/handoff',
     h.wrap((req) => {
       const p = loadProject(String(req.params.id));
+      // "any": the words are copied and pasted wherever the person likes.
+      const any = req.body?.agent === 'any';
       const a = AGENTS.find((x) => x.id === req.body?.agent);
-      if (!a) throw fail('Unknown agent');
+      if (!a && !any) throw fail('Unknown agent');
       const request = String(req.body?.request || '').trim().slice(0, 6000);
       if (!request) throw fail('Write what to do');
       const now = new Date().toISOString();
       const t: Task = {
         id: `t_${crypto.randomBytes(8).toString('hex')}`,
         projectId: p.id,
-        agent: a.id,
+        agent: a?.id || 'any',
         request,
         playhead: Math.max(0, Number(req.body?.playhead) || 0),
         selection: (Array.isArray(req.body?.selection) ? req.body.selection : []).map(String).filter((x: string) => /^[\w-]{1,40}$/.test(x)).slice(0, 20),
@@ -172,13 +174,13 @@ export function mountHandoff(app: express.Express, h: { wrap: Wrap; base: string
         createdAt: now,
         updatedAt: now,
       };
-      const how = (req as any).remote ? 'copy' : String(req.body?.how || 'copy');
-      if (how === 'terminal') openTerminal(a, t);
+      const how = (req as any).remote || !a ? 'copy' : String(req.body?.how || 'copy');
+      if (a && how === 'terminal') openTerminal(a, t);
       write([t, ...read()]);
-      const prompt = promptFor(t);
+      const prompt = promptFor(t, how === 'copy' ? p.name : '');
       // Windows cuts long links: a long request is read from the task instead.
-      const full = a.link?.(prompt);
-      return { task: t, prompt, link: how === 'app' ? (full && full.length < 1900 ? full : a.link?.(shortPrompt(t))) : undefined };
+      const full = a?.link?.(prompt);
+      return { task: t, prompt, link: how === 'app' ? (full && full.length < 1900 ? full : a?.link?.(shortPrompt(t))) : undefined };
     }),
   );
   app.get('/api/projects/:id/handoffs', h.wrap((req) => read().filter((t) => t.projectId === String(req.params.id)).slice(0, 5)));

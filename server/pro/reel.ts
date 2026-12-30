@@ -1082,6 +1082,7 @@ export async function buildReel(projectId: string, o: ReelOptions, update: Updat
           clip.transform = base;
           clip.keyframes = zoomKeys(base, 0.5, 0.42, clip.duration, shotNo % 2 === 0, 1.05);
         } else {
+          clip.focus = { x: s.m.x, y: s.m.y };
           const { base, px, py } = coverAt(p, a, s.m.x, s.m.y);
           clip.transform = base;
           clip.keyframes = punchKeys(base, px, py, clip.duration, shotNo, a.kind === 'image' ? 1.2 : 1.16);
@@ -1203,6 +1204,7 @@ export async function buildReel(projectId: string, o: ReelOptions, update: Updat
           clip.volume = 1;
           Object.assign(clip, { fadeIn: 0.08, fadeOut: 0.12 });
           const mid = it.an.moments.find((m) => m.t0 <= b.speech!.to && m.t1 >= b.speech!.from) || { x: 0.5, y: 0.4 };
+          clip.focus = { x: mid.x, y: mid.y };
           const { base, px, py } = coverAt(p, it.asset, mid.x, mid.y);
           clip.transform = base;
           clip.keyframes = zoomKeys(base, px, py, clip.duration, true, 1.08);

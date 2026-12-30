@@ -548,7 +548,7 @@ export function App() {
     <div
       hidden={view !== 'editor'}
       className={`app${simple ? ' simple' : ''}`}
-      style={{ gridTemplateRows: `auto minmax(0, 1fr) 16px ${simple ? (lay.stripOpen ? `min(${sizeOf(lay, 'stripH')}px, 100vh - 380px)` : '0px') : lay.tlOpen ? `min(${sizeOf(lay, 'tlH')}px, max(150px, 100vh - ${TL_LEAVES}px))` : '0px'}` }}
+      style={{ gridTemplateRows: `auto minmax(0, 1fr) 16px ${simple ? (lay.stripOpen ? `min(${sizeOf(lay, 'stripH')}px, 100vh - 430px)` : '0px') : lay.tlOpen ? `min(${sizeOf(lay, 'tlH')}px, max(150px, 100vh - ${TL_LEAVES}px))` : '0px'}` }}
       onDragOver={(e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), setDragging(true))}
       onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
       onDrop={(e) => {

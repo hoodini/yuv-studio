@@ -677,8 +677,8 @@ function ExportPanel({ project }: { project: Project }) {
     if (Math.abs(p.width / p.height - project.width / project.height) < 0.02) return;
     try {
       await flushSave();
-      // The whole picture on a blurred copy of itself, never black bars and never a crop that cuts the speaker off.
-      await api.op(project.id, 'reshape', { width: p.width, height: p.height, mode: 'fit' });
+      // It fills the new shape around what matters in each shot, never a band in the middle.
+      await api.op(project.id, 'reshape', { width: p.width, height: p.height, mode: 'fill' });
       await reload();
       setReshaped(true);
     } catch (e: any) {

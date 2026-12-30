@@ -45,7 +45,7 @@ export function sizeOf(l: Layout, k: SizeKey, vw = innerWidth, vh = innerHeight)
   if (k === 'rightW') return clampTo(vw * 0.2, [290, 480]);
   if (k === 'dockW') return clampTo(vw * 0.29, [400, 640]);
   if (k === 'tlH') return clampTo(vh * 0.29, [210, 420]);
-  if (k === 'stripH') return clampTo(vh * 0.19, [176, 240]);
+  if (k === 'stripH') return clampTo(vh * 0.24, [212, 260]);
   return 228;
 }
 

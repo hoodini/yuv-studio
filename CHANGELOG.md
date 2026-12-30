@@ -1,5 +1,17 @@
 # What's new
 
+## 0.23.0 · 2026-12-30
+
+**The shape you asked for, and your request goes to any agent**
+
+- **Tall or wide, chosen in the open** (`src/components/ShapePick.tsx`) in the new video window and in "Edit for me", remembered for the next video. Before, the first file decided silently.
+- **The words count** (`shared/shape.ts`): "9:16", "for Reels", "not 16:9" in a request move the choice. The server, `edit_for_me`, `make_video` and `auto_edit` read them too when no `aspect` is sent.
+- One wide video among tall ones no longer makes the result wide: only footage that is all wide does.
+- **Fixed, changing the frame shape** (`reshapeProject` in `shared/ops.ts`): shots with keyframes were skipped, so a 16:9 edit turned to 9:16 kept a band in the middle or a crop far too tight. Every full-frame shot is now fitted again around what matters in it, and its zoom keeps its strength. Pictures in a corner stay. Automatic edits save that point on each clip (`focus`). Filling the frame is the default; "fit" is one press away.
+- **Copy for Claude or another agent** (`src/components/CopyForAgent.tsx`): the request with the video's name and id, ready to paste. With no AI connected it is the main button; after a failure the words go back in the box. `POST /api/projects/:id/handoff` takes `agent: "any"` with `how: "copy"`.
+- **Fixed, cut off:** the AI panel on a low screen, the scenes' words, the list of tools, the name of the video.
+- `npm run test:shape`.
+
 ## 0.22.0 · 2026-12-30
 
 **What to post next, from what worked for you**

@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.22.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.23.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -13,6 +13,7 @@ As of version 0.22.0. The same guide, with a button that opens each thing, is in
 | **A video from an idea alone** | Write what it is about. The studio reads sources, brings official footage, writes, narrates and compares on screen. | All projects: just an idea | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
 | **My usual preferences** | The rules every automatic edit reads: pace, music, effects, ending, and what never to do. | Edit for me, then My usual preferences | Works | 0.8.0 |
 | **Words that land** | Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it. | Beside the video: Title | Works | 0.11.0 |
+| **Tall or wide, from the start** | Choose the shape before the edit, or write "9:16" in the request. Changing it later fills the whole frame around what matters in the picture. | In the new video window and in Edit for me | Works | 0.23.0 |
 | **Concepts: edit the next one like this** | Keeps how a video you liked was edited, and applies it to the next. | Beside the video: Ask the AI, then Concepts | Needs connecting. Note: An API key for a model | 0.8.0 |
 
 ## Editing by hand
@@ -39,7 +40,8 @@ As of version 0.22.0. The same guide, with a button that opens each thing, is in
 |---|---|---|---|---|
 | **Ask the AI** | Write or say what to change, draw on the picture, and the agent edits while you watch. | Beside the video: Ask the AI | Needs connecting. Note: An API key, or a model on this computer. Copilot works for automatic edits only, not in this chat | 0.4.0 |
 | **Automatic edits on your own plan** | GitHub Copilot or Codex think instead of an API key. | Ask the AI, then settings: Who thinks in automatic edits | Needs connecting. Note: Copilot or Codex signed in on the computer. The words and pictures are sent to them | 0.11.0 |
-| **Send to another agent** | Sends the open video to Codex, Claude, Copilot, Grok or Muse; they edit and send it back. | Beside the video: Ask the AI, then Send | Works, with a limit. Note: Tested from end to end with Codex only | 0.11.0 |
+| **Copy the request to your own agent, no key** | What you wrote, with the details of the video, ready to paste into Claude, Codex or any other agent connected to the studio. Also when a key fails. | Beside the video: Ask the AI, then "Copy for Claude or another agent" | Works | 0.23.0 |
+| **Send to another agent** | Sends the open video to Codex, Claude, Copilot, Grok or Muse; they edit and send it back. | Beside the video: Ask the AI, then "Open it in an agent on this computer" | Works, with a limit. Note: Tested from end to end with Codex only | 0.11.0 |
 | **Connect AI agents** | Every action in the studio is open to outside agents (MCP), including seeing the video. | Side menu: Advanced, then Connect AI agents | Works | 0.1.0 |
 
 ## Save, publish and measure

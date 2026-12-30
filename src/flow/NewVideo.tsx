@@ -8,15 +8,19 @@
 import { AudioLines, Captions, Check, Film, ImagePlus, Loader2, Music, Palette, Scissors, Sparkles, SlidersHorizontal, Wand2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS } from '../../shared/presets';
+import { type Shape, shapeOfFootage } from '../../shared/shape';
 import type { Job } from '../../shared/types';
 import { dayName, isFileName } from '../../shared/names';
 import { askRating } from '../RateEdit';
 import { guardLeave } from '../actions';
 import { track } from '../analytics';
 import { type LibraryItem, api, uploadChunked } from '../api';
+import { CopyForAgent } from '../components/CopyForAgent';
 import { ErrorNote } from '../components/ErrorNote';
 import { ReadyNote } from '../components/Setup';
+import { keepShape, lastShape, ShapePick, typedShape } from '../components/ShapePick';
 import { useT } from '../i18n';
+import { useMe, useReady } from '../me';
 import { pro } from '../proSlot';
 import { Library } from './Library';
 import './flow.css';
@@ -49,6 +53,7 @@ interface Footage {
   videos: number;
   images: number;
   duration: number;
+  /** All of it was filmed wide. One tall video among them makes the usual result a tall one. */
   wide: boolean;
 }
 interface Picks {
@@ -124,6 +129,13 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
   const [tells, setTells] = useState<'' | 'mine' | 'record'>('');
   const [own, setOwn] = useState<{ files: File[]; items: LibraryItem[] }>({ files: [], items: [] });
   const [wish, setWish] = useState('');
+  /** Chosen here or last time; until then, what the footage suggests. */
+  const [chosen, setChosen] = useState<Shape | null>(lastShape);
+  const shape: Shape = chosen || (foot?.wide ? '16:9' : '9:16');
+  const ai = useReady((s) => s.ready?.ai);
+  const owner = useMe((s) => s.owner);
+  /** No AI in the studio: the main button hands the same choices to an agent of theirs instead of failing. */
+  const byAgent = pro && mode === 'edit' && ai === false && owner;
   const [speech, setSpeech] = useState<'he' | 'en' | 'auto'>(isHe ? 'he' : 'auto');
   const [to, setTo] = useState('');
   const [langs, setLangs] = useState(false);
@@ -165,7 +177,7 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
       const used = new Set(p.tracks.flatMap((t) => (t.kind === 'video' ? t.clips.map((c) => c.assetId) : [])));
       const media = p.assets.filter((a) => (a.kind === 'video' || a.kind === 'image') && !a.broll && !a.alpha && !made(a.name));
       const videos = media.filter((a) => a.kind === 'video' && (used.has(a.id) || !used.size));
-      setFoot({ videos: videos.length, images: media.filter((a) => a.kind === 'image').length, duration: Math.max(0, ...videos.map((a) => a.duration)), wide: !!videos[0] && (videos[0].width || 0) > (videos[0].height || 0) });
+      setFoot({ videos: videos.length, images: media.filter((a) => a.kind === 'image').length, duration: Math.max(0, ...videos.map((a) => a.duration)), wide: shapeOfFootage(videos.length ? videos : media) === '16:9' });
       return p.id;
     }
     const files = start.files || [];
@@ -213,9 +225,9 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
     const { files = [], items = [] } = start;
     if (files.length || items.length) {
       const videos = files.filter((f) => isKind(f, 'video'));
-      const base: Footage = { videos: videos.length + items.filter((x) => x.kind === 'video').length, images: files.filter((f) => isKind(f, 'image')).length + items.filter((x) => x.kind === 'image').length, duration: Math.max(0, ...items.map((x) => (x.kind === 'video' ? x.duration : 0))), wide: !!items.find((x) => x.kind === 'video')?.wide };
+      const base: Footage = { videos: videos.length + items.filter((x) => x.kind === 'video').length, images: files.filter((f) => isKind(f, 'image')).length + items.filter((x) => x.kind === 'image').length, duration: Math.max(0, ...items.map((x) => (x.kind === 'video' ? x.duration : 0))), wide: items.some((x) => x.kind === 'video') && items.every((x) => x.kind !== 'video' || x.wide) };
       setFoot(base);
-      if (videos[0]) void measure(videos[0]).then((m) => live.current && setFoot({ ...base, duration: Math.max(base.duration, m.duration), wide: m.wide }));
+      if (videos.length) void Promise.all(videos.slice(0, 12).map(measure)).then((all) => live.current && setFoot({ ...base, duration: Math.max(base.duration, ...all.map((m) => m.duration)), wide: all.every((m) => m.wide) && items.every((x) => x.kind !== 'video' || x.wide) }));
     }
     if (pro) {
       void fetch('/api/pro/taste').then((r) => (r.ok ? r.json() : null)).then((t) => t && live.current && setPicks((x) => ({ ...x, music: t.music !== 'none', effects: t.fx !== 'off', ...saved() }))).catch(() => {});
@@ -317,7 +329,7 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
         ui,
         inPlace: !edited.current,
         context: wish.trim(),
-        aspect: foot?.wide ? '16:9' : '9:16',
+        aspect: shape,
         want: !talk || tells ? 'reel' : several ? 'clips' : 'one',
         broll: picks.broll,
         music: picks.music,
@@ -337,6 +349,17 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
       if (uploaded) (setUp(null), fail(e));
     }
   };
+  /** The same choices in words, for an agent of theirs. */
+  const asRequest = () =>
+    [
+      L(`לערוך את הסרטון הזה מהצילומים שבפרויקט, בצורה ${shape === '9:16' ? 'לאורך (9:16)' : 'לרוחב (16:9)'}, שהתמונה תמלא את כל המסך.`, `Edit this video from the footage in the project, ${shape === '9:16' ? 'tall (9:16)' : 'wide (16:9)'}, with the picture filling the frame.`),
+      wish.trim(),
+      `${L('להוסיף: ', 'Add: ')}${[L('כתוביות', 'captions'), picks.broll && L('תמונות של מה שנאמר', 'pictures of what is said'), picks.music && L('מוזיקת רקע שקטה', 'quiet background music'), picks.effects && L('אפקטים וצלילים', 'effects and sounds'), tells && L('קריינות', 'a narration')].filter(Boolean).join(', ')}.`,
+      talk && !tells && [picks.silences && L('להסיר שתיקות וגמגומים.', 'Remove silences and fillers.'), several ? L('לחתוך לכמה סרטונים קצרים.', 'Cut it into several short videos.') : picks.shorten && L('לקצר לעיקר ולפתוח במשפט הכי חזק.', 'Cut to the essence and open with the strongest sentence.')].filter(Boolean).join(' '),
+      brands.find((b) => b.id === brandId) && L(`עם המותג ${brands.find((b) => b.id === brandId)!.name}.`, `With the ${brands.find((b) => b.id === brandId)!.name} brand.`),
+    ]
+      .filter(Boolean)
+      .join('\n');
   const close = async () => {
     if (up && start.files?.length) {
       if (!confirm(L('להפסיק את ההעלאה?', 'Stop the upload?'))) return;
@@ -415,7 +438,14 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
               )}
             </div>
 
+            {mode === 'edit' && (
+              <div className="fl-group">
+                <h3>{L('באיזו צורה?', 'Which shape?')}</h3>
+                <ShapePick value={shape} onChange={setChosen} />
+              </div>
+            )}
             {pro && mode === 'edit' && <ReadyNote />}
+            {mode === 'edit' && !failedUp && !byAgent && !!error && <CopyForAgent projectId={() => ready.current} request={asRequest()} main onCopied={() => void (mine.current = false)} />}
             {mode === 'captions' && (
               <div className="fl-group">
                 <button className="fl-more" onClick={() => setLangs(!langs)} aria-expanded={langs}>
@@ -486,7 +516,11 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
                 <input ref={picker} type="file" hidden multiple accept="image/*,video/*" onChange={(e) => (setOwn((x) => ({ ...x, files: [...x.files, ...(e.target.files || [])] })), (e.target.value = ''))} />
                 <label className="fl-wish">
                   <span>{L('משהו שחשוב שנדע? (לא חובה)', 'Anything we should know? (optional)')}</span>
-                  <textarea dir="auto" rows={2} maxLength={2000} value={wish} onChange={(e) => setWish(e.target.value)} placeholder={L('למשל: להדגיש את החלק על המחיר', 'e.g. stress the part about the price')} />
+                  <textarea dir="auto" rows={2} maxLength={2000} value={wish} onChange={(e) => {
+                      const s = typedShape(wish, e.target.value);
+                      if (s) (keepShape(s), setChosen(s));
+                      setWish(e.target.value);
+                    }} placeholder={L('למשל: להדגיש את החלק על המחיר', 'e.g. stress the part about the price')} />
                 </label>
                 {onSettings && start.projectId && (
                   <button className="fl-link" onClick={onSettings}>
@@ -524,9 +558,13 @@ export function NewVideo({ start, onSettings, onClose, onDone }: { start: FlowSt
             )}
           </div>
           <footer className="fl-foot">
-            <button className="fl-go" onClick={() => void go()} disabled={failedUp}>
-              {mode === 'captions' ? L('לתמלל', 'Add captions') : L('לערוך', 'Edit it')}
-            </button>
+            {byAgent ? (
+              <CopyForAgent projectId={() => ready.current} request={asRequest()} main onCopied={() => void (mine.current = false)} />
+            ) : (
+              <button className="fl-go" onClick={() => void go()} disabled={failedUp}>
+                {mode === 'captions' ? L('לתמלל', 'Add captions') : L('לערוך', 'Edit it')}
+              </button>
+            )}
             <small>{up ? L('אפשר ללחוץ כבר עכשיו. זה יתחיל כשההעלאה תסתיים.', 'You can press now. It starts when the upload ends.') : ' '}</small>
           </footer>
         </>

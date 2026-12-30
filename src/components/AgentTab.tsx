@@ -12,6 +12,7 @@ import { useReviewChanges } from '../review';
 import { pro } from '../proSlot';
 import { flushSave, type Moment, momentsOf, useStore } from '../store';
 import { ReviewCard } from './ReviewCard';
+import { CopyForAgent } from './CopyForAgent';
 import { SendToAgent } from './SendToAgent';
 
 interface Provider {
@@ -174,6 +175,7 @@ export function AgentTab({ phone = false }: { phone?: boolean }) {
   const [models, setModels] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [text, setText] = useState('');
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   /** The user's last message (add-ons such as saved concepts react to corrections). */
   const [lastSent, setLastSent] = useState('');
@@ -293,6 +295,16 @@ export function AgentTab({ phone = false }: { phone?: boolean }) {
   };
 
   /** runToken: a one-time code the server issued for this exact message (the user pressed Apply on a saved concept). */
+  /** It failed: the words go back in the box, ready to send again or to copy to another agent. */
+  const giveBack = (m: string) => {
+    setFailed(true);
+    setText((cur) => cur || m);
+    // The reason from its first line, not the end of the card.
+    setTimeout(() => {
+      pinned.current = false;
+      [...(log.current?.querySelectorAll('.msg-error') || [])].pop()?.scrollIntoView({ block: 'start' });
+    }, 80);
+  };
   const send = async (msg = text, approve = false, runToken = '') => {
     // Notes on the frame are a request by themselves: an empty message sends them.
     const hasNotes = !!useStore.getState().marks?.notes.length;
@@ -300,11 +312,13 @@ export function AgentTab({ phone = false }: { phone?: boolean }) {
     const m = msg.trim() || (hasNotes ? L('תטפל בהערות שסימנתי על הפריים.', 'Please handle the notes I drew on the frame.') : attachCount ? L('צירפתי תמונה.', 'I attached an image.') : '');
     if (!m || busy) return;
     if (!ready) {
-      if (owner) openSetup('ai');
+      // No key: the request goes on to an agent of theirs, copied as it is.
+      if (owner) (document.querySelector('.agent-foot .copy-agent button') as HTMLButtonElement | null)?.click();
       else useStore.getState().notify(L('העוזר עוד לא מוכן אצלכם. כתבו למי שפתח לכם את הסטודיו.', 'The assistant is not ready for you yet. Write to whoever opened the studio for you.'));
       return;
     }
     setText('');
+    setFailed(false);
     setLastSent(m);
     const attachments = pro?.agentAttachments?.take() || { ids: [], preview: '' };
     // The drawings go with this message: per moment, the strokes with their notes, the clips under them and a
@@ -382,14 +396,14 @@ export function AgentTab({ phone = false }: { phone?: boolean }) {
               }
               return out;
             });
-          else if (e.type === 'error') setItems((x) => [...x, { kind: 'error', text: e.error }]);
+          else if (e.type === 'error') (setItems((x) => [...x, { kind: 'error', text: e.error }]), giveBack(m));
           else if (e.type === 'rule') setItems((x) => [...x, { kind: 'rule', rule: String(e.rule), state: 'open' }]);
           else if (e.type === 'plan') setItems((x) => [...x, { kind: 'plan', summary: e.summary, steps: e.steps, state: 'open' }]);
           else if ((e.type === 'start' || e.type === 'done') && e.snapshot) void useStore.getState().startReview(e.snapshot);
         }
       }
     } catch (e: any) {
-      if (!ctrl.signal.aborted) setItems((x) => [...x, { kind: 'error', text: String(e.message || e) }]);
+      if (!ctrl.signal.aborted) (setItems((x) => [...x, { kind: 'error', text: String(e.message || e) }]), giveBack(m));
     } finally {
       // The agent's last edits may still be on their way through the live updates: load them before the turn
       // counts as over, or the review would look empty and close.
@@ -560,11 +574,17 @@ export function AgentTab({ phone = false }: { phone?: boolean }) {
           <div className="agent-connect">
             <Sparkles size={22} />
             <strong>{L('צ׳אט עם סוכן שעורך בשבילכם', 'Chat with an agent that edits for you')}</strong>
-            <p>{L('כותבים בשפה רגילה, למשל "תסיר את השתיקות ותוסיף כתוביות", והסוכן עורך את הפרויקט מול העיניים. קודם מחברים לו AI. זה נעשה פעם אחת.', 'Write in plain words, for example "remove the silences and add captions", and the agent edits the project while you watch. First connect an AI. It is done once.')}</p>
+            <p>{L('כותבים בשפה רגילה, למשל "תסיר את השתיקות ותוסיף כתוביות", והסרטון נערך מול העיניים.', 'Write in plain words, for example "remove the silences and add captions", and the video is edited while you watch.')}</p>
             {owner ? (
-              <button className="pill-white" onClick={() => openSetup('ai')}>
-                <KeyRound size={14} /> {L('לחבר AI', 'Connect an AI')}
-              </button>
+              <>
+                <p>
+                  <b>{L('יש לכם Claude, Codex או סוכן אחר? ', 'You have Claude, Codex or another agent? ')}</b>
+                  {L('כותבים למטה מה לעשות, מעתיקים ומדביקים אצלו. בלי מפתח.', 'Write below what to do, copy it and paste it there. No key needed.')}
+                </p>
+                <button className="pill" onClick={() => openSetup('ai')}>
+                  <KeyRound size={16} /> {L('לחבר AI לסטודיו', 'Connect an AI to the studio')}
+                </button>
+              </>
             ) : (
               <p>{L('זה עוד לא מוכן אצלכם. כתבו למי שפתח לכם את הסטודיו.', 'This is not ready for you yet. Write to whoever opened the studio for you.')}</p>
             )}
@@ -738,6 +758,8 @@ export function AgentTab({ phone = false }: { phone?: boolean }) {
       )}
 
       {pro?.AgentAttach && <pro.AgentAttach />}
+      <div className="agent-foot">
+        <CopyForAgent projectId={project.id} request={text} main={!ready || failed} />
       <div className="agent-input">
         {pro?.AgentAttach && <pro.AgentAttach button />}
         <button
@@ -750,22 +772,23 @@ export function AgentTab({ phone = false }: { phone?: boolean }) {
           {voice === 'text' ? <Loader2 className="spin" size={16} /> : voice === 'rec' ? <Square size={14} fill="currentColor" /> : <Mic size={16} />}
         </button>
         <textarea
-          dir="auto"
+          dir={text ? 'auto' : isHe ? 'rtl' : 'ltr'}
           rows={2}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), void send())}
-          placeholder={phone && ready ? L('מה לשנות בסרטון?', 'What should change in the video?') : ready ? L('מה לערוך? Enter לשליחה, Shift+Enter לשורה חדשה', 'What should I edit? Enter sends, Shift+Enter for a new line') : L('כתבו מה לערוך (קודם מחברים AI)', 'Write what to edit (connect a model first)')}
+          placeholder={phone && ready ? L('מה לשנות בסרטון?', 'What should change in the video?') : ready ? L('מה לשנות בסרטון?', 'What should change in the video?') : L('מה לעשות בסרטון?', 'What should be done with the video?')}
         />
         {busy ? (
           <button className="send-btn" onClick={() => stop.current?.abort()} title={L('עצירה', 'Stop')} aria-label={L('עצירה', 'Stop')}>
             <Square size={16} />
           </button>
         ) : (
-          <button className="send-btn" onClick={() => void send()} disabled={!text.trim() && !marks?.notes.length} title={L('שליחה', 'Send')} aria-label={L('שליחה', 'Send')}>
+          <button className="send-btn" hidden={!ready} onClick={() => void send()} disabled={!text.trim() && !marks?.notes.length} title={L('שליחה', 'Send')} aria-label={L('שליחה', 'Send')}>
             <Send size={16} />
           </button>
         )}
+      </div>
       </div>
     </div>
   );

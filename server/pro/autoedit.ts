@@ -5,6 +5,7 @@
 //   - one short talk (a minute or two to the camera)     -> one polished clip of it
 //   - nothing but a prompt ("a video about the new phone") -> a story from official footage the studio fetches (broll.ts)
 // The plan is shown before it runs (what it found, what it will make), and the result says where to look.
+import { shapeFromText } from '../../shared/shape';
 import { voiceConfig } from '../settings';
 import { currentMember } from '../who';
 import type { Asset, Project } from '../../shared/types';
@@ -95,6 +96,8 @@ export const autoChoices = (b: any): AutoChoices => Object.fromEntries((['silenc
 /** The request for the chosen engine, with the creator's taste and the optional context. */
 export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: string; aspect?: string; ui?: string; follow?: string; brandId?: string; /** Pictures of what is said. */ broll?: boolean; /** The other videos and photos in the project over the talk; false leaves them out. */ own?: boolean; /** Over many clips: who tells the story. */ narration?: 'none' | 'mine' | 'record' } & AutoChoices) {
   const taste = getTaste();
+  // The words count too: an agent (or an old window) that sends no shape, and a request that says "9:16".
+  const aspect = b.aspect === '16:9' || b.aspect === '9:16' ? b.aspect : shapeFromText(b.context || '') || '9:16';
   const ui = b.ui === 'en' ? 'en' : 'he';
   // The customer's house style: whose name closes the video, the end card, how calm it is. The person's own choice
   // in the window (follow) wins over the saved one.
@@ -107,7 +110,7 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
     return {
       kind: 'reel' as const,
       options: cleanReelOptions({
-        aspect: b.aspect === '16:9' ? '16:9' : '9:16',
+        aspect,
         // A story as long as the material can carry: 90 s from a few minutes of footage, up to 180 from more.
         length: plan.kind === 'prompt' || plan.media.seconds + plan.media.images * 2 < 240 ? 90 : 180,
         // Without a voice that works the story is told in text on the screen: it used to fail after all the work.
@@ -138,7 +141,7 @@ export function autoRequest(projectId: string, plan: AutoPlan, b: { context?: st
       talk: plan.main!.assetId,
       pace: house?.pace === 'calm' ? 'calm' : 'fast',
       maxSec: plan.kind === 'polish' ? 90 : plan.main!.duration < 90 ? 30 : plan.main!.duration < LONG_TALK ? 45 : 60,
-      aspect: b.aspect === '16:9' ? '16:9' : '9:16',
+      aspect,
       style: house?.style || 'auto',
       focus: b.context || '',
       ui,

@@ -59,6 +59,8 @@ The editing runs on the computer that hosts the studio, so it has to be on. **Fu
 - A **ready-made template**, if one fits: **YouTube video** (captions and a name card), **Reel · Short · TikTok** (a hook on top, captions clear of the app's buttons), **Podcast clip** (two speakers one above the other, captions between them), **Tutorial** (a screen recording with your face in the corner) or **Feed post** (4:5, a key line on top). It sets the canvas, the layout, where the captions go and placeholder titles to retype.
 - The **brand** (when you have brand kits): your default kit is picked; **No brand** leaves it out.
 - **Canvas size:** 16:9 (YouTube), 9:16 (TikTok, Reels, Shorts), 4:5 (Instagram post), 1:1, or 4K. The size you pick stays, whatever video you drop in first.
+- **Automatic edits:** choose tall (9:16) or wide (16:9) in the window itself, or write it in the request ("9:16", "for Reels"). Changing the size later fills the frame around what matters in each shot; "fit" shows the whole picture on a blurred copy of itself.
+- **No AI key?** Write the request and press "Copy for Claude or another agent", then paste it in an agent connected to the studio ([MCP.md](MCP.md)).
 - **Layout**, for several videos in one frame: **One video**, **One above the other**, **Side by side**, or **Picture in picture**. In a layout, a video you put on the top or the lower video layer fits into its place by itself (the whole picture, centred). Change the layout later in the inspector when nothing is selected.
 - Or one of **your templates**.
 

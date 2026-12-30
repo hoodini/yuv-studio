@@ -1,6 +1,7 @@
 import { Check, Copy, ExternalLink, Loader2, SendToBack, SquareTerminal, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { copyText } from '../clipboard';
 import { ErrorNote } from './ErrorNote';
 import { useT } from '../i18n';
 import { playback } from '../playback';
@@ -43,6 +44,7 @@ export function SendToAgent({ text, onSent }: { text: string; onSent: () => void
   const L = (he: string, en: string) => (isHe ? he : en);
   const projectId = useStore((s) => s.project?.id);
   const reviewing = useStore((s) => !!s.review);
+  const nameOf = (id: string) => NAMES[id] || L('הסוכן שלך', 'Your agent');
   const [open, setOpen] = useState(false);
   const [agents, setAgents] = useState<AgentInfo[] | null>(null);
   const [request, setRequest] = useState('');
@@ -65,8 +67,11 @@ export function SendToAgent({ text, onSent }: { text: string; onSent: () => void
   useEffect(() => {
     setTasks([]);
     void refresh();
+    const on = () => void refresh();
+    window.addEventListener('studio-handoff', on);
+    return () => window.removeEventListener('studio-handoff', on);
   }, [refresh]);
-  const shown = tasks.filter((t) => !hidden.includes(t.id)).slice(0, 2);
+  const shown = tasks.filter((t) => !hidden.includes(t.id) && !(t.agent === 'any' && t.status === 'sent')).slice(0, 2);
   const waiting = shown.some((t) => (t.status === 'sent' || t.status === 'working') && Date.now() - Date.parse(t.createdAt) < 86_400_000);
   useEffect(() => {
     if (!waiting) return;
@@ -100,7 +105,7 @@ export function SendToAgent({ text, onSent }: { text: string; onSent: () => void
       const r = await call<{ task: Task; prompt: string; link?: string }>('POST', `/api/projects/${projectId}/handoff`, { agent: a.id, request, how, playhead: playback.time, selection: useStore.getState().selection });
       setTasks((x) => [r.task, ...x]);
       const paste = how === 'copy' || (how === 'terminal' && !a.starts);
-      if (paste) await navigator.clipboard.writeText(r.prompt);
+      if (paste) await copyText(r.prompt);
       if (r.link) {
         const link = document.createElement('a');
         link.href = r.link;
@@ -133,12 +138,12 @@ export function SendToAgent({ text, onSent }: { text: string; onSent: () => void
             {task.status === 'working' ? <Loader2 className="spin" size={15} /> : task.status === 'done' ? <Check size={15} /> : <SendToBack size={15} />}
             <b>
               {task.status === 'sent'
-                ? L(`נשלח ל-${NAMES[task.agent]}, עוד לא התחיל`, `Sent to ${NAMES[task.agent]}, not started yet`)
+                ? L(`נשלח ל-${nameOf(task.agent)}, עוד לא התחיל`, `Sent to ${nameOf(task.agent)}, not started yet`)
                 : task.status === 'working'
-                  ? L(`${NAMES[task.agent]} עובד על הסרטון`, `${NAMES[task.agent]} is working on the video`)
+                  ? L(`${nameOf(task.agent)} עובד על הסרטון`, `${nameOf(task.agent)} is working on the video`)
                   : task.status === 'done'
-                    ? L(`${NAMES[task.agent]} סיים`, `${NAMES[task.agent]} is done`)
-                    : L(`${NAMES[task.agent]} לא הצליח`, `${NAMES[task.agent]} could not do it`)}
+                    ? L(`${nameOf(task.agent)} סיים`, `${nameOf(task.agent)} is done`)
+                    : L(`${nameOf(task.agent)} לא הצליח`, `${nameOf(task.agent)} could not do it`)}
             </b>
             <button className="mini" onClick={() => hide(task.id)} aria-label={L('הסתרה', 'Hide')} title={L('הסתרה', 'Hide')}>
               <X size={13} />
@@ -154,7 +159,7 @@ export function SendToAgent({ text, onSent }: { text: string; onSent: () => void
       ))}
       <button className="link-btn handoff-open" data-track="agent.sendto" onClick={show}>
         <SendToBack size={15} />
-        {L('לשלוח ל-Codex, Claude, Copilot, Grok או Muse', 'Send to Codex, Claude, Copilot, Grok or Muse')}
+        {L('לפתוח ישר בסוכן שבמחשב', 'Open it in an agent on this computer')}
       </button>
       {open &&
         createPortal(
