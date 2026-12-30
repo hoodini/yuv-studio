@@ -13,6 +13,7 @@ import { completeText, textModel } from '../../agent';
 import { articles } from '../research';
 import { getTaste } from '../taste';
 import { withUsage } from '../usage';
+import { hotLines } from './inspire';
 import { insightsFor, key, median, MIN_ALL, rankTest, settled, usualViews } from './insights';
 import { forgotten, getSettings, Gone, type Item, listItems, readDoc, writeDoc } from './store';
 
@@ -296,6 +297,7 @@ export async function make(lang: 'he' | 'en', wish: string) {
     `Strongest videos (id, against usual, subject/way, text):\n${[...byRef].map(([id, i]) => `${id} x${times.get(key(i))?.toFixed(1) ?? '?'} ${about(i)} ${i.publishedAt.slice(0, 10)}: ${line(i.text, 420)}`).join('\n')}`,
     `Weakest videos:\n${rank.slice(-10).map((i) => `x${times.get(key(i))!.toFixed(1)} ${about(i)}: ${line(i.text, 140)}`).join('\n')}`,
     `Posted lately (do not repeat):\n${recent.map((i) => `${i.publishedAt.slice(0, 10)}: ${line(i.text, 160)}`).join('\n')}`,
+    hotLines().length ? `Taking off now in channels the creator loves (a subject may inspire an idea that also rests on their own videos; never copy a title):\n${hotLines().map((n) => `- ${n}`).join('\n')}` : '',
     news.length ? `Headlines now:\n${news.map((n, k) => `${k + 1}. ${n.title}`).join('\n')}` : '',
     taste.notes.length ? `The creator's standing rules:\n${taste.notes.slice(-12).map((n) => `- ${n}`).join('\n')}` : '',
     mem.no.length ? `Ideas they turned down (nothing like these):\n${mem.no.slice(-25).map((t) => `- ${t}`).join('\n')}` : '',

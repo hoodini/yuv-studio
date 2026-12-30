@@ -27,7 +27,9 @@ export interface ProModule {
   /** Every project in one grid (cost, runs, add media) and the analytics of tokens and spend. */
   Dashboard?: ComponentType<{ initialTab?: 'projects' | 'clients'; onClose: () => void; onOpen?: (id: string) => void }>;
   /** What happened to every published video: numbers, what worked, and the edit behind it. */
-  Results?: ComponentType<{ onClose: () => void; onOpen?: (id: string) => void; start?: 'next' }>;
+  Results?: ComponentType<{ onClose: () => void; onOpen?: (id: string) => void; onIdea?: (brief: string) => void; start?: 'next' | 'inspire' }>;
+  /** What is taking off in the channels the creator loves, and one question. */
+  TrendFlag?: ComponentType<{ onYes: () => void }>;
   /** Search, type and order controls over the media list; renders the list it keeps through `render`. */
   MediaFilter?: ComponentType<{ assets: Asset[]; render: (list: Asset[]) => ReactNode }>;
   /** Pick from Google Photos into a project (the open one by default): the media tab, the phone. */
@@ -40,6 +42,8 @@ export interface ProModule {
   WordEffect?: ComponentType;
   /** The light, the clothes or the background of the footage, changed by a video model. */
   AiEdit?: ComponentType<{ open?: boolean }>;
+  /** Real footage for a finished video. */
+  Upgrade?: ComponentType;
 }
 
 const found = import.meta.glob<ProModule>('./pro/index.tsx', { eager: true });

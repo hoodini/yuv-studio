@@ -1,6 +1,6 @@
 // The phone's way around: one menu button on every screen, and the pages it opens (guide, what's new, update, results,
 // publishing, customers), mounted once, over whatever is there (Yuval, 30.12.2026: "I miss a menu button on mobile").
-import { ArrowUpRight, BookOpen, Home, Images, Languages, LayoutDashboard, Lightbulb, Menu, Monitor, Newspaper, RefreshCw, Send, TrendingUp, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Flame, Home, Images, Languages, LayoutDashboard, Lightbulb, Menu, Monitor, Newspaper, RefreshCw, Send, TrendingUp, X } from 'lucide-react';
 import { type ComponentType, useEffect, useState } from 'react';
 import { GuideDialog, unseenNews } from '../components/Guide';
 import { UpdateDialog, useUpdate } from '../components/UpdateDialog';
@@ -8,7 +8,7 @@ import { useMe } from '../me';
 import { pro } from '../proSlot';
 import { useStore } from '../store';
 
-export type Page = 'guide' | 'news' | 'update' | 'publish' | 'results' | 'next' | 'clients' | 'library' | 'home';
+export type Page = 'guide' | 'news' | 'update' | 'publish' | 'results' | 'next' | 'inspire' | 'clients' | 'library' | 'home';
 export const openPage = (page: Page) => window.dispatchEvent(new CustomEvent('m-page', { detail: page }));
 /** For the page that owns it (the library is the home screen's). */
 export const onPage = (fn: (page: Page) => void) => {
@@ -28,7 +28,7 @@ export function NavButton() {
   );
 }
 
-export function NavHost({ onHome, onOpen }: { onHome: () => void; onOpen: (id: string) => void }) {
+export function NavHost({ onHome, onOpen, onIdea }: { onHome: () => void; onOpen: (id: string) => void; /** A video from words alone. */ onIdea?: (brief: string) => void }) {
   const he = useStore((s) => s.lang) === 'he';
   const L = (a: string, b: string) => (he ? a : b);
   const owner = useMe((s) => s.owner);
@@ -37,7 +37,7 @@ export function NavHost({ onHome, onOpen }: { onHome: () => void; onOpen: (id: s
   // Links straight to a page: ?guide, ?update, ?results, ?results=next.
   const [page, setPage] = useState<Page | ''>(() => {
     const q = new URLSearchParams(location.search);
-    return q.has('guide') ? 'guide' : q.has('update') ? 'update' : q.get('results') === 'next' ? 'next' : q.has('results') ? 'results' : '';
+    return q.has('guide') ? 'guide' : q.has('update') ? 'update' : q.get('results') === 'next' ? 'next' : q.get('results') === 'inspire' ? 'inspire' : q.has('results') ? 'results' : '';
   });
   useEffect(() => {
     if (owner) void useUpdate.getState().load();
@@ -66,6 +66,7 @@ export function NavHost({ onHome, onOpen }: { onHome: () => void; onOpen: (id: s
     ['guide', BookOpen, L('מדריך', 'Guide')],
     ['news', Newspaper, L('מה חדש', "What's new"), unseenNews() ? L('חדש', 'New') : ''],
     owner && !!pro?.Results && ['next', Lightbulb, L('מה להעלות עכשיו', 'What to post next')],
+    owner && !!pro?.Results && ['inspire', Flame, L('ערוצי השראה', 'Inspiration channels')],
     owner && !!pro?.Results && ['results', TrendingUp, L('איך הסרטונים הצליחו', 'How the videos did')],
     owner && !!pro?.PublishCenter && ['publish', Send, L('לפרסם ברשתות', 'Publish to social networks')],
     owner && !!pro?.Dashboard && ['clients', LayoutDashboard, L('לקוחות ועלויות', 'Customers and costs')],
@@ -113,7 +114,7 @@ export function NavHost({ onHome, onOpen }: { onHome: () => void; onOpen: (id: s
       )}
       {page === 'publish' && pro?.PublishCenter && <pro.PublishCenter onClose={close} />}
       {page === 'clients' && pro?.Dashboard && <pro.Dashboard onClose={close} onOpen={(id) => (close(), onOpen(id))} />}
-      {(page === 'results' || page === 'next') && pro?.Results && <pro.Results key={page} start={page === 'next' ? 'next' : undefined} onClose={close} onOpen={(id) => (close(), onOpen(id))} />}
+      {(page === 'results' || page === 'next' || page === 'inspire') && pro?.Results && <pro.Results key={page} start={page === 'results' ? undefined : page} onIdea={onIdea && ((text) => (close(), onIdea(text)))} onClose={close} onOpen={(id) => (close(), onOpen(id))} />}
       {page === 'update' && owner && <UpdateDialog onClose={close} />}
       {(page === 'guide' || page === 'news') && (
         <GuideDialog

@@ -87,5 +87,26 @@ export function resultsTools(base: string) {
     );
     tool('mark_idea', "Keep what the creator said about an idea from what_to_post_next: taken (they will film it; its result is shown when it is out), no (not for them; nothing like it is proposed again), open (undo). Only when they said so.", { id: z.string().regex(/^i_\w{4,12}$/), state: z.enum(['taken', 'no', 'open']) }, async ({ id, state }) => (await api('PUT', `/api/pro/results/next/${id}`, { state }), { ok: true }));
     tool('link_result', 'Say which studio project a published video was made in, when it was posted by hand, so its edit can be compared with its results.', { key: itemKey, projectId: pid }, ({ key, projectId }) => api('PUT', `/api/pro/results/items/${key}/project`, { projectId }));
+    const inspire = (d: any) => ({
+      channels: d.channels.map((c: any) => ({ id: c.id, name: c.name, url: c.url, lovedFor: c.note || undefined, usualViews: c.usual, style: c.style, error: c.error })),
+      takingOff: d.hot.map((h: any) => ({ videoId: h.clip.id, title: h.clip.title, url: h.clip.url, channel: h.channel, againstItsChannelUsual: h.times, viewsADayNow: h.perDay, daysOld: h.days, answered: h.answered })),
+      ourIdeas: d.ideas.slice(0, 8),
+    });
+    tool(
+      'inspiration_channels',
+      "Public YouTube channels the user loves: what is taking off there now (each video against the usual of its own channel), what each channel does again and again, and the original ideas made from it. When something takes off, tell the user and ask whether to prepare their own version. add: a link to a channel or a video, or @name. remove: a channel id. Only YouTube: Instagram and TikTok give no public way to read others.",
+      { add: z.string().max(500).optional(), note: z.string().max(400).optional().describe('What the user loves in the channel, in their words'), remove: z.string().regex(/^UC[\w-]{22}$/).optional(), refresh: z.boolean().optional() },
+      async ({ add, note, remove, refresh }) => {
+        if (remove) return inspire(await api('DELETE', `/api/pro/results/inspire/channels/${remove}`));
+        if (add) return inspire(await api('POST', '/api/pro/results/inspire/channels', { link: add, note }));
+        return inspire(refresh ? await api('POST', '/api/pro/results/inspire/refresh', {}) : await api('GET', '/api/pro/results/inspire'));
+      },
+    );
+    tool(
+      'inspired_video_idea',
+      "Everything needed to write the user's OWN video on a subject that takes off in a channel they love: the source's title and text, the channel's way of telling, and the rules (original words, title and pictures, never a translation). Write the idea yourself from it, show it to the user, and on their yes make it with make_video. Real footage for it: search_stock with source 'commons' or 'nasa'.",
+      { videoId: z.string().regex(/^[\w-]{6,20}$/).describe('From inspiration_channels, takingOff'), lang: z.enum(['he', 'en']).optional().describe('Default he') },
+      async ({ videoId, lang }) => api('GET', `/api/pro/results/inspire/videos/${videoId}/request?lang=${lang || 'he'}`),
+    );
   });
 }

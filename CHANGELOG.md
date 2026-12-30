@@ -1,5 +1,21 @@
 # What's new
 
+## 0.26.0 · 2026-12-31
+
+**Real footage for a finished video, and channels that inspire**
+
+- **Upgrade a finished video** (`server/pro/upgrade.ts`, `server/pro/footage.ts`, `src/pro/Upgrade.tsx`): the studio listens to the video and looks at it, decides where the viewer misses the real thing, searches for it, and lays it over the line that speaks of it. It works on filmed videos and on animations. Drawings made in code can fill a line that has no footage. The sound, the length and the video under it are untouched, you choose what goes in, and one press takes everything out. What could not be found is listed, never replaced by something similar.
+- **Burned-in subtitles** that new footage covers are written again over that part only.
+- **Only footage that may be used:** public domain, CC0, CC BY and the free stock licences. Share-alike, non-commercial and unknown licences are left out of automatic use. The source and the credit line stay with each file.
+- **Wikimedia Commons, NASA and iNaturalist** in the free footage tab (`server/stock.ts`): real video and photos with no key, and photos of animals and plants. Wikimedia allows few requests a minute, so answers are kept for a day and automatic work waits as long as it asks.
+- **A video that explains, from an idea** (`server/pro/explain.ts`): ask how or why something works and the studio reads the encyclopedia's articles, writes one idea in a sentence, and gives every sentence a picture: real footage where the thing can be filmed, an animation drawn in code where no camera can go. A number that is not in the sources is not said. Before, such a request came out as a tour of the subject that explained nothing.
+- Other videos from an idea look for real footage of the thing itself when official films are missing or few (`evidence` in `footage.ts`).
+- **Inspiration channels** (`server/pro/results/inspire.ts`, `src/pro/Inspire.tsx`): add YouTube channels you love by a link to the channel or to any video. The studio reads their public feed and compares each video with that channel's own middle video. One that is far above it, and still growing, raises a flag on the home screen with one question. "Make our own" writes an original script with what to show and what to check first; a copy of the title is turned away. "Make the video" starts the edit.
+- The AI reads titles, descriptions and cover pictures, not the videos themselves, and the screen says so. YouTube only: Instagram and TikTok do not let the channels of others be read.
+- **Phone:** both are there, in the menu and in the three dots above a video.
+- **For agents:** `find_real_footage`, `place_real_footage`, `inspiration_channels`, `inspired_video_idea`; `search_stock` takes `commons`, `nasa` and `inaturalist`.
+- `npm run test:upgrade`, `npm run test:explain`, `npm run test:inspire`.
+
 ## 0.25.0 · 2026-12-30
 
 **One video for every place, light and clothes, and a menu on the phone**

@@ -33,6 +33,8 @@ import { sfxPath } from '../sfx';
 import { DATA, DIRS, loadProject, mutate } from '../store';
 import { pickEngine, transcribe } from '../transcribe';
 import { listVoices, probeSpeech, speak } from '../voice';
+import { buildExplainer } from './explain';
+import { evidence } from './footage';
 
 type Update = (progress: number, message?: string) => void;
 type Lang = 'he' | 'en';
@@ -714,7 +716,7 @@ export async function checkNarration(kind: ReelOptions['narration']['voice'], la
   return r;
 }
 
-async function pickVoice(kind: ReelOptions['narration']['voice'], lang: Lang): Promise<string> {
+export async function pickVoice(kind: ReelOptions['narration']['voice'], lang: Lang): Promise<string> {
   // "My voice" is the owner's cloned voice: a customer never speaks in it.
   if (currentMember() && kind === 'mine') throw Object.assign(new Error('No voice of your own is set. Choose (or clone) your voice in the Voice tab first, or pick a male or female voice.'), { status: 400 });
   if (kind === 'mine') {
@@ -732,7 +734,7 @@ async function pickVoice(kind: ReelOptions['narration']['voice'], lang: Lang): P
 }
 
 /** Word timings spread over a spoken line by word length (the audio has a little silence at both ends). */
-function spreadWords(text: string, duration: number): Word[] {
+export function spreadWords(text: string, duration: number): Word[] {
   const parts = text.split(/\s+/).filter(Boolean);
   const a = Math.min(0.1, duration * 0.05);
   const b = Math.max(a + 0.2, duration - 0.15);
@@ -808,7 +810,7 @@ function punchKeys(base: Transform, px: number, py: number, duration: number, mo
  * A narration line at a creator's pace: the silence at both ends trimmed and the speech sped up by the taste's tempo (pitch
  * kept). The result replaces the slow take in the project.
  */
-async function quicken(projectId: string, a: Asset, text: string, k = tempo()): Promise<Asset> {
+export async function quicken(projectId: string, a: Asset, text: string, k = tempo()): Promise<Asset> {
   const out = path.join(DIRS.media, `${path.basename(a.path).replace(/\.[^.]+$/, '')}_x${k}.wav`);
   const trim = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04';
   await run(FFMPEG, ['-v', 'error', '-i', a.path, '-af', `${trim},areverse,${trim},areverse${k > 1.001 ? `,atempo=${k}` : ''}`, '-ar', '44100', '-y', out]);
@@ -869,7 +871,7 @@ export function shareFootage(beats: Beat[], seconds: (i: number) => number, prod
 }
 
 /** A slow, dark, moving backdrop in the brand's colours. */
-async function makeBackdrop(projectId: string, c: { primary: string; accent: string }, size: { width: number; height: number }): Promise<Asset> {
+export async function makeBackdrop(projectId: string, c: { primary: string; accent: string }, size: { width: number; height: number }): Promise<Asset> {
   const dim = (hex: string, k: number) => `0x${[1, 3, 5].map((i) => Math.round((parseInt(hex.slice(i, i + 2), 16) || 0) * k).toString(16).padStart(2, '0')).join('')}`;
   const [a, b] = [c.primary, c.accent].map((x) => (/^#[0-9a-f]{6}/i.test(x) ? x : '#7A6BFF'));
   const file = path.join(DIRS.cache, 'motion', `backdrop-${a.slice(1, 7)}-${b.slice(1, 7)}-${size.width}x${size.height}.mp4`);
@@ -929,6 +931,19 @@ export async function buildReel(projectId: string, o: ReelOptions, update: Updat
   // products whose footage could not be fetched came out as eight shots of the creator's logo.
   const made0 = (a: Asset) => /^(VO|SFX|FX|Logo|Card|Credit) · /.test(a.name) || a.path.startsWith(DIRS.sfx);
   const mine = (a: Asset) => (a.kind === 'video' || a.kind === 'image') && !a.broll && !made0(a) && (!o.onlyAssets?.length || o.onlyAssets.includes(a.id));
+  // Nothing filmed, and the request is to explain something: facts, one idea in a sentence, and a picture for each one.
+  if (o.broll !== false && o.context && !loadProject(projectId).assets.some(mine)) {
+    const made = await buildExplainer(projectId, o, update).catch((e) => {
+      if (e?.status) throw e;
+      console.error('[explain]', e?.message || e);
+      return null;
+    });
+    if (made) {
+      if (o.logo !== false) await brandWatermark(projectId, 'reel').catch((e) => console.error('[reel logo]', e?.message || e));
+      update(1, M('מוכן', 'Done'));
+      return made;
+    }
+  }
   // Nothing filmed: the video is a review made from research, not a story from someone's clips.
   let rs: Research | null = null;
   if (o.broll !== false && o.context && !loadProject(projectId).assets.some(mine)) {
@@ -950,6 +965,24 @@ export async function buildReel(projectId: string, o: ReelOptions, update: Updat
       bro = await gatherBroll(projectId, { context: o.context, lang: o.narration.lang, ui: o.ui }, (f, m) => update(0.03 * f, m));
     } catch (e: any) {
       console.error('[reel broll]', e?.message || e);
+    }
+  }
+  // The things themselves, filmed: from places anyone may use (footage.ts). It is the evidence in a review whose official
+  // films could not be had or are few, and it is there with no yt-dlp at all.
+  if (o.broll !== false && o.context && !loadProject(projectId).assets.some(mine)) {
+    const have = (bro?.assets || []).reduce((n, a) => n + (a.kind === 'video' ? Math.min(a.duration, 60) : 3), 0);
+    if (have < 60) {
+      try {
+        update(0.1, M('מחפש צילומים אמיתיים שמותר להשתמש בהם', 'Looking for real footage that may be used'));
+        const got = await evidence(projectId, o.context, (d, n) => update(0.1, M(`מחפש צילומים אמיתיים (${d}/${n})`, `Looking for real footage (${d}/${n})`)));
+        if (got.length) {
+          bro ||= { assets: [], logos: [], facts: [], notes: [] };
+          bro.assets.push(...got.filter((a) => !bro!.assets.some((x) => x.id === a.id)));
+          bro.notes.push(M(`צילומים אמיתיים בחינם מ-${[...new Set(got.map((a) => a.source?.name))].join(', ')}. את שורות הקרדיט מעתיקים מלשונית הצילומים החינמיים לתיאור הסרטון.`, `Real footage, free to use, from ${[...new Set(got.map((a) => a.source?.name))].join(', ')}. Copy the credit lines from the free footage tab into the description.`));
+        }
+      } catch (e: any) {
+        console.error('[reel evidence]', e?.message || e);
+      }
     }
   }
   const p0 = loadProject(projectId);

@@ -29,7 +29,7 @@ function parseJson(answer: string): any {
 }
 
 /** No conditions on the finished video: public domain, "credit me", or the stock sites' own licences. */
-export const freeToUse = (i: Pick<StockItem, 'source' | 'license'>) => i.source !== 'openverse' || /^(CC0|PDM|BY)( |$)/i.test(i.license);
+export const freeToUse = (i: Pick<StockItem, 'source' | 'license'>) => (i.source !== 'openverse' && i.source !== 'commons' && i.source !== 'inaturalist') || /^((CC )?(CC0|PDM|BY)( |$)|public domain|no restrictions)/i.test(i.license);
 
 /** A thumbnail as a small JPEG for the model; '' when it cannot be read. */
 async function small(url: string): Promise<string> {

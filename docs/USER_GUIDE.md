@@ -82,6 +82,9 @@ The **Stock** tab searches free libraries from inside the editor:
 
 | Source | What | Key |
 |---|---|---|
+| Wikimedia Commons | Real films and photos of real things: machines, animals, places, events | None |
+| NASA | Films and photos of space, aircraft and Earth | None |
+| iNaturalist | Photos of animals and plants in nature, public domain or "credit me" | None |
 | Openverse | Photos, music and sound effects under licences that allow use in a video that may be commercial and edited | None |
 | Pexels | Videos and photos | Free, in a minute, no card: [pexels.com/api](https://www.pexels.com/api/new/) |
 | Pixabay | Videos and photos | Free: [pixabay.com/api/docs](https://pixabay.com/api/docs/#api_key) |
@@ -93,6 +96,25 @@ Pick a kind (**Video B-roll**, **Overlays**, **Photos**, **Music & SFX**), type 
 - **The film button** only adds it to the media list.
 
 Keys are pasted once under the key button and stay on this computer. Every file keeps its source and licence; Openverse items under CC BY or BY-SA need a credit, and **Copy credits** puts all of them on the clipboard for the video description. Mixkit is free too but has no API: download there and drop the file on the editor.
+
+## Upgrade a finished video with real footage
+
+For a video that is already done, filmed or animated. Open it, press **Real footage** beside the video (on the phone: the three dots above it), write what matters to you if you like, and press the button. It takes a minute or two.
+
+- You get a list of moments: the line that is said, and the real picture or film that belongs over it. Untick what you do not want, then put the rest in.
+- The sound and the length do not change. **Take it out** brings back the video exactly as it was.
+- Subtitles that are burned into the video come back over the new parts.
+- What was not found is listed. Nothing similar is put in its place.
+- Copy the credit lines into the description: some licences ask for it.
+
+## Channels that inspire
+
+In **Results**, open **Inspiration** and paste a link to a YouTube channel or to one of its videos. Write what you love in it: this guides what is written for you.
+
+- **Taking off now** shows videos far above what is usual for their own channel. One of them also appears on the home screen, with a question.
+- **Make our own** writes an original script. Read "Check before saying" first: the facts were not verified yet.
+- **Make the video** starts it. Nothing is published until you press publish.
+- The AI reads titles, descriptions and cover pictures, not the videos. It takes the idea of what works, never the footage or the words.
 
 ## Cut
 

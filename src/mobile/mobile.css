@@ -21,7 +21,7 @@
 }
 /* Not inside the stage or the editor's own dialogs: their white buttons carry dark text and icons,
    which this rule painted white (an empty circle, a blank pill). */
-.m-app :is(button, select, textarea, a):not(.m-stage *, .dialog *, .err-note *, .ready-note *, .fl *, .agent-foot *) {
+.m-app :is(button, select, textarea, a):not(.m-stage *, .dialog *, .err-note *, .ready-note *, .ins-flag *, .fl *, .agent-foot *) {
   font: inherit;
   color: inherit;
 }

@@ -91,7 +91,12 @@ curl -X POST http://127.0.0.1:5177/api/projects/<id>/ops -H "content-type: appli
 | `POST /api/projects/:id/captions` | Build the caption track. `{ language: he\|en\|auto, translateTo?: he\|en\|es\|fr\|de\|it\|pt\|ru, engine?: auto\|local\|cloud, preset?, maxWords?, maxChars?, force? }`. `language` is the spoken language; `translateTo` translates the captions with the AI agent tab's model. Returns a job |
 | `POST /api/projects/:id/captions/translate` | Translate the existing captions, keeping their times. `{ to, keepOriginal?, trackId? }`; `keepOriginal` puts the translation on a new caption layer above the original. Returns a job |
 | `GET /api/stock/status` | Stock sources, what each has, and whether its key is set (never the key) |
-| `GET /api/stock/search` | `?source=openverse\|pexels\|pixabay&kind=video\|image\|audio&q=&page=` -> `{ items: [{ url, thumb, preview, width, height, duration, license, credit, pageUrl, creator }] }` |
+| `GET /api/stock/search` | `?source=commons\|nasa\|openverse\|pexels\|pixabay&kind=video\|image\|audio&q=&page=` -> `{ items: [{ url, thumb, preview, width, height, duration, license, credit, pageUrl, creator }] }` |
+| `GET/POST/DELETE /api/projects/:id/pro/upgrade` | Real footage for a finished video: what was found / find it `{ wish?, drawings? }` (a job) / take it out |
+| `POST /api/projects/:id/pro/upgrade/apply` | `{ ids? }` puts the chosen moments in, all when left out |
+| `GET /api/pro/results/inspire` | Channels that inspire, what is taking off, and the ideas; `/flag` gives the one for the home screen |
+| `POST /api/pro/results/inspire/channels` | `{ link, note? }`; `PUT` and `DELETE .../channels/:id` |
+| `POST /api/pro/results/inspire/videos/:id/ours` | `{ lang }` writes an original version |
 | `PUT /api/stock/keys` | `{ pexelsKey?, pixabayKey? }`; stored on this machine |
 | `POST /api/projects/:id/assets/import-url` | Also takes `overlay: true` (add as an overlay) and `source: { name, url, license, credit }` (kept with the asset) |
 | `GET /api/caption-languages` | The languages captions can be translated into |

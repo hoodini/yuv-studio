@@ -10,7 +10,7 @@ import { flushSave, useStore } from '../store';
 type Kind = 'video' | 'image' | 'audio' | 'overlay';
 interface Item {
   id: string;
-  source: 'openverse' | 'pexels' | 'pixabay';
+  source: 'commons' | 'nasa' | 'inaturalist' | 'openverse' | 'pexels' | 'pixabay';
   kind: 'video' | 'image' | 'audio';
   title: string;
   thumb: string;
@@ -26,7 +26,7 @@ interface Item {
   credit: string;
 }
 interface SourceStatus {
-  id: 'openverse' | 'pexels' | 'pixabay';
+  id: 'commons' | 'nasa' | 'inaturalist' | 'openverse' | 'pexels' | 'pixabay';
   label: string;
   kinds: string[];
   needsKey: boolean;
@@ -241,7 +241,7 @@ export function StockTab() {
 
       {(showKeys || (needsKey && current?.needsKey)) && (
         <div className="engine-box">
-          <p className="hint">{L('Pexels ו-Pixabay נותנים מפתח חינמי תוך דקה, בלי כרטיס אשראי. המפתח נשמר רק במחשב הזה. Openverse עובד בלי מפתח (תמונות ומוזיקה).', 'Pexels and Pixabay give a free key in a minute, no credit card. The key stays on this computer. Openverse works without one (photos and music).')}</p>
+          <p className="hint">{L('Pexels ו-Pixabay נותנים מפתח חינמי תוך דקה, בלי כרטיס אשראי. המפתח נשמר רק במחשב הזה. Wikimedia, NASA ו-Openverse עובדים בלי מפתח.', 'Pexels and Pixabay give a free key in a minute, no credit card. The key stays on this computer. Openverse works without one (photos and music).')}</p>
           {sources
             .filter((s) => s.needsKey)
             .map((s) => (

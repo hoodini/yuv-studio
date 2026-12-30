@@ -1278,6 +1278,12 @@ if (fs.existsSync(path.join(ROOT, 'server', 'pro', 'index.ts'))) {
   CAPTION_EXTRAS = pro.captionExtras;
 }
 
+// Our own cloud adds its own folder; anywhere else it is simply missing.
+if (fs.existsSync(path.join(ROOT, 'server', 'cloud', 'watch.ts'))) {
+  const spec = './cloud/watch.ts';
+  (await import(spec)).startWatch();
+}
+
 // ---------- the editor UI ----------
 
 // The home page is sent by this route: the folder below is served without index pages (so the app's own page always

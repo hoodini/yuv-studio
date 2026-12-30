@@ -91,26 +91,39 @@ export async function motionIdeas(lines: { id: number; text: string }[], beats: 
   }
 }
 
-const CODE_PROMPT = (lang: string, calm: boolean) =>
+/** A drawing that is the whole picture (an explainer), not a card over someone who talks. */
+export interface Scene {
+  w: number;
+  h: number;
+}
+
+const CODE_PROMPT = (lang: string, calm: boolean, scene?: Scene) =>
   [
     'You write motion graphics in code. Write ONE JavaScript function:',
     '  function draw(ctx, t, dur, W, H, P) { ... }',
-    `It draws a single frame at time t (seconds, 0..dur) on a transparent canvas of W x H (${MOTION_W} x ${MOTION_H}) with the CanvasRenderingContext2D ctx. It must be a pure function of t: the same t always gives the same frame (no Math.random, no Date, no state between calls; for scatter use a seeded formula of the index). Clear nothing: the canvas is cleared for you before each call.`,
+    `It draws a single frame at time t (seconds, 0..dur) on a transparent canvas of W x H (${scene?.w || MOTION_W} x ${scene?.h || MOTION_H}) with the CanvasRenderingContext2D ctx. It must be a pure function of t: the same t always gives the same frame (no Math.random, no Date, no state between calls; for scatter use a seeded formula of the index). Clear nothing: the canvas is cleared for you before each call.`,
     'P is the palette: P.primary, P.accent, P.light, P.dark (CSS colours). Fonts loaded: "Assistant" (weights 700, 800) and "Karantina" (700, a tall condensed display face). Use only these.',
-    'Design: premium motion graphics, the quality of an Apple keynote or a top YouTube explainer: a clean flat vector illustration (built from paths, rounded rects, arcs, bezier curves, soft linear/radial gradients, subtle shadows), not clip art and not stick figures. Composition: a rounded card filling most of the canvas (corner radius ~44, fill P.dark at 0.88 alpha, a 3px border in P.primary at 0.6 alpha, a soft glow), the illustration on one side and the label large on the other side, both fully inside the card with margins.',
+    'Design: premium motion graphics, the quality of an Apple keynote or a top YouTube explainer: a clean flat vector illustration (built from paths, rounded rects, arcs, bezier curves, soft linear/radial gradients, subtle shadows), not clip art and not stick figures.' + (scene ? SCENE(scene) : ' Composition: a rounded card filling most of the canvas (corner radius ~44, fill P.dark at 0.88 alpha, a 3px border in P.primary at 0.6 alpha, a soft glow), the illustration on one side and the label large on the other side, both fully inside the card with margins.'),
     `The label: draw it exactly as given, ${lang === 'en' ? 'left to right' : 'in Hebrew, right to left: set ctx.direction = "rtl" and ctx.textAlign = "right" (or "center")'}; font "800 64px Assistant" or "700 86px Karantina", colour P.light with the key word in P.primary; measure it with ctx.measureText and shrink the font until it fits its area; never cut, never mirror.`,
-    'Motion (all eased: easeOutBack for pops, easeInOutCubic for moves): the card scales in from 0.85 with a fade in the first 0.35 s; the illustration builds in staggered parts in 0.3-1.1 s; then it ACTS out the idea (the specific motion described) and keeps a gentle secondary motion (float, pulse, shimmer) until dur-0.4; in the last 0.35 s everything scales down slightly and fades out. Never static for more than half a second.',
+    scene ? 'Motion (all eased: easeOutBack for pops, easeInOutCubic for moves): at t = 0 the main object is already there and moving, there is no empty first frame; the other parts join in 0.1-0.9 s; then it ACTS out the idea step by step (the specific motion described) so that someone without sound understands it, with a slow camera push (the whole scene scales 1 to 1.05) until the end. No fade out: the film cuts from the last frame. Never static for more than half a second.' : 'Motion (all eased: easeOutBack for pops, easeInOutCubic for moves): the card scales in from 0.85 with a fade in the first 0.35 s; the illustration builds in staggered parts in 0.3-1.1 s; then it ACTS out the idea (the specific motion described) and keeps a gentle secondary motion (float, pulse, shimmer) until dur-0.4; in the last 0.35 s everything scales down slightly and fades out. Never static for more than half a second.',
     calm ? 'Tone: dignified and calm. No faces, no hands, no people.' : 'Tone: lively, playful but premium. No faces.',
     'Keep it efficient: at most a few hundred drawing calls per frame, no loops over more than 2000 items, no getImageData, no filters heavier than a shadowBlur of 30.',
     'Answer with the function only, in one ```js code block.',
   ].join('\n');
 
+const SCENE = (s: Scene) =>
+  ` Composition: this is the WHOLE picture of the film for a few seconds, over a dark blue-violet backdrop that is drawn behind you, so no card, no frame and no background fill. ${
+    s.h > s.w
+      ? 'One big illustration, 80-92% of the width, centred between 24% and 62% of the height. The label is centred in one line between 11% and 20% of the height. Nothing at all, no counter and no text, below 64% of the height: the captions stand there.'
+      : 'One big illustration, 60-75% of the height, centred between 20% and 78% of the height. The label is centred in one line above it, between 6% and 17% of the height. Nothing below 80% of the height: the captions stand there.'
+  } Make it rich and dimensional: real proportions and recognisable parts of the thing (panels, edges, glass, joints), light from one side with gradients, rim light and soft shadows, a few layers of depth, glowing rays or particles where something is sent or sensed. Light colours that stand out on the dark.`;
+
 /** Ask for the drawing code (again with the reviewer's notes when it fell short). */
-async function writeCode(idea: MotionIdea, lang: string, calm: boolean, notes = ''): Promise<string> {
+async function writeCode(idea: MotionIdea, lang: string, calm: boolean, notes = '', scene?: Scene): Promise<string> {
   const user = `Label (draw exactly): ${JSON.stringify(idea.label)}\nWhat to show and how it moves: ${idea.idea}${notes ? `\n\nA reviewer looked at your previous version and found: ${notes}\nFix every point.` : ''}`;
   // Through Copilot a drawing at high effort took up to 20 credits and minutes; at medium it looked as good (compared
   // side by side), at low the Hebrew words changed places.
-  const answer = await completeText(CODE_PROMPT(lang, calm), user, undefined, { effort: thinker() === 'copilot' ? 'medium' : 'high' });
+  const answer = await completeText(CODE_PROMPT(lang, calm, scene), user, undefined, { effort: thinker() === 'copilot' ? 'medium' : 'high' });
   const m = /```(?:js|javascript)?\s*([\s\S]*?)```/.exec(answer);
   const code = (m ? m[1] : answer).trim();
   if (!/function\s+draw\s*\(/.test(code)) throw new Error('no draw function in the answer');
@@ -160,6 +173,12 @@ export async function drawFrames(code: string, P: Palette, dur: number, W = MOTI
           Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false });
         } catch {}
       }
+      // A part that springs in from nothing dips under zero for a frame: that is a circle of no size, not a failure.
+      const C = CanvasRenderingContext2D.prototype as any;
+      const { arc, ellipse, arcTo } = C;
+      C.arc = function (x: number, y: number, r: number, ...a: any[]) { return arc.call(this, x, y, Math.max(0, r), ...a); };
+      C.ellipse = function (x: number, y: number, rx: number, ry: number, ...a: any[]) { return ellipse.call(this, x, y, Math.max(0, rx), Math.max(0, ry), ...a); };
+      C.arcTo = function (x1: number, y1: number, x2: number, y2: number, r: number) { return arcTo.call(this, x1, y1, x2, y2, Math.max(0, r)); };
       try {
         (window as any).__draw = new Function(`${src}\nreturn draw;`)();
         return typeof (window as any).__draw === 'function' ? '' : 'draw is not a function';
@@ -229,15 +248,17 @@ export async function drawFrames(code: string, P: Palette, dur: number, W = MOTI
 }
 
 /** The vision model's look at one frame: 1-10, and what to fix. */
-async function reviewFrame(jpg: string, idea: MotionIdea, lang: string): Promise<{ score: number; issues: string }> {
+async function reviewFrame(jpg: string, idea: MotionIdea, lang: string, scene?: Scene): Promise<{ score: number; issues: string }> {
   if (!jpg || !modelSeesImages()) return { score: 7, issues: '' };
   try {
     const r = parseJson(
       await completeText(
         [
-          'You review one frame of a motion graphic that will lie over a talking-head video (shown here on a grey backdrop; the grey is not part of it).',
+          scene
+            ? 'You review one frame of an animated explainer. It fills the whole picture, over a dark backdrop (shown here as plain grey; the grey is not part of it). The empty lowest third is on purpose: captions stand there. There is no card. It is a moment in the middle of the movement: a counter or a needle on its way, a part still arriving, is right.'
+            : 'You review one frame of a motion graphic that will lie over a talking-head video (shown here on a grey backdrop; the grey is not part of it).',
           `It should show: ${idea.idea}\nwith the label (${lang === 'en' ? 'English' : 'Hebrew, right to left'}): ${idea.label}`,
-          'Score 1-10 how polished, clear and on-topic it is: is the illustration recognisable and attractive (not clip art, not a mess), is the label spelled exactly, readable, not cut, not mirrored, fully inside the card, is the layout balanced? Answer JSON only: {"score": <1-10>, "issues": "<what to fix, concrete, or empty>"}',
+          `Score 1-10 how polished, clear and on-topic it is: is the illustration recognisable and attractive (not clip art, not a mess), is the label spelled exactly, readable, not cut, not mirrored, fully inside the ${scene ? 'picture' : 'card'}, is the layout balanced? Answer JSON only: {"score": <1-10>, "issues": "<what to fix, concrete, or empty>"}`,
         ].join('\n'),
         'The frame.',
         undefined,
@@ -329,20 +350,21 @@ export async function makeCommentCard(text: string, P: Palette, o: { name?: stri
  * One motion graphic for one beat: written, drawn, reviewed (rewritten once when it scores under 7), encoded with
  * alpha. Cached by its idea and palette. Returns the WebM path, or null when it could not be made well.
  */
-export async function makeMotion(idea: MotionIdea, P: Palette, o: { lang: string; calm: boolean; dur?: number }): Promise<string | null> {
+export async function makeMotion(idea: MotionIdea, P: Palette, o: { lang: string; calm: boolean; dur?: number; scene?: Scene; /** No new attempt starts after this time. */ until?: number }): Promise<string | null> {
   const dur = o.dur ?? 3.2;
-  const key = crypto.createHash('sha1').update(JSON.stringify([VERSION, idea.label, idea.idea, P, o.lang, o.calm, dur])).digest('hex').slice(0, 16);
+  const key = crypto.createHash('sha1').update(JSON.stringify([VERSION, idea.label, idea.idea, P, o.lang, o.calm, dur, ...(o.scene ? [o.scene] : [])])).digest('hex').slice(0, 16);
   const dir = path.join(DIRS.cache, 'motion');
   fs.mkdirSync(dir, { recursive: true });
   const out = path.join(dir, `motion-${key}.webm`);
   if (fs.existsSync(out)) return out;
   let notes = '';
   let best: { frames: string; score: number } | null = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < (o.scene ? 3 : 2); attempt++) {
+    if (o.until && Date.now() > o.until) break;
     try {
-      const code = await writeCode(idea, o.lang, o.calm, notes);
-      const { frames, review } = await drawFrames(code, P, dur);
-      const r = await reviewFrame(review, idea, o.lang);
+      const code = await writeCode(idea, o.lang, o.calm, notes, o.scene);
+      const { frames, review } = await drawFrames(code, P, dur, o.scene?.w, o.scene?.h);
+      const r = await reviewFrame(review, idea, o.lang, o.scene);
       if (!best || r.score > best.score) {
         if (best) fs.rmSync(best.frames, { recursive: true, force: true });
         best = { frames, score: r.score };
@@ -356,7 +378,10 @@ export async function makeMotion(idea: MotionIdea, P: Palette, o: { lang: string
   }
   if (!best) return null;
   try {
-    if (best.score < 6) return null;
+    if (best.score < 6) {
+      console.error('[motion] not good enough:', idea.label, best.score, notes.slice(0, 200));
+      return null;
+    }
     const tmp = out.replace(/\.webm$/, `.${process.pid}.tmp.webm`);
     await run(FFMPEG, ['-v', 'error', '-framerate', String(FPS), '-i', path.join(best.frames, '%04d.png'), '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '26', '-auto-alt-ref', '0', '-y', tmp]);
     fs.renameSync(tmp, out);

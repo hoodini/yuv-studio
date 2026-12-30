@@ -1,4 +1,7 @@
 // Free stock media: B-roll, overlays, photos, music and sound effects from sources that allow use in videos.
+//   Wikimedia Commons - real footage and photos of real things (a plane, a place, an event), no key; public domain,
+//               CC BY and CC BY-SA, always with the credit
+//   NASA      - space, flight and science footage and photos, no key, not under copyright
 //   Openverse - CC-licensed images and audio, no key (credit the author where the licence asks for it)
 //   Pexels    - videos and photos, free key (pexels.com/api), free to use, no credit required
 //   Pixabay   - videos and images, free key (pixabay.com/api/docs), free to use, no credit required
@@ -8,7 +11,7 @@
 import { fetchPublic } from './fetchUrl';
 import { loadSettings } from './settings';
 
-export type StockSource = 'openverse' | 'pexels' | 'pixabay';
+export type StockSource = 'commons' | 'nasa' | 'inaturalist' | 'openverse' | 'pexels' | 'pixabay';
 export type StockKind = 'video' | 'image' | 'audio';
 
 export interface StockItem {
@@ -34,6 +37,9 @@ export interface StockItem {
 }
 
 export const STOCK_SOURCES: Record<StockSource, { label: string; kinds: StockKind[]; needsKey: boolean; keyUrl: string; terms: string }> = {
+  commons: { label: 'Wikimedia', kinds: ['video', 'image'], needsKey: false, keyUrl: '', terms: 'https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia' },
+  nasa: { label: 'NASA', kinds: ['video', 'image'], needsKey: false, keyUrl: '', terms: 'https://www.nasa.gov/nasa-brand-center/images-and-media/' },
+  inaturalist: { label: 'iNaturalist', kinds: ['image'], needsKey: false, keyUrl: '', terms: 'https://www.inaturalist.org/pages/terms' },
   openverse: { label: 'Openverse', kinds: ['image', 'audio'], needsKey: false, keyUrl: '', terms: 'https://openverse.org/terms' },
   pexels: { label: 'Pexels', kinds: ['video', 'image'], needsKey: true, keyUrl: 'https://www.pexels.com/api/new/', terms: 'https://www.pexels.com/license/' },
   pixabay: { label: 'Pixabay', kinds: ['video', 'image'], needsKey: true, keyUrl: 'https://pixabay.com/api/docs/#api_key', terms: 'https://pixabay.com/service/license-summary/' },
@@ -73,6 +79,191 @@ async function getJson(url: string, headers: Record<string, string> = {}): Promi
 
 // Openverse answers 401 to anonymous requests for more than 20 results per page.
 const PER_PAGE = 20;
+
+const plain = (html: unknown, n: number) =>
+  String(html ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(amp|quot|#0?39|nbsp|lt|gt);/g, (_, x) => ({ amp: '&', quot: '"', nbsp: ' ', lt: '<', gt: '>' })[x as string] ?? "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, n);
+
+// Wikimedia answers about ten requests a minute from one computer, one at a time, and then says how long to wait. A
+// person who searches is told so at once; a job that works on its own waits as long as it was asked to, but not past its own end (`until`, a time).
+// Answers are kept for a day, so the same request does not go out twice.
+const turns = new Map<string, Promise<unknown>>();
+const kept = new Map<string, { at: number; data: any }>();
+const DAY = 86_400_000;
+function commonsJson(url: string, until: number): Promise<any> {
+  const hit = kept.get(url);
+  if (hit && Date.now() - hit.at < DAY) return Promise.resolve(hit.data);
+  const host = new URL(url).host;
+  const mine = (turns.get(host) || Promise.resolve()).then(async () => {
+    const again = kept.get(url);
+    if (again && Date.now() - again.at < DAY) return again.data;
+    for (let k = 0; ; k++) {
+      if (until && Date.now() > until) throw Object.assign(new Error('Out of time'), { status: 504 });
+      try {
+        const data = await getJson(url);
+        if (!data?.error) kept.set(url, { at: Date.now(), data });
+        if (kept.size > 400) kept.delete(kept.keys().next().value!);
+        return data;
+      } catch (e: any) {
+        const wait = Math.min(65, (e?.retryAfter || 20) + 1) * 1000;
+        if (e?.code !== 429 || k >= 2 || Date.now() + wait > until) throw e;
+        await new Promise((ok) => setTimeout(ok, wait));
+      }
+    }
+  });
+  turns.set(host, mine.catch(() => {}).then(() => new Promise((ok) => setTimeout(ok, 250))));
+  return mine;
+}
+
+/** The plain text of an encyclopedia article, by its title. */
+export async function wikiText(title: string): Promise<{ title: string; url: string; text: string } | null> {
+  const d = await commonsJson(`https://en.wikipedia.org/w/api.php?${new URLSearchParams({ format: 'json', formatversion: '2', action: 'query', prop: 'extracts', explaintext: '1', redirects: '1', titles: title.slice(0, 120) })}`, Date.now() + 60_000);
+  const p = d?.query?.pages?.[0];
+  return p?.extract ? { title: String(p.title), url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(p.title).replace(/ /g, '_'))}`, text: String(p.extract).slice(0, 200_000) } : null;
+}
+
+/** Real footage and photos of real things. Only licences that allow a video that is sold and edited. */
+async function commons(kind: StockKind, q: string, page: number, until: number): Promise<StockItem[]> {
+  const media = kind === 'video' ? 'filetype:video' : 'filetype:bitmap';
+  const about = { action: 'query', format: 'json', prop: 'videoinfo', viprop: 'url|size|mime|extmetadata|derivatives', viurlwidth: '640' };
+  const api = (host: 'commons.wikimedia' | 'en.wikipedia', p: Record<string, string>): Promise<any> => commonsJson(`https://${host}.org/w/api.php?${new URLSearchParams({ format: 'json', ...p })}`, until).catch((e: any) => ({ error: e?.message || 'failed' }));
+  const pages = new Map<string, any>();
+  const take = (d: any) => {
+    for (const p of (Object.values(d?.query?.pages || {}) as any[]).sort((x, y) => (x.index || 0) - (y.index || 0))) if (p.videoinfo?.[0] && !pages.has(p.title)) pages.set(p.title, p);
+  };
+  const first = await api('commons.wikimedia', { ...about, generator: 'search', gsrsearch: `${q} ${media}`, gsrnamespace: '6', gsrlimit: String(PER_PAGE), gsroffset: String((page - 1) * PER_PAGE) });
+  take(first);
+  // Its open search is shared by the whole world and is often "too busy", and exact words find little. The second way is
+  // steadier: Wikipedia knows what the words mean, and each subject has its own shelf of films ("Videos of cheetahs").
+  if ((pages.size < 5 || kind === 'video') && page === 1) {
+    const found = await api('en.wikipedia', { action: 'query', list: 'search', srsearch: q, srlimit: '2', srprop: '' });
+    let subjects: string[] = (found?.query?.search || []).map((x: any) => String(x.title));
+    // The title list answers even when the search does not: the longest beginning of the words that is a subject.
+    for (const w of [q, q.split(/\s+/).slice(0, -1).join(' ')]) if (!subjects.length && w) subjects = ((await api('en.wikipedia', { action: 'opensearch', search: w, limit: '2', redirects: 'resolve' }))?.[1] || []).map(String);
+    for (const name of subjects.slice(0, 2)) {
+      const before = pages.size;
+      const shelves = await api('commons.wikimedia', { action: 'opensearch', search: kind === 'video' ? `Videos of ${name}` : name, namespace: '14', limit: '1' });
+      const shelf = shelves?.[1]?.[0];
+      const open = (title: string) => api('commons.wikimedia', { ...about, generator: 'categorymembers', gcmtitle: title, gcmtype: 'file', gcmlimit: '50' }).then(take);
+      if (shelf) await open(shelf);
+      if (shelf && pages.size - before < 4) {
+        const inner = await api('commons.wikimedia', { action: 'query', list: 'categorymembers', cmtitle: shelf, cmtype: 'subcat', cmlimit: '3' });
+        for (const c of (inner?.query?.categorymembers || []).slice(0, 2)) await open(String(c.title));
+      }
+      if (pages.size - before < 4) take(await api('en.wikipedia', { ...about, generator: 'images', titles: name, gimlimit: '60' }));
+      // The first subject is what was asked for. The second is a guess, for when the first has little.
+      if (pages.size - before >= 6) break;
+    }
+    if (!pages.size && first?.error && found?.error) throw Object.assign(new Error('Wikimedia is busy right now. Try again in a moment, or another source.'), { status: 502 });
+  }
+  // What names the thing in its title comes first; the rest keep their order.
+  const words = q.toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter((w) => w.length > 2);
+  const fits = (p: any) => words.filter((w) => String(p.title).toLowerCase().includes(w)).length;
+  return [...pages.values()]
+    .sort((a, b) => fits(b) - fits(a))
+    .flatMap((p): StockItem[] => {
+      const v = p.videoinfo?.[0];
+      const m = v?.extmetadata || {};
+      const bare = (u: string) => u.replace(/\?utm_.*$/, '');
+      const license = plain(m.LicenseShortName?.value, 60);
+      if (!v?.url || !/^(public domain|cc0|cc by(-sa)?( |$)|pdm|no restrictions)/i.test(license)) return [];
+      // A copy up to 1080 lines, made by Wikimedia: the originals are often 4K, or in a format few programs open.
+      const copies = (v.derivatives || []).filter((d: any) => /webm/.test(String(d.type || '')) && d.src && d.height && Math.min(d.width, d.height) <= 1080 && d.transcodekey);
+      const best = copies.sort((a: any, b: any) => b.height * b.width - a.height * a.width)[0];
+      const small = copies[copies.length - 1];
+      if (kind === 'video' ? !/^(video|application\/ogg)/.test(String(v.mime)) : !/^image/.test(String(v.mime))) return [];
+      if (kind === 'video' && !best && !/webm|mp4/.test(String(v.mime))) return [];
+      if (kind === 'image' && !/jpe?g|png|webp/.test(String(v.mime))) return [];
+      const title = String(p.title || '').replace(/^File:/, '').replace(/\.\w{3,4}$/, '').replace(/_/g, ' ').slice(0, 140);
+      const creator = plain(m.Artist?.value, 80);
+      return [
+        {
+          id: `commons:${p.pageid > 0 ? p.pageid : p.title}`,
+          source: 'commons',
+          kind,
+          title,
+          thumb: bare(v.thumburl || ''),
+          preview: kind === 'video' ? bare(small?.src || '') : '',
+          url: bare(kind === 'video' ? best?.src || v.url : v.width > 2600 && v.thumburl ? v.thumburl.replace(/\/(\d+)px-/, '/1920px-') : v.url),
+          width: (kind === 'video' && best?.width) || v.width || undefined,
+          height: (kind === 'video' && best?.height) || v.height || undefined,
+          duration: v.duration || undefined,
+          creator,
+          license,
+          licenseUrl: m.LicenseUrl?.value || '',
+          pageUrl: v.descriptionurl || '',
+          credit: `"${title}"${creator ? ` by ${creator}` : ''} (${license}) ${v.descriptionurl || ''}`.trim(),
+        },
+      ];
+    });
+}
+
+async function nasa(kind: StockKind, q: string, page: number): Promise<StockItem[]> {
+  const data = await getJson(`https://images-api.nasa.gov/search?${new URLSearchParams({ q, media_type: kind, page: String(page), page_size: '12' })}`);
+  const rows: any[] = data?.collection?.items || [];
+  const out = await Promise.all(
+    rows.map(async (r): Promise<StockItem | null> => {
+      const d = r.data?.[0] || {};
+      try {
+        // The files of an item are a list of their own.
+        const files: string[] = ((await getJson(`https://images-api.nasa.gov/asset/${encodeURIComponent(d.nasa_id)}`))?.collection?.items || []).map((x: any) => encodeURI(decodeURI(String(x.href || ''))).replace(/^http:/, 'https:'));
+        const pick = (...ends: string[]) => ends.map((e) => files.find((f) => f.toLowerCase().endsWith(e))).find(Boolean) || '';
+        const url = kind === 'video' ? pick('~large.mp4', '~medium.mp4', '~orig.mp4', '~small.mp4') : pick('~large.jpg', '~medium.jpg', '~orig.jpg');
+        if (!url) return null;
+        const title = plain(d.title, 140);
+        const pageUrl = `https://images.nasa.gov/details/${encodeURIComponent(d.nasa_id)}`;
+        return { id: `nasa:${d.nasa_id}`, source: 'nasa', kind, title, thumb: pick('~medium.jpg', '~thumb.jpg', '~small.jpg', '.jpg') || String(r.links?.[0]?.href || '').replace(/^http:/, 'https:'), preview: kind === 'video' ? pick('~preview.mp4', '~mobile.mp4', '~small.mp4') : '', url, creator: 'NASA', license: 'Public domain (NASA)', licenseUrl: STOCK_SOURCES.nasa.terms, pageUrl, credit: `"${title}", NASA ${pageUrl}` };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return out.filter((x): x is StockItem => !!x);
+}
+
+/** Without this list the answer carries every comment and identification, megabytes of them. */
+const INAT_FIELDS = '(id:!t,photos:(id:!t,url:!t,license_code:!t,attribution:!t,original_dimensions:(width:!t,height:!t)),taxon:(name:!t,preferred_common_name:!t),user:(name:!t,login:!t))';
+/** Animals, plants and mushrooms, photographed by people in nature. Only photos that ask for nothing, or for a credit. */
+async function inaturalist(q: string, page: number): Promise<StockItem[]> {
+  const find = async (by: Record<string, string>): Promise<any[]> =>
+    (await getJson(`https://api.inaturalist.org/v2/observations?${new URLSearchParams({ ...by, photo_license: 'cc0,cc-by', quality_grade: 'research', order_by: 'votes', page: String(page), per_page: String(PER_PAGE), fields: INAT_FIELDS })}`))?.results || [];
+  // By the creature's name; a search of the words is only for when nobody carries that name.
+  const named = await find({ taxon_name: q });
+  const rows = named.length ? named : await find({ q });
+  return rows.flatMap((o): StockItem[] => {
+    // One photo of each animal: the rest of a series looks the same.
+    const p = (o.photos || []).find((x: any) => /^cc(0|-by)$/.test(String(x.license_code)));
+    const small = String(p?.url || '');
+    if (!small.includes('/square.')) return [];
+    const license = p.license_code === 'cc0' ? 'CC0' : 'CC BY';
+    const name = [o.taxon?.preferred_common_name, o.taxon?.name].filter(Boolean).join(' · ');
+    const title = plain(name || q, 140);
+    const pageUrl = `https://www.inaturalist.org/observations/${Number(o.id) || ''}`;
+    const { width, height } = p.original_dimensions || {};
+    return [
+      {
+        id: `inaturalist:${p.id}`,
+        source: 'inaturalist',
+        kind: 'image',
+        title,
+        thumb: small.replace('/square.', '/medium.'),
+        preview: '',
+        url: small.replace('/square.', '/original.'),
+        width: width || undefined,
+        height: height || undefined,
+        creator: plain(o.user?.name || o.user?.login, 80),
+        license,
+        licenseUrl: license === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' : 'https://creativecommons.org/licenses/by/4.0/',
+        pageUrl,
+        credit: `"${title}" ${plain(p.attribution, 160)} ${pageUrl}`,
+      },
+    ];
+  });
+}
 
 async function openverse(kind: StockKind, q: string, page: number): Promise<StockItem[]> {
   if (kind === 'video') throw Object.assign(new Error('Openverse has images and audio. For videos, use Pexels or Pixabay (free key).'), { status: 400 });
@@ -204,7 +395,7 @@ async function pixabay(kind: StockKind, q: string, page: number, key: string): P
   );
 }
 
-export async function searchStock(source: StockSource, kind: StockKind, q: string, page = 1): Promise<{ items: StockItem[]; source: StockSource; kind: StockKind }> {
+export async function searchStock(source: StockSource, kind: StockKind, q: string, page = 1, until = 0): Promise<{ items: StockItem[]; source: StockSource; kind: StockKind }> {
   if (!STOCK_SOURCES[source]) throw Object.assign(new Error(`Unknown source "${source}"`), { status: 400 });
   if (!['video', 'image', 'audio'].includes(kind)) throw Object.assign(new Error(`Unknown kind "${kind}"`), { status: 400 });
   const query = q.trim().slice(0, 100);
@@ -212,7 +403,7 @@ export async function searchStock(source: StockSource, kind: StockKind, q: strin
   const pg = Math.max(1, Math.min(50, Math.floor(page) || 1));
   const key = stockKey(source);
   if (STOCK_SOURCES[source].needsKey && !key) throw Object.assign(new Error(`${STOCK_SOURCES[source].label} needs a free API key. Get one at ${STOCK_SOURCES[source].keyUrl} and paste it in the Stock tab settings.`), { status: 400, code: 'needs_key' });
-  const items = source === 'openverse' ? await openverse(kind, query, pg) : source === 'pexels' ? await pexels(kind, query, pg, key) : await pixabay(kind, query, pg, key);
+  const items = source === 'commons' ? await commons(kind, query, pg, until) : source === 'nasa' ? await nasa(kind, query, pg) : source === 'inaturalist' ? await inaturalist(query, pg) : source === 'openverse' ? await openverse(kind, query, pg) : source === 'pexels' ? await pexels(kind, query, pg, key) : await pixabay(kind, query, pg, key);
   return { items: items.filter((i) => i.url), source, kind };
 }
 

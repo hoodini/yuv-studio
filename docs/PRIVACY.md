@@ -26,6 +26,10 @@ When you open the studio it asks once. If you say no, nothing is sent, ever. If 
 
 When you connect YouTube or Instagram, the studio reads how your published videos did (views, watch time, comments count and so on) straight from the network and keeps it in `data/` on the computer that runs the studio. It is not part of the usage measuring above and is not sent to us. It reads counts only, not who watched or what people wrote. Disconnecting an account deletes its numbers.
 
+## Channels that inspire, and real footage
+
+The channels you add are kept in `data/` on the computer that runs the studio. It reads their public feed from YouTube, like any feed reader, with no account. A search for real footage sends the search words (for example "F-35 helmet") to Wikimedia, NASA, iNaturalist, Openverse or the stock site, never your video or your text. The transcript and pictures of the video go to the AI you connected, as in every automatic edit.
+
 ## The public home page
 
 The home page asks nothing, because it keeps nothing in your browser: no cookies, no local storage, no Google Analytics, no pixels. Our own server counts a visit by a code made from a secret that changes every day, your network address and your browser, and keeps only that code, never the address. So a visitor counts once a day and is someone new tomorrow. What is counted: which sections were reached, which buttons were pressed (sign up, GitHub, the menu), the language, and where the visit came from (the campaign tags in the link, and the host of the site that linked here, never its page). A browser with Do Not Track or Global Privacy Control turned on is not counted at all.

@@ -284,7 +284,7 @@ export function LeftPanel({ only }: { only?: string } = {}) {
   // the agent tab's chat survives switching tabs: it is hidden, not unmounted
   const { t } = useT();
   // Cutting has its own panel in the simple view; in the full editor it is on the timeline.
-  const Body = tab === 'cut' ? CutTab : tab === 'light' ? LightTab : (TABS.find((x) => x.id === tab) || TABS[0]).C;
+  const Body = tab === 'cut' ? CutTab : tab === 'light' ? LightTab : tab === 'upgrade' && pro?.Upgrade ? pro.Upgrade : (TABS.find((x) => x.id === tab) || TABS[0]).C;
   return (
     <aside className={`panel left-panel${only ? ' docked' : ''}`} aria-label={only === 'agent' ? t('agent') : undefined}>
       <div className="tabs" role="tablist" hidden={!!only}>

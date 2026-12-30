@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.25.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.26.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -10,13 +10,14 @@ As of version 0.25.0. The same guide, with a button that opens each thing, is in
 | **One video of someone talking** | Picks the strong part, opens on a line that hooks, cuts silences, adds captions, drawings, sounds, music and an end slide. | Top bar: Edit for me | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
 | **One video from many clips and photos** | Watches all the footage, writes a story, records the narration and cuts to the music. | Top bar: Edit for me, then one video from everything | Needs connecting. Note: An AI model. For narration: a Cartesia account with credits, or your own recording | 0.8.0 |
 | **Short clips from a talk** | Reads the whole talk, picks whole ideas, and makes each a short video with captions, a cover and a post text. | All projects: clips from a talk | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
-| **A video from an idea alone** | Write what it is about. The studio reads sources, brings official footage, writes, narrates and compares on screen. | All projects: just an idea | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
+| **A video from an idea alone** | Write what it is about. The studio reads sources, brings real footage, writes and narrates. A review, a comparison, or how something works. | All projects: just an idea | Needs connecting. Note: An AI model: a key, or GitHub Copilot / Codex signed in on the computer | 0.8.0 |
 | **My usual preferences** | The rules every automatic edit reads: pace, music, effects, ending, and what never to do. | Edit for me, then My usual preferences | Works | 0.8.0 |
 | **Words that land** | Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it. | Beside the video: Title | Works | 0.11.0 |
 | **Where it goes, how long, which shape** | Choose Reel, Story, TikTok, Shorts, YouTube, LinkedIn or X. The length and shape are suggested, you can have both shapes at once, and the file is compressed to the size it accepts. | In the new video window, and when saving | Works | 0.24.0 |
 | **One video, several places** | A Reel and YouTube too: tick several places before the edit, or once the video is ready. A place of another shape gets a version of its own with the same edit, framed anew, and all the files are saved in one press. | In the new video window; in a ready video: "Save and share", then "More places". On the phone: the three dots | Works | 0.25.0 |
 | **Light, clothes and background of footage you have** | AI changes the footage itself: studio light in your brand colours, a top, trousers or the background. The face, the movement and the sound stay. The price is shown first, and the original comes back in one press. | Beside the video: "Light, clothes" | Needs connecting. Note: A Higgsfield account of your own | 0.25.0 |
 | **A cover for the video** | A sharp picture from the video with a big title, in your colours and logo, 9:16 or 16:9. There is also a ready request for an image model of your own. | When the video is ready: the "Cover" button. You can also ask for it up front, in the new video window | Works | 0.24.0 |
+| **Real footage** | Have a finished video, even an animation? The studio understands what it talks about, finds real footage you may use, and puts it right where it belongs. You approve first, and one press takes it out. When there is no real footage, it says what is missing. | Beside the video: Real footage. On the phone: the three dots above the video | Needs connecting. Note: A connected AI that can see pictures | 0.26.0 |
 | **Tall or wide, from the start** | Choose the shape before the edit, or write "9:16" in the request. Changing it later fills the whole frame around what matters in the picture. | In the new video window and in Edit for me | Works | 0.23.0 |
 | **Concepts: edit the next one like this** | Keeps how a video you liked was edited, and applies it to the next. | Beside the video: Ask the AI, then Concepts | Needs connecting. Note: An API key for a model | 0.8.0 |
 
@@ -30,7 +31,7 @@ As of version 0.25.0. The same guide, with a button that opens each thing, is in
 | **Music and sound effects** | A song from the computer, free music, and short effects. | Beside the video: Music | Works | 0.11.0 |
 | **My files** | Upload video, photos and songs from the computer, a link or Google Photos. | Beside the video: My files | Works. Note: Google Photos needs a one-time connection | 0.1.0 |
 | **Narration** | Text read in your own voice or one from the library, or record yourself with words that follow your voice. | Beside the video: Narration | Needs connecting. Note: A Cartesia account with credits. Recording yourself needs nothing | 0.1.0 |
-| **Free footage** | Search photos and music you may use. Video through Pexels or Pixabay. | Beside the video: Free footage | Works. Note: For video: a free Pexels or Pixabay key | 0.4.0 |
+| **Free footage** | Search video, photos and music you may use. Real footage from Wikimedia and NASA, with no key. | Beside the video: Free footage | Works. Note: Optional: a free Pexels or Pixabay key for general footage | 0.4.0 |
 | **Logo and brand** | Logo, colours, fonts, intro and outro, for each brand. | Beside the video: Logo and brand | Works | 0.7.0 |
 | **Auto fixes** | Edit by text, remove "um", clean the voice, remove the background with no green screen, follow the face, and titles behind the speaker. | Beside the video: Auto fixes | Works | 0.7.0 |
 | **Full editor** | A timeline with every layer, motion, transitions, colour and speed. The button switches between simple and full. | Top bar: Full editor | Works | 0.9.0 |
@@ -56,6 +57,7 @@ As of version 0.25.0. The same guide, with a button that opens each thing, is in
 | **Post to networks** | Publish and schedule to Instagram, YouTube and X. Nothing goes up without your approval. | Side menu: Post to networks | Needs connecting. Note: Connecting each account | 0.8.0 |
 | **Telegram bot** | Send a video in Telegram and get clips to approve. | Post to networks, then the Telegram bot | Needs connecting. Note: A bot of your own | 0.8.0 |
 | **What to post next** | Ideas for the next videos from the subjects that did better than your usual, with the videos of yours behind each idea. | Side menu: Results | Needs connecting. Note: A connected Instagram or YouTube account, 20 posted videos, and a connected AI | 0.22.0 |
+| **Inspiration channels** | Add YouTube channels you love. The studio shows which video is taking off there now, asks whether to make your own version, and writes an original script. The channel's video is not copied. | Side menu: Results, then Inspiration | Needs connecting. Note: To write a version: a connected AI | 0.26.0 |
 | **Results** | What happened to every published video: views, saves, when people left, and what worked for you. | Side menu: Results | Needs connecting. Note: A connected Instagram or YouTube account | 0.11.0 |
 | **Costs and usage** | What each project and AI run cost, and where people press in the studio. | Side menu: Costs and usage | Works | 0.8.0 |
 

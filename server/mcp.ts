@@ -288,8 +288,8 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   );
   tool(
     'search_stock',
-    'Search free stock media to use in the video: kind video (B-roll, overlays such as "light leak", "film grain", "dust particles"), image or audio (music and sound effects). Sources: openverse (images and audio, no key, CC licences: keep the credit), pexels and pixabay (video and images, need a free key the user enters in the Stock tab; no credit needed). Returns items with url, size, duration, licence and credit; pass one to add_stock.',
-    { source: z.enum(['openverse', 'pexels', 'pixabay']), kind: z.enum(['video', 'image', 'audio']), query: z.string().describe('In English works best, e.g. "city night", "ocean drone", "whoosh"'), page: z.number().optional() },
+    'Search free stock media to use in the video: kind video (B-roll, overlays such as "light leak", "film grain", "dust particles"), image or audio (music and sound effects). Sources: commons (Wikimedia: REAL footage and photos of real things, a specific aircraft, place, animal, machine or event, no key: the first place to look for evidence), nasa (space, flight and science, no key), openverse (images and audio, no key, CC licences: keep the credit), pexels and pixabay (video and images, need a free key the user enters in the Stock tab; no credit needed). Returns items with url, size, duration, licence and credit; pass one to add_stock.',
+    { source: z.enum(['commons', 'nasa', 'inaturalist', 'openverse', 'pexels', 'pixabay']), kind: z.enum(['video', 'image', 'audio']), query: z.string().describe('In English works best, e.g. "city night", "ocean drone", "whoosh"'), page: z.number().optional() },
     async (a) => {
       const r = await api('GET', `/api/stock/search?${new URLSearchParams({ source: a.source, kind: a.kind, q: a.query, page: String(a.page || 1) })}`);
       return r.items.slice(0, 16).map((i: any) => ({ url: i.url, title: i.title, kind: i.kind, width: i.width, height: i.height, duration: i.duration, license: i.license, credit: i.credit || undefined, page: i.pageUrl, source: i.source }));
@@ -298,7 +298,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   tool(
     'add_stock',
     "Download a stock item found with search_stock into the project. as 'broll' puts it on a layer above the main video at `start`; 'overlay' puts it over the whole frame on a new top layer with the screen blend (for light leaks, grain, dust...); 'media' only adds it to the media list. The licence and credit are kept with the file (the editor can copy all credits for the video description). Waits until the download ends.",
-    { projectId: pid, url: z.string(), title: z.string().optional(), as: z.enum(['media', 'broll', 'overlay']).optional(), start: z.number().optional(), source: z.string().optional().describe('openverse, pexels or pixabay'), license: z.string().optional(), credit: z.string().optional(), page: z.string().optional().describe('The page of the item on its site') },
+    { projectId: pid, url: z.string(), title: z.string().optional(), as: z.enum(['media', 'broll', 'overlay']).optional(), start: z.number().optional(), source: z.string().optional().describe('commons, nasa, openverse, pexels or pixabay'), license: z.string().optional(), credit: z.string().optional(), page: z.string().optional().describe('The page of the item on its site') },
     async ({ projectId, url, title, as, start, source, license, credit, page }) =>
       waitJob(
         (

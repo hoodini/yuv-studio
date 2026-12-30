@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { track } from '../analytics';
 import { useT } from '../i18n';
 import { useStore } from '../store';
+import { Inspire } from './Inspire';
 import { NextUp } from './NextUp';
 import { call } from './publishApi';
 import './results.css';
@@ -261,11 +262,11 @@ function Line({ points, color, label, value, h = 120, name }: { points: [string,
 }
 
 type Sort = 'date' | 'views' | 'times' | 'stayed' | 'held' | 'saves';
-export function Results({ onClose, onOpen, start }: { onClose: () => void; onOpen?: (id: string) => void; start?: 'next' }) {
+export function Results({ onClose, onOpen, onIdea, start }: { onClose: () => void; onOpen?: (id: string) => void; /** Make a video from these words. */ onIdea?: (brief: string) => void; start?: 'next' | 'inspire' }) {
   const { isHe } = useT();
   const L = (h: string, e: string) => (isHe ? h : e);
   const [d, setD] = useState<Overview | null>(null);
-  const [tab, setTab] = useState<'numbers' | 'next'>(start || 'numbers');
+  const [tab, setTab] = useState<'numbers' | 'next' | 'inspire'>(start || 'numbers');
   const [days, setDays] = useState(28);
   const [net, setNet] = useState<Net | ''>('');
   const [err, setErr] = useState('');
@@ -349,13 +350,14 @@ export function Results({ onClose, onOpen, start }: { onClose: () => void; onOpe
         </header>
 
         <div className="seg rs-tabs" role="radiogroup" aria-label={L('מה להציג', 'What to show')}>
-          {(['numbers', 'next'] as const).map((k) => (
+          {(['numbers', 'next', 'inspire'] as const).map((k) => (
             <button key={k} role="radio" aria-checked={tab === k} className={tab === k ? 'active' : ''} data-track={`results.tab.${k}`} onClick={() => setTab(k)}>
-              {k === 'numbers' ? L('המספרים', 'The numbers') : L('מה להעלות עכשיו', 'What to post next')}
+              {k === 'numbers' ? L('המספרים', 'The numbers') : k === 'next' ? L('מה להעלות עכשיו', 'What to post next') : L('השראה', 'Inspiration')}
             </button>
           ))}
         </div>
         {tab === 'next' && <NextUp onPick={pick} />}
+        {tab === 'inspire' && <Inspire onIdea={onIdea} />}
         {tab === 'next' && err && <p className="hint warn">{err}</p>}
         {tab === 'numbers' && <div className="rs-bar">
           <div className="seg" role="radiogroup" aria-label={L('טווח', 'Range')}>

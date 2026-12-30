@@ -94,7 +94,8 @@ export async function fetchPublic(link: string, maxBytes: number, headersFor: (u
     }
     if (code !== 200) {
       res.resume();
-      throw new Error(`The address answered ${code}`);
+      // A busy service says how long to wait; whoever has time can.
+      throw Object.assign(new Error(`The address answered ${code}`), { code, retryAfter: Number(res.headers['retry-after']) || 0 });
     }
     const chunks: Buffer[] = [];
     let got = 0;
@@ -147,7 +148,7 @@ function get(url: URL, timeoutMs: number, headers: Record<string, string> = {}):
 }
 
 /** Download `link` into data/media and return the saved file and a display name. */
-export async function downloadMedia(link: string, update: (progress: number, message?: string) => void = () => {}): Promise<{ file: string; name: string }> {
+export async function downloadMedia(link: string, update: (progress: number, message?: string) => void = () => {}, maxBytes = MAX_BYTES): Promise<{ file: string; name: string }> {
   let url: URL;
   try {
     url = new URL(link);
@@ -180,9 +181,9 @@ export async function downloadMedia(link: string, update: (progress: number, mes
     throw new Error(`This link is not a video, audio or image file (${type || 'unknown type'}). Use the direct link to the file itself.`);
   }
   const total = Number(res.headers['content-length'] || 0);
-  if (total > MAX_BYTES) {
+  if (total > maxBytes) {
     res.destroy();
-    throw new Error(`The file is larger than ${Math.round(MAX_BYTES / 1048576)} MB`);
+    throw new Error(`The file is larger than ${Math.round(maxBytes / 1048576)} MB`);
   }
   const file = path.join(DIRS.media, `${uid('u_')}${ext}`);
   const out = fs.createWriteStream(file);
@@ -191,7 +192,7 @@ export async function downloadMedia(link: string, update: (progress: number, mes
     await new Promise<void>((resolve, reject) => {
       res!.on('data', (chunk: Buffer) => {
         got += chunk.length;
-        if (got > MAX_BYTES) return res!.destroy(new Error(`The file is larger than ${Math.round(MAX_BYTES / 1048576)} MB`));
+        if (got > maxBytes) return res!.destroy(new Error(`The file is larger than ${Math.round(maxBytes / 1048576)} MB`));
         update(total ? got / total : 0, `${(got / 1048576).toFixed(1)} MB`);
       });
       res!.on('error', reject);

@@ -1,6 +1,6 @@
 // The smart tools: edit by deleting text, remove filler words, clean the voice, reframe to vertical following the
 // face, and find the moments of a long video that work as shorts. Each runs as a job on the server.
-import { Clapperboard, Eraser, Mic2, Scissors, Smartphone, Sparkles, TextCursorInput, UserRound } from 'lucide-react';
+import { Clapperboard, Eraser, Gem, Mic2, Scissors, Smartphone, Sparkles, TextCursorInput, UserRound } from 'lucide-react';
 import { pro } from '../proSlot';
 import { useEffect, useMemo, useState } from 'react';
 import type { Job } from '../../shared/types';
@@ -9,6 +9,7 @@ import { api } from '../api';
 import { useT } from '../i18n';
 import { playback } from '../playback';
 import { useStore } from '../store';
+import { openTool } from '../tools';
 
 interface W {
   i: number;
@@ -391,6 +392,11 @@ export function SmartTab() {
   return (
     <div className="tab-body">
       {pro?.AiEdit && <pro.AiEdit />}
+      {pro?.Upgrade && (
+        <button className="pill wide" onClick={() => openTool('upgrade')}>
+          <Gem size={17} /> {L('לשדרג סרטון מוכן בצילומים אמיתיים', 'Upgrade a finished video with real footage')}
+        </button>
+      )}
       <label>
         <span>{L('שפת הדיבור', 'Spoken language')}</span>
         <select value={language} onChange={(e) => (setLanguage(e.target.value), localStorage.setItem('studio.capLang', e.target.value))}>

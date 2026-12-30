@@ -1,6 +1,6 @@
 // The home screen: upload a video or take one from the library (src/flow does the rest), and the projects (Shelf.tsx). An idea with
 // no footage and an empty project wait under one line.
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { FilePlus, Images, Lightbulb, Sparkles, TrendingUp, Upload } from 'lucide-react';
 import { type Unfinished, api } from '../api';
 import { useT } from '../i18n';
@@ -18,6 +18,7 @@ export function Home({
   onLibrary,
   onBlank,
   onNext,
+  flag,
   onDeleted,
   notice,
 }: {
@@ -31,6 +32,8 @@ export function Home({
   onBlank: () => void;
   /** Ideas from what worked for this creator (paid results window). */
   onNext?: () => void;
+  /** Something is taking off in a channel they love. */
+  flag?: ReactNode;
   onDeleted: (id: string) => void;
   /** Why the last upload brought nothing in. */
   notice?: string;
@@ -95,6 +98,7 @@ export function Home({
           </button>
         </div>
       )}
+      {flag}
       <div className="home-else">
         {canAutoEdit && (
           <button onClick={() => (setIdea(!idea), setTimeout(() => box.current?.focus()))} aria-expanded={idea}>

@@ -284,7 +284,9 @@ A client that takes an address: give it `http://127.0.0.1:5177/mcp` (streamable 
 | `set_watermark` | A logo from an image in the project on every frame: corner, size, opacity, margin; `remove` takes it off |
 | `add_text` | A title or text layer from a style preset |
 | `add_sfx` | A built-in sound effect at a time |
-| `search_stock` | Search free stock: videos and overlays (Pexels, Pixabay, free key), photos and audio (Openverse, no key); returns licence and credit |
+| `find_real_footage` | A finished video: find real footage for the lines that speak of a real thing |
+| `place_real_footage` | Put the found footage in, all or by id, or take it out |
+| `search_stock` | Search free stock: real films and photos (Wikimedia Commons, NASA, no key), videos and overlays (Pexels, Pixabay, free key), photos and audio (Openverse, no key); returns licence and credit |
 | `add_stock` | Download a stock item into the project: as B-roll at a time, as an overlay over the frame (screen blend), or to the media list |
 
 ### Editing
@@ -431,6 +433,8 @@ An agent should look before it edits and again after every visual change. The pi
 | `list_results` | The videos with their numbers and links, sorted |
 | `get_result` | One video: every number, day by day, the retention curve (YouTube), and how it was edited |
 | `what_to_post_next` | Ideas for the next videos from what did better than the creator's usual, with the videos behind each one; `make: true` works out new ones |
+| `inspiration_channels` | YouTube channels the creator loves and what is taking off there; add one with a link |
+| `inspired_video_idea` | An original version of one of those videos, ready for `make_video` |
 | `mark_idea` | Keep what the creator said about an idea: taken, not for them, or undo |
 | `refresh_results` | Read the accounts again now |
 | `link_result` | Say which project a video posted by hand was made in |

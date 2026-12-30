@@ -14,6 +14,7 @@ import { DIRS, deleteProject, listProjects, loadProject, mutate, saveProject, st
 import { mcpExtensions } from '../mcp';
 import { mountConcepts } from './concepts';
 import { mountAiEdit } from './aiEdit';
+import { mountUpgrade } from './upgrade';
 import { mountDepth } from './depth';
 import { mountWordEffect } from './wordEffect';
 import { cleanShortsOptions, lastRun, makeReadyClips, saveRun } from './shorts';
@@ -45,6 +46,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
   resultsTools(h.base);
   mountDepth(app, h);
   mountAiEdit(app, h);
+  mountUpgrade(app, h);
   mountWordEffect(app, h);
   mountUsage(app, h);
 

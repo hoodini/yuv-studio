@@ -7,6 +7,7 @@ import { publishEvents } from '../publish/engine';
 import { accountSecret, listAccounts, listPosts, markBroken, updateSecret } from '../publish/store';
 import { editFacts } from './edit';
 import { insightsFor, key, median, settled, usualViews } from './insights';
+import { mountInspire } from './inspire';
 import { mountNext } from './next';
 import { type Read, readCurve, readInstagram, readX, readYouTube, type Source } from './sources';
 import { dailyOf, forgetAccount, getCurve, getItem, getSettings, isGone, type Item, linkItem, listItems, listSources, saveItem, saveSettings, saveSource, snapsOf, type SourceState, thumbFile, welcome } from './store';
@@ -208,6 +209,7 @@ export async function detail(k: string) {
 
 export function mountResults(app: express.Express, h: { wrap: Wrap }) {
   mountNext(app, h);
+  mountInspire(app, h);
   app.get('/api/pro/results', h.wrap((req) => overview({ days: Number(req.query.days), network: ['youtube', 'instagram', 'x'].includes(String(req.query.network)) ? String(req.query.network) : undefined })));
   app.get('/api/pro/results/status', h.wrap(() => ({ ...reading, updatedAt: lastRead() > 0 ? new Date(lastRead()).toISOString() : null })));
   /** Read the accounts now. Answers at once; the status route follows it. */

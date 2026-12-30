@@ -9,7 +9,7 @@ import { ReadyNote } from '../components/Setup';
 import { Shelf } from '../components/Shelf';
 import { useMe } from '../me';
 import { playback, usePlayhead, usePlaying } from '../playback';
-import { ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, Download, Film, FolderOpen, Images, Image as ImageIcon, LayoutDashboard, Lightbulb, TrendingUp, Loader2, MessageCircle, Monitor, Maximize, MoreHorizontal, Palette, Pause, Play, RotateCcw, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, Download, Film, FolderOpen, Gem, Images, Image as ImageIcon, LayoutDashboard, Lightbulb, TrendingUp, Loader2, MessageCircle, Monitor, Maximize, MoreHorizontal, Palette, Pause, Play, RotateCcw, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
 import { DESTINATIONS, destinationOf, destinationOfPreset } from '../../shared/destinations';
 import { CoverHost, openCover } from '../components/Cover';
 import { destNote } from '../components/DestPick';
@@ -330,6 +330,7 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
                   <Upload size={22} /> {t('newVideo')}
                 </button>
                 <p className="m-hint">{t('newHint')}</p>
+                {owner && pro?.TrendFlag && <pro.TrendFlag onYes={() => openPage('inspire')} />}
                 {ups.unfinished.slice(0, 1).map((u) => (
                   <div key={u.id} className="m-cut" role="status">
                     <b>{he ? `העלאה נקטעה ב-${Math.round((u.received / u.size) * 100)}%` : `An upload stopped at ${Math.round((u.received / u.size) * 100)}%`}</b>
@@ -797,6 +798,8 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
   const [tab, setTab] = useState<Tab>('captions');
   const [menu, setMenu] = useState(false);
   const [library, setLibrary] = useState(false);
+  const [upgrade, setUpgrade] = useState(false);
+  const owner = useMe((x) => x.owner);
   const [adding, setAdding] = useState(false);
   const reload = useStore((x) => x.reload);
   const toDesktop = useDesktop();
@@ -866,6 +869,11 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
                   <Sparkles size={20} /> {he ? 'עריכה מתקדמת' : 'Advanced edit'}
                 </button>
               )}
+              {owner && pro?.Upgrade && (
+                <button role="menuitem" data-track="m.upgrade" onClick={() => setUpgrade(true)}>
+                  <Gem size={20} /> {he ? 'שדרוג בצילומים אמיתיים' : 'Upgrade with real footage'}
+                </button>
+              )}
               <button role="menuitem" onClick={openVersions}>
                 <Send size={20} /> {he ? 'לעוד יעדים (ריל, יוטיוב...)' : 'More places (Reel, YouTube...)'}
               </button>
@@ -887,6 +895,21 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
         <Stage />
       </div>
       <Scrubber project={project} />
+      {upgrade && pro?.Upgrade && (
+        <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && setUpgrade(false)}>
+          <div className="dialog wide" role="dialog" aria-modal="true" aria-label={he ? 'שדרוג בצילומים אמיתיים' : 'Upgrade with real footage'}>
+            <header>
+              <h2>
+                <Gem size={20} /> {he ? 'שדרוג בצילומים' : 'Upgrade with footage'}
+              </h2>
+              <button className="icon-btn sm" onClick={() => setUpgrade(false)} aria-label={he ? 'סגירה' : 'Close'}>
+                <X size={18} />
+              </button>
+            </header>
+            <pro.Upgrade />
+          </div>
+        </div>
+      )}
       {library && <Library useLabel={he ? 'להוסיף לסרטון' : 'Add to the video'} busy={adding} onClose={() => setLibrary(false)} onUse={(items) => void add(items)} />}
       {view === 'ask' && (
         <div className="m-ask">
@@ -1021,6 +1044,16 @@ export function MobileApp() {
     setHand(r.kind === 'free');
     setFlow(null);
   };
+  /** A video from words alone: the work starts, and the screen of every other new video follows it. */
+  const fromIdea = async (text: string) => {
+    const p = await api.create(text.split('\n')[0].slice(0, 56), { width: 1080, height: 1920 });
+    const r = await fetch(`/api/projects/${p.id}/pro/auto`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ context: text, aspect: '9:16', ui: document.documentElement.lang === 'en' ? 'en' : 'he' }) });
+    if (!r.ok) {
+      await api.remove(p.id).catch(() => {});
+      throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+    }
+    setFlow({ projectId: p.id, advanced: true });
+  };
   const open = async (id: string) => {
     await useStore.getState().open(id);
     setHand(false);
@@ -1043,7 +1076,7 @@ export function MobileApp() {
       {screen === 'project' && project ? <ProjectScreen onReady={(r) => void done(r).catch((e) => useStore.getState().notify(String(e.message || e)))} hand={hand} setHand={setHand} made={made} setMade={setMade} onNew={setFlow} onBack={back} onSwitch={swap} /> : screen === 'project' ? <div className="m-loading"><Loader2 className="spin" /></div> : <Home key={flow ? 'flow' : 'home'} onNew={setFlow} onOpen={(id) => void open(id)} />}
       <CoverHost />
       <VersionsHost onSwitch={swap} />
-      <NavHost onHome={() => (setFlow(null), screen === 'project' && back())} onOpen={(id) => void open(id).catch((e) => useStore.getState().notify(String(e.message || e)))} />
+      <NavHost onIdea={pro?.EditForMe ? (text) => void fromIdea(text).catch((e) => useStore.getState().notify(String(e.message || e))) : undefined} onHome={() => (setFlow(null), screen === 'project' && back())} onOpen={(id) => void open(id).catch((e) => useStore.getState().notify(String(e.message || e)))} />
       {flow && <NewVideo start={flow} onClose={(working) => (setFlow(null), working && screen === 'project' && back())} onDone={(r) => void done(r).catch((e) => useStore.getState().notify(String(e.message || e)))} />}
       {toast && <div className="m-toast" dir="auto">{toast}</div>}
       {screen === 'project' && project && <AgentFx />}

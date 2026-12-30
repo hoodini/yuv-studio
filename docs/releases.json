@@ -1,5 +1,42 @@
 [
  {
+  "version": "0.26.0",
+  "date": "2026-12-31",
+  "title": {
+   "he": "צילומים אמיתיים לסרטון מוכן, וערוצים שנותנים השראה",
+   "en": "Real footage for a finished video, and channels that inspire"
+  },
+  "added": [
+   {
+    "he": "שדרוג בצילומים: הסטודיו מבין את הסרטון המוכן, מוצא צילומים אמיתיים, ומניח אותם מעל המשפט המתאים. הקול והאורך לא משתנים.",
+    "en": "Upgrade with real footage: the studio understands a finished video, finds real footage, and puts it over the right line. The sound and the length stay."
+   },
+   {
+    "he": "כתוביות שצרובות בסרטון חוזרות מעל הצילום החדש, כדי שלא ייעלמו.",
+    "en": "Subtitles burned into the video come back over the new footage, so they are not lost."
+   },
+   {
+    "he": "ערוצי השראה: מוסיפים ערוץ יוטיוב, ורואים מה מתפוצץ שם ביחס לרגיל שלו. במסך הבית מופיע דגל עם שאלה אחת: להכין גרסה משלנו?",
+    "en": "Inspiration channels: add a YouTube channel and see what is taking off there against its own usual. The home screen raises a flag with one question: make our own?"
+   },
+   {
+    "he": "גרסה משלך היא תסריט מקורי, עם רשימה של מה לבדוק לפני שאומרים. לחיצה אחת הופכת אותו לסרטון.",
+    "en": "Your version is an original script, with a list of what to check before saying it. One press turns it into a video."
+   },
+   {
+    "he": "חיפוש צילומים אמיתיים בחינם ובלי מפתח, מוויקימדיה ומנאס\"א, עם שורת קרדיט.",
+    "en": "Search real footage for free and with no key, from Wikimedia and NASA, with a credit line."
+   }
+  ],
+  "better": [
+   {
+    "he": "סרטון מרעיון יודע עכשיו להסביר: שואלים \"איך זה עובד\", והסטודיו קורא על הנושא ונותן לכל משפט צילום אמיתי, או אנימציה למה שאי אפשר לצלם.",
+    "en": "A video from an idea can now explain: ask \"how does it work\", and the studio reads about the subject and gives every sentence real footage, or an animation of what cannot be filmed."
+   }
+  ],
+  "fixed": []
+ },
+ {
   "version": "0.25.0",
   "date": "2026-12-30",
   "title": {
