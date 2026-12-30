@@ -1,17 +1,18 @@
 // PRO (private edition only): record your own voice-over over the video, with a teleprompter.
 // What it stores is ordinary: an audio asset, an audio clip on an audio track named "Voice over", muted
 // narration clips, and ordinary caption clips. Manual editing, undo and the AI agent treat them like anything else.
-import { Captions, Check, Loader2, Mic, Pause, Play, RotateCcw, Square, X } from 'lucide-react';
+import { Captions, Check, ChevronDown, ChevronUp, Loader2, Mic, Minus, Pause, Play, Plus, RotateCcw, Square, Timer, X } from 'lucide-react';
 import { type CSSProperties, memo, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
-import { addMediaClip, addTrack, buildCaptions, deleteClips, findClip, splitClip } from '../../shared/ops';
+import { addMediaClip, addTrack, buildCaptions, deleteClips, findClip, setClipSpeed, splitClip } from '../../shared/ops';
 import type { Clip, Job, Project, Track, Word } from '../../shared/types';
 import { clamp, clipEnd, projectDuration } from '../../shared/types';
 import { clientId, uploadChunked } from '../api';
 import { useT } from '../i18n';
 import { monitor, playback, usePlayhead } from '../playback';
 import { flushSave, useStore } from '../store';
+import { Reader, VoiceGate, fitSpeed, linesOf } from './pace';
 import './voiceover.css';
 
 /** The audio track recordings go on. */
@@ -242,11 +243,109 @@ function Teleprompter({ L }: { L: (h: string, e: string) => string }) {
   );
 }
 
-function RecTimer({ from }: { from: number }) {
-  const t = usePlayhead();
+/** Who sets the pace: the person reading (the words follow the voice), or the video (the words keep its timing). */
+type Pace = 'me' | 'video';
+const stored = (k: string, d: string) => {
+  try {
+    return localStorage.getItem(k) || d;
+  } catch {
+    return d;
+  }
+};
+const store = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {}
+};
+
+/** The script at the reader's own pace. `reader` lives in the recorder, which moves it with the voice. */
+function MyPace({ L, reader, live, onChange }: { L: (h: string, e: string) => string; reader: Reader; live: boolean; onChange: () => void }) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    let seen = '';
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      const key = `${reader.line} ${Math.floor(reader.at)} ${reader.speed}`;
+      if (key !== seen) ((seen = key), redraw((n) => n + 1));
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [reader]);
+  if (!reader.lines.length)
+    return (
+      <div className="vo-prompter vo-empty" dir="auto">
+        {L('אין תסריט ואין כתוביות מכאן והלאה. אפשר להקליט חופשי.', 'There is no script and there are no captions from here on. You can record freely.')}
+      </div>
+    );
+  const cur = reader.lines[reader.line];
+  const act = (fn: () => void) => () => (fn(), onChange(), redraw((n) => n + 1));
+  let at = 0;
+  const rtl = RTL.test((cur || reader.lines[0]).text);
+  return (
+    <div className="vo-prompter">
+      <div className="vo-src">
+        <span dir="ltr">
+          {Math.min(reader.line + 1, reader.lines.length)}/{reader.lines.length}
+        </span>
+        <span>{live ? L('המילים מחכות כשאתם שותקים', 'The words wait while you are silent') : L('הקצב שלי', 'My pace')}</span>
+        <span className="vo-grow" />
+        {live && (
+          <>
+            <button className="pill sm" onClick={act(() => reader.back())}>
+              <ChevronUp size={17} /> {L('שורה אחורה', 'Line back')}
+            </button>
+            <button className="pill sm" onClick={act(() => reader.next())} disabled={reader.done}>
+              <ChevronDown size={17} /> {L('לשורה הבאה', 'Next line')}
+            </button>
+          </>
+        )}
+        <span className="vo-speed">
+          <button className="icon-btn sm" onClick={act(() => reader.faster(-0.1))} aria-label={L('מילים לאט יותר', 'Slower words')} title={L('לאט יותר', 'Slower')}>
+            <Minus size={18} />
+          </button>
+          <b dir="ltr">{reader.speed.toFixed(2).replace(/0$/, '')}×</b>
+          <button className="icon-btn sm" onClick={act(() => reader.faster(0.1))} aria-label={L('מילים מהר יותר', 'Faster words')} title={L('מהר יותר', 'Faster')}>
+            <Plus size={18} />
+          </button>
+        </span>
+      </div>
+      {cur ? (
+        <p className="vo-line" dir={rtl ? 'rtl' : 'auto'}>
+          {cur.text.split(' ').map((w, i) => {
+            const a = at;
+            at += w.length + 1;
+            return (
+              <span key={i} className={`vo-w ${reader.at >= at ? 'done' : reader.at >= a && (live || reader.at > 0) ? 'now' : ''}`}>
+                {w}{' '}
+              </span>
+            );
+          })}
+        </p>
+      ) : (
+        <p className="vo-line" dir="auto">
+          {L('זהו, סיימתם. אפשר לעצור ולשמור.', 'That is all of it. Stop and save.')}
+        </p>
+      )}
+      {reader.lines.slice(reader.line + 1, reader.line + (live ? 3 : 1)).map((l, i) => (
+        <button key={reader.line + i} className="vo-next" dir="auto" onClick={act(() => (i ? reader.jump(reader.line + 2) : reader.next()))}>
+          {l.text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function RecTimer({ seconds }: { seconds: () => number }) {
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setT(seconds()), 200);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <span className="vo-time" dir="ltr">
-      {mmss(t - from)}
+      {mmss(t)}
     </span>
   );
 }
@@ -270,13 +369,19 @@ export function VoiceOverButton({ variant = 'panel' }: { variant?: 'panel' | 'ic
     return (
       <button
         className={`icon-btn vo-transport${live ? ' rec' : ''}${phase === 'countdown' && open ? ' count' : ''}`}
-        onClick={() => useVO.setState(live ? { quick: 'stop' } : { open: true, quick: 'start' })}
+        onClick={() => {
+          if (live) return useVO.setState({ quick: 'stop' });
+          // The first time, the choices and how it works come before the countdown.
+          const first = !stored('studio.voSeen', '');
+          store('studio.voSeen', '1');
+          useVO.setState({ open: true, quick: first ? '' : 'start' });
+        }}
         disabled={!ready || busy}
         aria-pressed={live}
         title={t}
         aria-label={t}
       >
-        {busy ? <Loader2 className="spin" size={17} /> : live ? <Square size={13} fill="currentColor" /> : <Mic size={17} />}
+        {busy ? <Loader2 className="spin" size={26} /> : live ? <Square size={20} fill="currentColor" /> : <Mic size={26} />}
       </button>
     );
   }
@@ -294,8 +399,8 @@ export function VoiceOverButton({ variant = 'panel' }: { variant?: 'panel' | 'ic
     );
   return (
     <div className="vo-entry">
-      <button className="pill wide strong" onClick={go} disabled={!ready || open}>
-        <Mic size={18} /> {label}
+      <button className="pill wide strong vo-big" onClick={go} disabled={!ready || open}>
+        <Mic size={26} /> {label}
       </button>
       <p className="hint">{ready ? L('מקליטים את הקול שלכם על הווידאו, עם טלפרומפטר שמציג את התסריט או את הכתוביות.', 'Record your own voice over the video, with a teleprompter that shows the script or the captions.') : L('קודם מוסיפים וידאו לציר הזמן.', 'Add a video to the timeline first.')}</p>
     </div>
@@ -310,6 +415,8 @@ interface Saved {
   start: number;
   end: number;
   muted: number;
+  /** How to make the take as long as its words are on the video, when it came out longer or shorter. */
+  fit?: { speed: number; exact: boolean } | null;
 }
 
 function Recorder() {
@@ -322,6 +429,20 @@ function Recorder() {
   const [phase, setPhaseState] = useState<Phase>('setup');
   const [from, setFrom] = useState<'playhead' | 'start'>('playhead');
   const [prompter, setPrompter] = useState(true);
+  const [pace, setPaceState] = useState<Pace>(() => (stored('studio.voPace', 'me') === 'video' ? 'video' : 'me'));
+  const setPace = (v: Pace) => (setPaceState(v), store('studio.voPace', v));
+  const paceRef = useRef(pace);
+  paceRef.current = pace;
+  const reader = useRef(new Reader([], Number(stored('studio.voSpeed', '1')) || 1));
+  const [readerKey, setReaderKey] = useState(0);
+  const keepSpeed = () => store('studio.voSpeed', String(reader.current.speed));
+  /** The lines from where the take starts, read from the first word. */
+  const layScript = (t0: number) => {
+    const p = useStore.getState().project;
+    const track = p && prompterSource(p).track;
+    reader.current = new Reader(linesOf(track?.clips || [], t0), reader.current.speed);
+    setReaderKey((n) => n + 1);
+  };
   const [mute, setMute] = useState(true);
   const [deviceId, setDeviceId] = useState('');
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -395,12 +516,18 @@ function Recorder() {
     ctx.createMediaStreamSource(s).connect(an);
     const data = new Float32Array(an.fftSize);
     let peak = 0;
+    const gate = new VoiceGate();
+    let last = performance.now();
     const m = { ctx, raf: 0 };
     const loop = () => {
       an.getFloatTimeDomainData(data);
       let sum = 0;
       for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
       const db = 20 * Math.log10(Math.sqrt(sum / data.length) + 1e-8);
+      const now = performance.now();
+      const voice = gate.heard(db, now);
+      if (phaseRef.current === 'recording' && paceRef.current === 'me') reader.current.tick(Math.min(0.1, (now - last) / 1000), voice);
+      last = now;
       const lvl = clamp((db + 58) / 55, 0, 1);
       peak = Math.max(lvl, peak - 0.012);
       const el = meterEl.current;
@@ -476,6 +603,7 @@ function Recorder() {
     }
     t0 = Math.round(t0 * p.fps) / p.fps;
     startT.current = t0;
+    layScript(t0);
     blob.current = null;
     setSaved(null);
     setCapDone('');
@@ -533,7 +661,9 @@ function Recorder() {
     } catch {}
     took.current.seg = performance.now();
     setPhase('recording');
-    if (!playback.playing) playback.play();
+    // At the end of the video the picture stays on its last frame while the reading goes on.
+    const p = useStore.getState().project;
+    if (!playback.playing && p && playback.time < projectDuration(p) - 0.05) playback.play();
   };
   /** End of the take: keep the audio. `save` uploads it now; otherwise it waits for Save / Re-record / Discard. */
   const endTake = async (save: boolean) => {
@@ -597,7 +727,9 @@ function Recorder() {
       useStore.getState().edit((p) => void (out = placeVoiceOver(p, asset.id, t0, dur)));
       if (!out.clipId) throw new Error(L('לא הצלחתי לשים את ההקלטה בציר הזמן', 'Could not put the recording on the timeline'));
       useStore.getState().select([out.clipId]);
-      setSaved({ clipId: out.clipId, start: t0, end: t0 + dur, muted: out.muted });
+      const until = paceRef.current === 'me' ? reader.current.target() : null;
+      keepSpeed();
+      setSaved({ clipId: out.clipId, start: t0, end: t0 + dur, muted: out.muted, fit: until == null ? null : fitSpeed(dur, until - t0) });
       blob.current = null;
       setPhase('saved');
     } catch (e: any) {
@@ -606,6 +738,18 @@ function Recorder() {
     } finally {
       upload.current = null;
     }
+  };
+
+  const fitTake = () => {
+    if (!saved?.fit) return;
+    let end = saved.end;
+    useStore.getState().edit((p) => {
+      if (!findClip(p, saved.clipId)) return;
+      setClipSpeed(p, saved.clipId, saved.fit!.speed, false);
+      end = clipEnd(findClip(p, saved.clipId)!.clip);
+    });
+    setSaved({ ...saved, end, fit: null });
+    setCapDone(L('אורך ההקלטה הותאם לסרטון', 'The recording now fits the video'));
   };
 
   const updateCaptions = async () => {
@@ -656,6 +800,7 @@ function Recorder() {
   useEffect(() => {
     if (!open) return;
     setPhase('setup');
+    layScript(playback.time);
     void acquire(deviceId);
     return () => {
       clearTimers();
@@ -682,6 +827,8 @@ function Recorder() {
       if (ph === 'recording') {
         if (!playback.playing) {
           const p = useStore.getState().project;
+          // At the reader's own pace the reading may be longer than the video: it goes on until they stop it.
+          if (p && paceRef.current === 'me' && playback.time >= projectDuration(p) - 0.05) return;
           // A take started from the transport's mic is saved straight away, also when it runs to the end of the video.
           if (p && playback.time >= projectDuration(p) - 0.05) void endTake(quickTake.current);
           else pauseTake();
@@ -706,6 +853,14 @@ function Recorder() {
         e.preventDefault();
         if (phaseRef.current === 'recording') pauseTake();
         else if (phaseRef.current === 'paused') resumeTake();
+      } else if (paceRef.current === 'me' && ['ArrowDown', 'Enter', 'ArrowUp', 'Equal', 'NumpadAdd', 'Minus', 'NumpadSubtract'].includes(e.code)) {
+        e.preventDefault();
+        const r = reader.current;
+        if (e.code === 'ArrowUp') r.back();
+        else if (e.code === 'Equal' || e.code === 'NumpadAdd') r.faster(0.1);
+        else if (e.code === 'Minus' || e.code === 'NumpadSubtract') r.faster(-0.1);
+        else r.next();
+        keepSpeed();
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -730,9 +885,9 @@ function Recorder() {
         const r = stageEl.getBoundingClientRect();
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        const width = Math.min(vw - 24, Math.max(560, Math.min(920, r.width)));
+        const width = Math.min(vw - 24, Math.max(560, Math.min(1120, vw * 0.8)));
         const left = clamp(r.left + r.width / 2 - width / 2, 12, vw - width - 12);
-        const top = Math.max(12, Math.min(r.bottom + 10, vh - 330));
+        const top = Math.max(12, Math.min(r.bottom + 10, vh - 420));
         setPlace({ left, top, width, maxHeight: vh - top - 14 });
       });
     };
@@ -794,7 +949,7 @@ function Recorder() {
         <header className="vo-head">
           <span className={`vo-dot ${phase}`} aria-hidden />
           <strong>{status[phase]}</strong>
-          {(phase === 'recording' || phase === 'paused') && <RecTimer from={startT.current} />}
+          {(phase === 'recording' || phase === 'paused') && <RecTimer seconds={recorded} />}
           <span className="vo-grow" />
           {stream.current && !micError && phase !== 'saving' && phase !== 'saved' && (
             <div className="vo-meter" ref={meterEl} dir="ltr" role="meter" aria-label={L('עוצמת המיקרופון', 'Microphone level')} />
@@ -806,7 +961,25 @@ function Recorder() {
 
         {micError && <p className="vo-error" dir="auto">{micError}</p>}
 
-        {showPrompter && <Teleprompter L={L} />}
+        {showPrompter && (phase === 'setup' || phase === 'countdown') && (
+          <div className="vo-pace">
+            <div className="seg" role="radiogroup" aria-label={L('מי קובע את הקצב', 'Who sets the pace')}>
+              <button role="radio" aria-checked={pace === 'me'} className={pace === 'me' ? 'active' : ''} onClick={() => setPace('me')}>
+                <Mic size={17} /> {L('הקצב שלי', 'My pace')}
+              </button>
+              <button role="radio" aria-checked={pace === 'video'} className={pace === 'video' ? 'active' : ''} onClick={() => setPace('video')}>
+                <Timer size={17} /> {L('לפי הסרטון', "Video's pace")}
+              </button>
+            </div>
+            <p>
+              {pace === 'me'
+                ? L('דברו רגיל. המילים מתקדמות עם הקול שלכם ומחכות כשאתם עוצרים. לשינוי המהירות: + או −. בסוף אפשר להתאים בלחיצה את אורך ההקלטה לסרטון, ואת הכתוביות למה שאמרתם.', 'Speak as you normally do. The words move with your voice and wait when you stop. To change the speed press + or −. Afterwards, one press fits the take to the video, and the captions to what you said.')
+                : L('כל מילה נדלקת ברגע שבו היא נאמרת בסרטון, ואתם מדברים יחד איתה. כך הקול יושב בדיוק על התמונה. מתאים לדיבוב מחדש.', 'Each word lights up at the moment it is said in the video, and you speak along with it, so your voice sits exactly on the picture. Good for dubbing over.')}
+            </p>
+          </div>
+        )}
+
+        {showPrompter && (pace === 'me' ? <MyPace key={readerKey} L={L} reader={reader.current} live={phase === 'recording'} onChange={keepSpeed} /> : <Teleprompter L={L} />)}
 
         {phase === 'setup' && (
           <div className="vo-options">
@@ -845,16 +1018,6 @@ function Recorder() {
                 </select>
               </label>
             )}
-            <div className="vo-go-wrap">
-              {micError && (
-                <button className="pill" onClick={() => void acquire(deviceId)}>
-                  {L('לנסות שוב', 'Try again')}
-                </button>
-              )}
-              <button className="pill strong vo-go" onClick={() => ((quickTake.current = false), void begin())} disabled={!!micError && !stream.current}>
-                <span className="vo-dot rec" aria-hidden /> {L('התחלת הקלטה', 'Start recording')}
-              </button>
-            </div>
             {mute ? null : <p className="hint">{L('הווידאו יתנגן בשקט. כדאי אוזניות, כדי שהסאונד שלו לא ייכנס להקלטה.', 'The video plays quietly. Headphones help keep its sound out of the recording.')}</p>}
           </div>
         )}
@@ -880,6 +1043,19 @@ function Recorder() {
                   : L(`${saved.muted} קטעי הקריינות שמתחתיה הושתקו (לא נמחקו).`, `${saved.muted} narration clips under it were muted (not deleted).`)}
               </p>
             )}
+            {saved.fit && (
+              <div className="vo-cap-row">
+                <button className="pill" onClick={fitTake}>
+                  <Timer size={17} /> {L('להתאים את האורך לסרטון', 'Fit its length to the video')}
+                </button>
+                <span className="hint">
+                  {saved.fit.speed > 1
+                    ? L(`ההקלטה ארוכה יותר. היא תתנגן מהר יותר ב-${Math.round((saved.fit.speed - 1) * 100)}%, בלי לשנות את גובה הקול.`, `The take is longer. It will play ${Math.round((saved.fit.speed - 1) * 100)}% faster, at the same pitch.`)
+                    : L(`ההקלטה קצרה יותר. היא תתנגן לאט יותר ב-${Math.round((1 - saved.fit.speed) * 100)}%, בלי לשנות את גובה הקול.`, `The take is shorter. It will play ${Math.round((1 - saved.fit.speed) * 100)}% slower, at the same pitch.`)}
+                  {!saved.fit.exact && ` ${L('מעבר לזה זה כבר נשמע לא טבעי, אז יישאר הפרש.', 'More than that sounds unnatural, so some difference stays.')}`}
+                </span>
+              </div>
+            )}
             <div className="vo-cap-row">
               <button className="pill" onClick={() => void updateCaptions()} disabled={!!capBusy}>
                 {capBusy ? <Loader2 size={17} className="spin" /> : <Captions size={17} />} {L('עדכון הכתוביות לפי ההקלטה', 'Update the captions from my recording')}
@@ -896,6 +1072,18 @@ function Recorder() {
         )}
 
         <div className="vo-actions">
+          {phase === 'setup' && (
+            <div className="vo-go-wrap">
+              {micError && (
+                <button className="pill" onClick={() => void acquire(deviceId)}>
+                  {L('לנסות שוב', 'Try again')}
+                </button>
+              )}
+              <button className="pill strong vo-go" onClick={() => ((quickTake.current = false), void begin())} disabled={!!micError && !stream.current}>
+                <Mic size={26} /> {L('התחלת הקלטה', 'Start recording')}
+              </button>
+            </div>
+          )}
           {phase === 'countdown' && (
             <button className="pill" onClick={() => void discard()}>
               <X size={17} /> {L('ביטול', 'Cancel')}

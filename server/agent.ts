@@ -15,6 +15,7 @@ import { type Project, projectDuration } from '../shared/types';
 import { createMcp } from './mcp';
 import { FFMPEG, run } from './media';
 import { DATA, bus, loadProject } from './store';
+import { forgetKey, refreshKeys, vaultKey, vaultName } from './vault';
 import { askThinker, thinkerPath, THINKERS, type Thinker } from './viaCli';
 import { currentMember } from './who';
 
@@ -81,7 +82,10 @@ export function saveAgentSettings(patch: Partial<AgentSettings> & { key?: string
     s.baseUrl = u;
   }
   if (patch.planMode && ['big', 'always', 'off'].includes(patch.planMode)) s.planMode = patch.planMode;
-  if (typeof patch.key === 'string') s.keys = { ...s.keys, [s.provider]: patch.key.trim() };
+  if (typeof patch.key === 'string') {
+    s.keys = { ...s.keys, [s.provider]: patch.key.trim() };
+    if (patch.key.trim()) forgetKey(s.provider);
+  }
   if (patch.think === 'key' || (typeof patch.think === 'string' && Object.hasOwn(THINKERS, patch.think))) s.think = patch.think;
   if (patch.rules !== undefined) s.rules = cleanRules(patch.rules);
   // The file holds API keys: owner-only where the OS supports it (Windows ignores the mode bits).
@@ -91,7 +95,12 @@ export function saveAgentSettings(patch: Partial<AgentSettings> & { key?: string
   } catch {}
   return publicAgentSettings();
 }
-const keyFor = (s: AgentSettings, p: ProviderId) => s.keys[p] || (ENV[p] ? process.env[ENV[p]!] || '' : '');
+/** A service refused this key: say whose it was and which one (its last letters, for the owner only). */
+const refused = (label: string, key: string, more = '') => {
+  void refreshKeys().catch(() => {});
+  return Object.assign(new Error(`${label} rejected the API key${key && !currentMember() ? ` ending in ${key.slice(-4)}` : ''}${more}`), { status: 401 });
+};
+const keyFor = (s: AgentSettings, p: ProviderId) => s.keys[p] || vaultKey(p) || (ENV[p] ? process.env[ENV[p]!] || '' : '');
 const baseFor = (s: AgentSettings) => (s.provider === 'custom' || (PROVIDERS[s.provider].local && s.baseUrl) ? s.baseUrl : PROVIDERS[s.provider].baseUrl);
 export function publicAgentSettings() {
   const s = loadAgentSettings();
@@ -105,7 +114,7 @@ export function publicAgentSettings() {
     thinkers: (Object.keys(THINKERS) as Thinker[]).filter((t) => t === s.think || thinkerPath(t)).map((id) => ({ id, label: THINKERS[id] })),
     providers: Object.entries(PROVIDERS).map(([id, p]) => {
       const k = keyFor(s, id as ProviderId);
-      return { id, label: p.label, local: !!p.local, keyless: !!p.keyless, defaultModel: p.defaultModel || '', keyUrl: p.keyUrl || '', hasKey: !!k, keyHint: k ? `…${k.slice(-4)}` : '' };
+      return { id, label: p.label, local: !!p.local, keyless: !!p.keyless, defaultModel: p.defaultModel || '', keyUrl: p.keyUrl || '', hasKey: !!k, keyHint: k ? `…${k.slice(-4)}` : '', vault: s.keys[id as ProviderId] ? '' : vaultName(id) };
     }),
   };
 }
@@ -118,12 +127,18 @@ export async function listModels(): Promise<string[]> {
     if (!key) throw Object.assign(new Error('Add your Anthropic API key first'), { status: 400 });
     const client = new Anthropic({ apiKey: key });
     const out: string[] = [];
-    for await (const m of client.models.list()) out.push(m.id);
+    try {
+      for await (const m of client.models.list()) out.push(m.id);
+    } catch (e) {
+      if (e instanceof Anthropic.AuthenticationError) throw refused('Anthropic', key);
+      throw e;
+    }
     return out;
   }
   const base = baseFor(s);
   if (!base) throw Object.assign(new Error('Set the server address first'), { status: 400 });
   const res = await fetch(`${base}/models`, { headers: key ? { authorization: `Bearer ${key}` } : {} });
+  if (res.status === 401) throw refused(PROVIDERS[s.provider].label, key);
   if (!res.ok) throw Object.assign(new Error(`${PROVIDERS[s.provider].label} answered ${res.status} for the model list`), { status: 502 });
   const data: any = await res.json();
   return (data.data || data.models || []).map((m: any) => String(m.id || m.name)).filter(Boolean).sort();
@@ -189,7 +204,7 @@ export async function completeText(system: string, user: string, signal?: AbortS
       if (res.stop_reason === 'refusal') throw new Error('The model declined to translate this text.');
       return res.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
     } catch (e) {
-      if (e instanceof Anthropic.AuthenticationError) throw Object.assign(new Error(`Anthropic rejected the API key (AI agent tab)${!currentMember() && (thinkerPath('copilot') || thinkerPath('codex')) ? '. Without a key: choose GitHub Copilot or Codex there, under "Who thinks in automatic edits"' : ''}`), { status: 401 });
+      if (e instanceof Anthropic.AuthenticationError) throw refused('Anthropic', key, ` (AI agent tab)${!currentMember() && (thinkerPath('copilot') || thinkerPath('codex')) ? '. Without a key: choose GitHub Copilot or Codex there, under "Who thinks in automatic edits"' : ''}`);
       if (e instanceof Anthropic.APIError) throw Object.assign(new Error(`Anthropic: ${e.message}`), { status: 502 });
       throw e;
     }
@@ -212,6 +227,7 @@ export async function completeText(system: string, user: string, signal?: AbortS
     throw Object.assign(new Error(info.local ? `Could not reach ${info.label} at ${baseFor(s)}. Is it running?` : `Could not reach ${info.label}: ${e?.message || e}`), { status: 502 });
   });
   const data: any = await res.json().catch(() => ({}));
+  if (res.status === 401) throw refused(info.label, key);
   if (!res.ok) throw Object.assign(new Error(`${info.label} answered ${res.status}: ${String(data.error?.message || data.error || '').slice(0, 300)}`), { status: 502 });
   const answer = String(data.choices?.[0]?.message?.content ?? '');
   meter(s.provider, ready.model, data.usage, { in: system.length + user.length, out: answer.length });
@@ -781,7 +797,7 @@ export async function chat(projectId: string, text: string, ctx: ChatContext, em
         emit({ type: 'usage', out: outTokens });
       } catch (e) {
         if (signal.aborted) return;
-        if (e instanceof Anthropic.AuthenticationError) throw Object.assign(new Error('Anthropic rejected the API key'), { status: 401 });
+        if (e instanceof Anthropic.AuthenticationError) throw refused('Anthropic', key);
         if (e instanceof Anthropic.RateLimitError) throw Object.assign(new Error('Anthropic rate limit reached. Try again in a moment.'), { status: 429 });
         if (e instanceof Anthropic.APIError) throw Object.assign(new Error(`Anthropic: ${e.message}`), { status: 502 });
         throw e;
@@ -830,6 +846,7 @@ export async function chat(projectId: string, text: string, ctx: ChatContext, em
       if (!res.ok) {
         const data: any = await res.json().catch(() => ({}));
         const detail = String(data.error?.message || data.error || '').slice(0, 300);
+        if (res.status === 401) throw refused(info.label, key);
         // Many local models cannot call tools, or ship a chat template that breaks when tools are sent.
         const hint = /tool|template|function/i.test(detail) ? ' This model probably cannot use tools: pick one that can (for example a recent Qwen, Llama or Mistral instruct model).' : '';
         throw Object.assign(new Error(`${info.label} answered ${res.status}: ${detail}${hint}`), { status: res.status === 401 ? 401 : 502 });

@@ -31,6 +31,18 @@ for (const [raw, fix] of RAW) {
   const member = friendly(raw, true, true);
   check(!/\u05de\u05e4\u05ea\u05d7/.test(member.text) && !['ai', 'transcription', 'voice'].includes(member.fix || ''), '  a customer is not sent to connect anything', member);
 }
+for (const [raw, label, url] of [
+  ['Anthropic rejected the API key ending in 1QAA (AI agent tab). Without a key: choose GitHub Copilot or Codex there', 'Anthropic (Claude)', 'https://platform.claude.com/settings/keys'],
+  ['Groq Whisper large-v3 answered 401: {"error":{"message":"Invalid API Key"}}', 'Groq', 'https://console.groq.com/keys'],
+  ['Cartesia answered 401: Invalid API key. Check the API key.', 'Cartesia', 'https://play.cartesia.ai/keys'],
+  ['OpenAI answered 429: You exceeded your current quota, please check your plan and billing details', 'OpenAI', 'https://platform.openai.com/settings/organization/billing'],
+]) {
+  const f = friendly(raw, true);
+  check(f.page?.label === label && f.page?.url === url && f.text.includes(label), `names the service and leads to its page: ${label}`, f);
+  check(!friendly(raw, true, true).page, '  a customer gets no such link');
+}
+check(friendly('Anthropic rejected the API key ending in 1QAA', true).text.includes('1QAA'), 'says which key it was');
+check(!friendly('Groq answered 429: Rate limit reached', true).page, 'a busy service is not a bad key');
 check(friendly('\u05db\u05ea\u05d1\u05d5 \u05e2\u05dc \u05de\u05d4 \u05d4\u05e1\u05e8\u05d8\u05d5\u05df', true).text.startsWith('\u05db\u05ea\u05d1\u05d5'), 'a Hebrew sentence stays as written');
 console.log(bad ? `\n${bad} failed` : '\nAll passed');
 process.exit(bad ? 1 : 0);

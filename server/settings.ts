@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA } from './store';
+import { forgetKey, vaultKey } from './vault';
 
 export type SttProvider = 'openai' | 'groq' | 'elevenlabs' | 'custom';
 export interface Settings {
@@ -71,10 +72,16 @@ export function saveSettings(patch: { transcription?: Partial<Settings['transcri
   // A saved key goes only to the service it was saved for: changing the provider or the address forgets it,
   // so nobody can point a saved key at their own server.
   if (s.transcription.provider !== before.provider || (s.transcription.provider === 'custom' && s.transcription.baseUrl !== before.baseUrl)) s.transcription.apiKey = '';
-  if (typeof t.apiKey === 'string') s.transcription.apiKey = t.apiKey.trim();
+  if (typeof t.apiKey === 'string') {
+    s.transcription.apiKey = t.apiKey.trim();
+    if (t.apiKey.trim()) forgetKey(`stt:${s.transcription.provider}`);
+  }
   if (typeof t.model === 'string') s.transcription.model = t.model.trim();
   const v = patch.voice || {};
-  if (typeof v.apiKey === 'string') s.voice.apiKey = v.apiKey.trim();
+  if (typeof v.apiKey === 'string') {
+    s.voice.apiKey = v.apiKey.trim();
+    if (v.apiKey.trim()) forgetKey('cartesia');
+  }
   if (typeof v.model === 'string') s.voice.model = v.model.trim();
   if (typeof v.voiceId === 'string') s.voice.voiceId = v.voiceId.trim();
   if (typeof v.voiceName === 'string') s.voice.voiceName = v.voiceName.trim().slice(0, 120);
@@ -93,14 +100,14 @@ export function sttConfig(s = loadSettings()) {
   const d = STT_DEFAULTS[t.provider];
   // A custom server's address can be changed in the settings, so it only ever gets the key saved for it (which is
   // forgotten when the address changes), never a key from the environment. Named providers have a fixed address.
-  const apiKey = t.provider === 'custom' ? t.apiKey : t.apiKey || process.env[d.env] || process.env.STUDIO_STT_KEY || '';
+  const apiKey = t.provider === 'custom' ? t.apiKey : t.apiKey || vaultKey(`stt:${t.provider}`) || process.env[d.env] || process.env.STUDIO_STT_KEY || '';
   return { provider: t.provider, apiKey, baseUrl: (t.provider === 'custom' ? t.baseUrl : d.baseUrl) || d.baseUrl, model: t.model || d.model, label: d.label };
 }
 
 /** Cartesia key, model and default voice. The key in settings wins; otherwise CARTESIA_API_KEY. */
 export function voiceConfig(s = loadSettings()) {
   return {
-    apiKey: s.voice.apiKey || process.env.CARTESIA_API_KEY || '',
+    apiKey: s.voice.apiKey || vaultKey('cartesia') || process.env.CARTESIA_API_KEY || '',
     baseUrl: (process.env.CARTESIA_BASE_URL || 'https://api.cartesia.ai').replace(/\/$/, ''),
     model: s.voice.model || VOICE_DEFAULT_MODEL,
     voiceId: s.voice.voiceId,

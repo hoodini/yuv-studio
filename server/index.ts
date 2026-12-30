@@ -32,6 +32,7 @@ import { summarize as summarizeEvents } from './insights';
 import { loadSettings, publicSettings, saveSettings } from './settings';
 import { checkPython, transcribe, transcriptionStatus } from './transcribe';
 import type { Lang } from './transcribe';
+import { chooseKey, findKeys, refreshKeys, vaultReady } from './vault';
 import { cloneVoice, listVoices, speak, voicePreview } from './voice';
 import { autoReframe, enhanceVoice, findShorts, makeShort, removeBackground } from './smart';
 import { cutRanges, findFillers, wordCutRanges } from '../shared/smart';
@@ -853,6 +854,21 @@ const hideKeys = (v: any): any => (!currentMember() ? v : JSON.parse(JSON.string
 app.get('/api/agent/settings', wrap(() => hideKeys(publicAgentSettings())));
 app.put('/api/agent/settings', wrap((req) => saveAgentSettings(req.body || {})));
 app.get('/api/agent/models', wrap(() => listModels()));
+/** Keys from the owner's Infisical vault (server/vault.ts). Names only ever leave the server, never a value. */
+app.get('/api/vault', wrap(() => ({ ready: vaultReady() })));
+app.post('/api/vault/find', wrap(async (req) => ({ found: await findKeys(req.body?.what === 'transcription' ? ['groq', 'openai', 'elevenlabs'] : req.body?.what === 'voice' ? ['cartesia'] : ['anthropic', 'openai', 'xai', 'groq', 'openrouter', 'together']) })));
+app.post(
+  '/api/vault/connect',
+  wrap(async (req) => {
+    const stt = req.body?.what === 'transcription';
+    const { provider } = await chooseKey(String(req.body?.id || ''), stt ? 'stt:' : '');
+    // The key that was typed before is dropped: this one takes its place.
+    if (stt) saveSettings({ transcription: { engine: 'auto', provider: provider as any, model: '', apiKey: '' } });
+    else if (req.body?.what === 'voice') saveSettings({ voice: { apiKey: '' } });
+    else saveAgentSettings({ provider: provider as any, model: '', key: '' });
+    return { provider };
+  }),
+);
 app.delete('/api/projects/:id/chat', wrap((req) => (resetChat(pid(req)), { ok: true })));
 /**
  * A voice note for the AI agent: the browser records it, the studio's own transcription engine turns it into text
@@ -1271,6 +1287,7 @@ if (DEV) {
   app.use(express.static(dist, { index: false }));
 }
 
+void refreshKeys(true).catch(() => {});
 app.listen(PORT, HOST, () => {
   console.log(`YUV.AI Studio  ${BASE}\nREST API    ${BASE}/api\nMCP         ${BASE}/mcp`);
   void ensureSfx();

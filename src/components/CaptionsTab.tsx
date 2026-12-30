@@ -99,6 +99,16 @@ const stamp = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padSta
 function TranscriptEditor({ track, L }: { track: Track; L: (h: string, e: string) => string }) {
   const project = useStore((s) => s.project)!;
   const { edit, checkpoint, select, notify } = useStore.getState();
+  const picked = useStore((s) => s.selection);
+  /** A click picks one caption, with Ctrl one more or one less, with Shift all the way to the last one picked. */
+  const pick = (id: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
+    const ids = track.clips.map((c) => c.id);
+    const last = ids.indexOf(picked[picked.length - 1]);
+    const i = ids.indexOf(id);
+    if (e.shiftKey && last >= 0) select([...new Set([...picked, ...ids.slice(Math.min(last, i), Math.max(last, i) + 1)])]);
+    else if (e.ctrlKey || e.metaKey) select(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+    else select([id]);
+  };
   const active = useActiveCaption(track);
   const list = useRef<HTMLDivElement>(null);
   const [find, setFind] = useState('');
@@ -147,8 +157,8 @@ function TranscriptEditor({ track, L }: { track: Track; L: (h: string, e: string
       </div>
       <div className="cap-list" ref={list}>
         {track.clips.map((c, i) => (
-          <div key={c.id} data-cap={c.id} className={`cap-row${c.id === active ? ' active' : ''}`}>
-            <button className="cap-time" dir="ltr" onClick={() => (playback.seek(c.start + 0.001), select([c.id]))} title={L('קפיצה לכתובית', 'Jump to caption')}>
+          <div key={c.id} data-cap={c.id} className={`cap-row${c.id === active ? ' active' : ''}${picked.includes(c.id) ? ' picked' : ''}`}>
+            <button className="cap-time" dir="ltr" onClick={(e) => (playback.seek(c.start + 0.001), pick(c.id, e))} title={L('קפיצה לכתובית. Ctrl או Shift ולחיצה בוחרים כמה', 'Jump to caption. Ctrl or Shift and a click pick several')}>
               {stamp(c.start)}
             </button>
             <textarea

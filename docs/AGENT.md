@@ -92,6 +92,9 @@ After a turn, a **changes to review** card lists what is different from before t
 |---|---|---|---|
 | GET / PUT | `/api/agent/settings` | `provider`, `model`, `baseUrl`, `key`, `planMode` (`big`, `always`, `off`), `rules` (up to 30 short sentences) | Read or change the provider; keys are never returned, only a hint of the last 4 characters |
 | GET | `/api/agent/models` | | The provider's model list |
+| GET | `/api/vault` | | `{ ready }`: whether an Infisical identity is set. Owner only, like the two below |
+| POST | `/api/vault/find` | `what` (`ai`, `transcription`, `voice`) | The fitting keys: name, place, and whether the service accepts each. Never a value |
+| POST | `/api/vault/connect` | `id` (from find), `what` | Use that key from now on |
 | POST | `/api/projects/:id/chat` | `text`, `playhead?`, `selection?`, `approve?`, `declined?`, `marks?` (`t`, `strokes`: lists of `{x, y}` in fractions of the frame, `items`: clip ids, `image`: a `data:image/jpeg;base64,` URL) | One turn, streamed as JSON lines: `start` (with the turn's `snapshot`), `text`, `tool`, `result` (`blocked: true` when the studio refused it), `plan` (`summary`, `steps`), `rule` (a rule the agent proposes, for the user to save), `error`, `done` (with `snapshot` when the turn changed the project). `approve: true` approves the plan that is waiting; `declined: true` tells the agent the user cancelled it |
 | DELETE | `/api/projects/:id/chat` | | Forget the conversation |
 | POST | `/api/voice-note?lang=he\|en` | the recording itself (WebM, up to 25 MB) | `{ text }`: the recording transcribed with the studio's engine; nothing is kept |

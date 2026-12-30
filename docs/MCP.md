@@ -296,6 +296,7 @@ A client that takes an address: give it `http://127.0.0.1:5177/mcp` (streamable 
 | `move_clips` | Move several clips together, on one layer or many, keeping their distances |
 | `close_gap` | Close a gap that is empty on every layer (or all of them) |
 | `insert_clip` | Put a clip in between others: the clips from there on move right to make room, and the gap it left closes |
+| `copy_clips` | Copy clips to another time together with their captions and sounds; what is there makes room |
 | `move_keyframes` | Move several keyframes together, on one clip or many |
 | `move_keyframe` | Move one keyframe to another moment, keeping its values |
 | `set_blend` | How a video or image clip mixes with the layers below: normal, screen, lighten, multiply, overlay |

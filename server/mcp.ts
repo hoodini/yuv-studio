@@ -37,6 +37,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
       if (job.status === 'error') throw new Error(job.error);
     }
   };
+  const LINKED = 'true: captions, sounds, titles and pictures that sit on the footage go with it, on every piece that moves. Use it whenever footage of a captioned video is moved or deleted, or the captions slip out of time. Default false';
   const op = (projectId: string, name: string, args: any) => api('POST', `/api/projects/${projectId}/ops`, { op: name, args });
 
   const server = new McpServer({ name: 'yuv-studio', version: VERSION }, { instructions: `YUV.AI Studio is a video editor. Times are seconds on the timeline. Tracks are layers: the first track is the top layer. Positions (x, y) are the centre of an item as a fraction of the frame (0.5, 0.5 = centre); scale 1 fits a clip inside the frame. Call get_project to see the timeline before editing, and look_at_video to see the picture itself, before and after visual changes. To make the picture move (zoom in on a point, pan, fade) use add_zoom for a ready-made zoom or set_keyframe for full control; moves between keyframes are eased. To use material made elsewhere (AI video or image generators), pass its direct link to import_media_url. To put a clip in between others without overlaps use insert_clip; to change speed use set_speed (it moves the clips after it). For narration use list_voices and speak. The editor UI at ${base} updates live as you edit.` });
@@ -191,8 +192,14 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   tool(
     'insert_clip',
     'Put a clip in between others, the way dragging does in the editor: it goes in at `start` and the clips from there on move right to make room, so nothing overlaps. If `start` falls inside another clip, it goes before it (first half) or after it (second half). With ripple (default) the gap the clip left behind closes. trackId moves it to another layer of the same kind. Works for video, audio, caption and title clips. Use move_clip instead to place a clip freely, overlaps allowed.',
-    { projectId: pid, clipId: z.string(), start: z.number().describe('Timeline time to put it in at'), trackId: z.string().optional(), ripple: z.boolean().optional() },
+    { projectId: pid, clipId: z.string(), start: z.number().describe('Timeline time to put it in at'), trackId: z.string().optional(), ripple: z.boolean().optional(), linked: z.boolean().optional().describe(LINKED) },
     ({ projectId, ...rest }) => op(projectId, 'insert_clip', rest),
+  );
+  tool(
+    'copy_clips',
+    'Copy clips to another time, as Ctrl+C and Ctrl+V do in the editor. A copied piece of footage takes along the captions, sounds, titles and pictures that sit on it (linked, default), goes in at `start` (a clip under that time is split) and everything after it moves right, in sync. Other clips are laid on their own layer at `start`, or on a new layer when there is no room. To move instead of copy, delete the originals with delete_clips and linked: true.',
+    { projectId: pid, clipIds: z.array(z.string()).min(1), start: z.number().describe('Timeline time the copy starts at'), linked: z.boolean().optional() },
+    ({ projectId, ...rest }) => op(projectId, 'copy_clips', rest),
   );
   tool(
     'set_speed',
@@ -285,7 +292,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   tool(
     'move_clips',
     'Move several clips together by the same number of seconds, on one layer or many, keeping the distances between them (negative by = earlier). Where there is room they slide. If they land on other clips or pass over one, they go in between: the clips after them move right on the layers involved, and with ripple (default) the time they left empty closes. trackId moves them to another layer of the same kind, only when they all come from one layer.',
-    { projectId: pid, clipIds: z.array(z.string()).min(1), by: z.number().describe('Seconds to move by'), trackId: z.string().optional(), ripple: z.boolean().optional() },
+    { projectId: pid, clipIds: z.array(z.string()).min(1), by: z.number().describe('Seconds to move by'), trackId: z.string().optional(), ripple: z.boolean().optional(), linked: z.boolean().optional().describe(LINKED) },
     ({ projectId, ...rest }) => op(projectId, 'move_clips', rest),
   );
   tool(
@@ -296,7 +303,7 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   );
   tool('trim_clip', "Trim the start or the end of a clip to a timeline time (edge 'start' cuts the beginning, 'end' cuts the end). A longer end stops at the next clip on its layer; with push: true the clips after it move along instead.", { projectId: pid, clipId: z.string(), edge: z.enum(['start', 'end']), time: z.number(), push: z.boolean().optional() }, ({ projectId, ...rest }) => op(projectId, 'trim_clip', rest));
   tool('split', 'Split clips at a timeline time. Without clipId every clip under that time is split.', { projectId: pid, time: z.number(), clipId: z.string().optional() }, ({ projectId, ...rest }) => op(projectId, 'split', rest));
-  tool('delete_clips', 'Delete clips. With ripple (default) the clips after them move left to close the gap.', { projectId: pid, clipIds: z.array(z.string()), ripple: z.boolean().optional() }, ({ projectId, ...rest }) => op(projectId, 'delete_clips', rest));
+  tool('delete_clips', 'Delete clips. With ripple (default) the clips after them move left to close the gap.', { projectId: pid, clipIds: z.array(z.string()), ripple: z.boolean().optional(), linked: z.boolean().optional().describe(LINKED) }, ({ projectId, ...rest }) => op(projectId, 'delete_clips', rest));
   tool(
     'cut_range',
     'Remove a time range from the whole timeline (all tracks) and close the gap. This is the tool for cutting out a mistake or a boring part. When making several cuts, go from the end of the timeline to the start so earlier times stay valid.',

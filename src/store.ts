@@ -46,6 +46,8 @@ interface State {
   selection: string[];
   zoom: number;
   ripple: boolean;
+  /** What sits on a piece of footage (captions, sounds, titles) goes with it. */
+  linked: boolean;
   lang: 'he' | 'en';
   jobs: Record<string, Job>;
   past: string[];
@@ -77,7 +79,7 @@ interface State {
   rejectChanges: (changes: Change[]) => void;
   open: (id: string) => Promise<void>;
   /** Apply an edit. `transient` edits (while dragging) do not add undo steps; call `checkpoint` first. */
-  edit: (fn: (p: Project) => void, transient?: boolean) => void;
+  edit: (fn: (p: Project) => void, transient?: boolean, /** Start from this state of the project (how it was before a drag) and not from the current one. */ from?: Project) => void;
   checkpoint: () => void;
   undo: () => void;
   redo: () => void;
@@ -130,6 +132,7 @@ export const useStore = create<State>((set, get) => ({
   selection: [],
   zoom: 80,
   ripple: true,
+  linked: localStorage.getItem('studio.linked') !== '0',
   lang: firstLang(),
   jobs: {},
   past: [],
@@ -191,11 +194,11 @@ export const useStore = create<State>((set, get) => ({
     if (p) set({ past: [...get().past.slice(-80), JSON.stringify(p)], future: [] });
     serverStep = false;
   },
-  edit: (fn, transient) => {
+  edit: (fn, transient, from) => {
     const p = get().project;
     if (!p) return;
     if (!transient) get().checkpoint();
-    const next = produce(p, fn);
+    const next = produce(from ? { ...from, assets: p.assets } : p, fn);
     set({ project: next });
     afterChange(next);
     scheduleSave();

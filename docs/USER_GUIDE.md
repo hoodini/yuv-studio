@@ -99,6 +99,10 @@ Keys are pasted once under the key button and stay on this computer. Every file 
 | Delete a clip | Select it and press `Del`. With **Close gaps** on, the clips after it move left |
 | Cut a part out of the whole timeline | `I` (or `[`) at the start, `O` (or `]`) at the end, then `X` or the **Cut the range** button that appears on the range. IN and OUT flags show on the ruler and a message says what was marked. `Alt+X` clears the marks |
 | Move a clip in between others | Drag it there: a glowing line shows where it goes in, and the clips from there on move right to make room. Dropped on the first half of a clip it goes before it, on the second half after it. With **Close gaps** on, the place it left closes |
+| Copy, cut, paste | Select, then `Ctrl+C` or `Ctrl+X`; put the playhead anywhere and press `Ctrl+V`, or right-click. The clip under the playhead is split and what follows moves right |
+| Keep things attached | With **Together** on in the toolbar (it is on by default), the captions, sounds, titles and pictures that sit on a piece of footage are copied, moved and deleted with it. Music stays. Turn it off to handle one thing alone |
+| Drag far | Drag to the edge of the timeline and it scrolls. Clips in the way move aside while you drag, and come back when you move on |
+| Pick several with a box | Drag on an empty place of the timeline. `Ctrl+A` picks everything |
 | Move several clips together | `Shift`+click (or `Ctrl`+click) each one, on any layer, then drag one of them: they all move and keep their distances. `Shift`+click again takes a clip out. Clips that all come from one layer can also be dragged to another |
 | Close a gap on every layer | A time with nothing on any layer is striped, with a button above it on the ruler. Click it and everything after it moves left together. Music or a caption over that time means it is not a shared gap |
 | Change speed | Select a video or audio clip: **Speed** in the timeline toolbar or in the inspector (0.25× to 4×, or any value with the slider), or right-click the clip. Slower makes the clip longer and the clips after it move right |
@@ -245,6 +249,8 @@ Press **Export**, choose quality, size and frame rate. The file is saved in `dat
 | `Alt+X` | Clear the marks |
 | `←` / `→` | One frame back / forward (`Shift` for one second) |
 | `Home` / `End` | Start / end of the timeline |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste at the playhead |
+| `Ctrl+A` | Pick every clip |
 | `Ctrl+D` | Duplicate the clip |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
 | `K` | Keyframe at the playhead (again: remove it) |
@@ -256,6 +262,14 @@ Press **Export**, choose quality, size and frame rate. The file is saved in `dat
 | `Ctrl` + wheel | Zoom the timeline |
 
 Shortcuts follow the physical keys, so they work with a Hebrew keyboard layout too, and they keep working after you click a slider or a button.
+
+## Recording a narration
+
+The big microphone beside the play button opens the recorder. **My pace** moves the words only while you speak and waits when you are silent; `+` and `-` change the speed, `↓` goes to the next line and `↑` back. When you finish, one button fits the recording to the length of the video. **Video's pace** shows each line when its caption plays, for dubbing over a finished video.
+
+## Keys and a vault
+
+When a service refuses a key, the message names the service and has a button to the page where its keys are made. If the studio runs with an Infisical machine identity (`INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` and `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` in its environment), the connect window also has **Find a key in my Infisical vault**. It looks for keys by name, asks each service whether its key works, and connects the one you approve. The key's value stays in the studio's memory: it is not written to a file and not sent to the browser. Give the identity read access only to what the studio needs.
 
 ## Known limits
 

@@ -4,6 +4,7 @@ import { LAYOUTS, CAPTION_PRESETS, TITLE_PRESETS, baseStyle, neutralFx, noTransi
 import { coverScale, slotTransform, EASES, pickTransform, transformAt } from './geometry';
 import { addBumper, applyBrandStyle, brandCaptionStyle, brandTitleStyle, clearBrandStyle } from './brand';
 import type { Asset, BlendMode, Clip, Ease, Keyframe, Project, TextStyle, Track, TrackKind, Transform, Watermark, Word } from './types';
+import { copyClips, deleteLinked, insertLinked, moveLinked, pasteClips } from './linked';
 import { audioFades, clamp, clipEnd, projectDuration, uid } from './types';
 
 const EPS = 1e-4;
@@ -321,7 +322,7 @@ export function addZoom(p: Project, clipId: string, o: ZoomOpts = {}): Keyframe[
   return made;
 }
 
-function slice(c: Clip, a: number, b: number, keepId = false): Clip | null {
+export function slice(c: Clip, a: number, b: number, keepId = false): Clip | null {
   a = Math.max(a, c.start);
   b = Math.min(b, clipEnd(c));
   if (b - a < EPS) return null;
@@ -554,8 +555,9 @@ function freeParts(clips: { start: number; duration: number }[], a: number, b: n
  * is room they simply slide. When they land on other clips, or pass over one, they go in between: the clips after
  * them move right on every layer involved, and with `ripple` the time they left empty on all their layers closes.
  * `trackId` moves them to another layer of the same kind, when they all come from one layer.
+ * `cascade`: only the clips in the way move, by as little as it takes. `pack`: put in between, never leaving a gap.
  */
-export function moveClips(p: Project, clipIds: string[], by: number, o: { trackId?: string; ripple?: boolean } = {}) {
+export function moveClips(p: Project, clipIds: string[], by: number, o: { trackId?: string; ripple?: boolean; cascade?: boolean; pack?: boolean } = {}) {
   const ids = new Set(clipIds);
   const picked = [...ids].map((id) => need(p, id));
   if (!picked.length) return { by: 0, pushed: 0 };
@@ -604,10 +606,22 @@ export function moveClips(p: Project, clipIds: string[], by: number, o: { trackI
       }
     }
     for (const t of layers) for (const c of others(t)) if (!after.has(c)) at = Math.max(at, clipEnd(c) - starts(t));
+    if (o.pack && layers.some((t) => others(t).some((c) => after.has(c) && c.start < at + ends(t) - EPS))) {
+      const before = layers.flatMap((t) => others(t).filter((c) => !after.has(c)).map((c) => clipEnd(c) - starts(t)));
+      at = Math.max(0, ...before);
+    }
     at = snapFrame(p, at);
     // The time that closed behind them opens again in front: what comes after both places stays where it was.
+    if (o.cascade)
+      for (const t of layers) {
+        let free = at + ends(t);
+        for (const c of others(t).filter((x) => after.has(x)).sort((x, y) => x.start - y.start)) {
+          if (c.start < free - EPS) ((c.start = free), pushed++);
+          free = clipEnd(c);
+        }
+      }
     let push = o.ripple && !changed ? spans.reduce((n, [a, b]) => n + b - a, 0) : 0;
-    for (const t of layers) for (const c of others(t)) if (after.has(c)) push = Math.max(push, at + ends(t) - c.start);
+    for (const t of layers) for (const c of others(t)) if (after.has(c) && !o.cascade) push = Math.max(push, at + ends(t) - c.start);
     if (push > EPS) for (const c of after) (c.start += push), pushed++;
   }
   for (const { clip } of picked) clip.start = Math.max(0, at + offset.get(clip.id)!);
@@ -1275,6 +1289,7 @@ export function removeSilences(p: Project, peaks: Record<string, Peaks>, o: Sile
 // ---------- a single entry point for the API and MCP ----------
 
 export const OPS = {
+  copy_clips: (p: Project, a: any) => ({ newClipIds: pasteClips(p, copyClips(p, a.clipIds || [a.clipId], { link: a.linked ?? true }), Number(a.start) || 0, { link: a.linked ?? true }) }),
   set_project: (p: Project, a: any) => (setProjectSettings(p, a), { width: p.width, height: p.height, fps: p.fps, name: p.name }),
   reshape: (p: Project, a: any) => reshapeProject(p, Number(a.width), Number(a.height), a.mode === 'fit' ? 'fit' : 'fill'),
   add_track: (p: Project, a: any) => addTrack(p, a.kind, a.name),
@@ -1296,17 +1311,17 @@ export const OPS = {
   // Without `from` (API and MCP callers) the clip's place before the move is where it is now.
   insert_clip: (p: Project, a: any) => {
     const { track, clip } = need(p, a.clipId);
-    return insertClip(p, a.clipId, a.start, { trackId: a.trackId, ripple: a.ripple ?? true, from: a.from ?? { trackId: track.id, start: clip.start } });
+    return (a.linked ? insertLinked : insertClip)(p, a.clipId, a.start, { trackId: a.trackId, ripple: a.ripple ?? true, from: a.from ?? { trackId: track.id, start: clip.start } });
   },
   set_speed: (p: Project, a: any) => setClipSpeed(p, a.clipId, a.speed, a.ripple ?? true),
   detach_audio: (p: Project, a: any) => detachAudio(p, a.clipId),
   move_clip_to_new_track: (p: Project, a: any) => moveClipToNewTrack(p, a.clipId, a.where === 'below' ? 'below' : 'above', a.start),
   move_clip: (p: Project, a: any) => (moveClip(p, a.clipId, a.start, a.trackId), need(p, a.clipId).clip),
-  move_clips: (p: Project, a: any) => moveClips(p, a.clipIds || [], Number(a.by) || 0, { trackId: a.trackId, ripple: a.ripple ?? true }),
+  move_clips: (p: Project, a: any) => (a.linked ? moveLinked : moveClips)(p, a.clipIds || [], Number(a.by) || 0, { trackId: a.trackId, ripple: a.ripple ?? true }),
   close_gap: (p: Project, a: any) => ({ removedSeconds: closeGap(p, a?.time) }),
   trim_clip: (p: Project, a: any) => (trimClip(p, a.clipId, a.edge, a.time, a.push === true), need(p, a.clipId).clip),
   split: (p: Project, a: any) => ({ newClipIds: splitAt(p, a.time, a.clipIds || (a.clipId ? [a.clipId] : undefined)) }),
-  delete_clips: (p: Project, a: any) => (deleteClips(p, a.clipIds || [a.clipId], a.ripple ?? true), { ok: true }),
+  delete_clips: (p: Project, a: any) => (a.linked ? deleteLinked(p, a.clipIds || [a.clipId], { ripple: a.ripple ?? true }) : deleteClips(p, a.clipIds || [a.clipId], a.ripple ?? true), { ok: true }),
   cut_range: (p: Project, a: any) => ({ removedSeconds: cutRange(p, a.start, a.end, a.trackIds) }),
   duplicate_clip: (p: Project, a: any) => duplicateClip(p, a.clipId),
   move_keyframe: (p: Project, a: any) => ({ moved: moveKeyframe(p, a.clipId, a.from, a.to) }),

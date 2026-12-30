@@ -1,5 +1,20 @@
 # What's new
 
+## 0.18.0 · 30 December 2026
+
+**A timeline that works the way you expect**
+
+- **Copy, cut, paste** (`Ctrl+C`, `Ctrl+X`, `Ctrl+V`, `Ctrl+A`, and the right-click menu). A paste goes in at the playhead: the clip there is split and the rest moves right.
+- **Together** (`shared/linked.ts`): captions, sounds, titles and pictures that sit on a piece of footage are copied, moved, pushed and deleted with it. Music, and anything longer than the footage, stays. A switch in the toolbar turns it off.
+- **Dragging** scrolls the timeline at its edges, and the clips in the way move aside while the clip is still in the hand. One undo step.
+- **Picking several:** `Ctrl` or `Shift` + click anywhere on a clip, a box drawn on an empty place, and the same in the captions list.
+- **Recording a narration:** "My pace" moves the words with the voice and waits in silence, with speed and line controls. A take can be fitted to the video's length. The microphone and the record button are bigger and the first use explains itself.
+- **A refused key** says which service it belongs to and links to the page where its keys are made, or where its credit is topped up (`shared/keys.ts`).
+- **Keys from Infisical** (`server/vault.ts`): with a machine identity in the studio's environment, the connect window looks for keys by name, asks each service whether they work, and connects the one the owner approves. Only the key's place is saved (`data/vault.json`), never its value. `GET /api/vault`, `POST /api/vault/find`, `POST /api/vault/connect`, for the owner only.
+- **For agents:** `copy_clips` (118 MCP tools); `insert_clip`, `move_clips` and `delete_clips` take `linked`.
+- Fixed: a short message at the bottom blocked clicks on the timeline. A recording longer than the video was cut off.
+- `npm run test:linked`, `test:pace`, `test:vault`.
+
 ## 0.17.0 · 30 December 2026
 
 **Upload, choose, get the video**

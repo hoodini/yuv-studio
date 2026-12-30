@@ -63,11 +63,12 @@ export const FEATURES: FeatureGroup[] = [
       f('titles', '0.1.0', 'ready', w('כותרות וגופנים', 'Titles and fonts'), w('סגנונות כותרת מוכנים, כל גופן של Google, והעלאת גופן משלך.', 'Ready title looks, any Google font, and your own font files.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
       f('music', '0.11.0', 'ready', w('מוזיקה ואפקטים קוליים', 'Music and sound effects'), w('שיר מהמחשב, מוזיקה חינם, ואפקטים קצרים.', 'A song from the computer, free music, and short effects.'), w('לצד הסרטון: מוזיקה', 'Beside the video: Music'), { open: 'tool:sounds' }),
       f('media', '0.1.0', 'ready', w('הקבצים שלי', 'My files'), w('העלאת וידאו, תמונות ושירים, מהמחשב, מקישור או מ-Google Photos.', 'Upload video, photos and songs from the computer, a link or Google Photos.'), w('לצד הסרטון: הקבצים שלי', 'Beside the video: My files'), { open: 'tool:media', needs: w('Google Photos צריך חיבור חד-פעמי', 'Google Photos needs a one-time connection') }),
-      f('voice', '0.1.0', 'setup', w('קריינות', 'Narration'), w('הקראה של טקסט בקול שלך או בקול מהספרייה, או הקלטה עצמית עם טלפרומפטר.', 'Text read in your own voice or one from the library, or record yourself with a teleprompter.'), w('לצד הסרטון: קריינות', 'Beside the video: Narration'), { open: 'tool:voice', needs: w('חשבון Cartesia עם קרדיטים. הקלטה עצמית לא צריכה כלום', 'A Cartesia account with credits. Recording yourself needs nothing') }),
+      f('voice', '0.1.0', 'setup', w('קריינות', 'Narration'), w('הקראה של טקסט בקול שלך או בקול מהספרייה, או הקלטה עצמית עם מילים שמתקדמות לפי הקול שלך.', 'Text read in your own voice or one from the library, or record yourself with words that follow your voice.'), w('לצד הסרטון: קריינות', 'Beside the video: Narration'), { open: 'tool:voice', needs: w('חשבון Cartesia עם קרדיטים. הקלטה עצמית לא צריכה כלום', 'A Cartesia account with credits. Recording yourself needs nothing') }),
       f('stock', '0.4.0', 'ready', w('צילומים חינם', 'Free footage'), w('חיפוש תמונות ומוזיקה שמותר להשתמש בהם. וידאו דרך Pexels או Pixabay.', 'Search photos and music you may use. Video through Pexels or Pixabay.'), w('לצד הסרטון: צילומים חינם', 'Beside the video: Free footage'), { open: 'tool:stock', needs: w('לווידאו: מפתח חינמי של Pexels או Pixabay', 'For video: a free Pexels or Pixabay key') }),
       f('brand', '0.7.0', 'ready', w('לוגו ומיתוג', 'Logo and brand'), w('לוגו, צבעים, גופנים, פתיח וסגיר, לכל מותג בנפרד.', 'Logo, colours, fonts, intro and outro, for each brand.'), w('לצד הסרטון: לוגו ומיתוג', 'Beside the video: Logo and brand'), { open: 'tool:brand' }),
       f('smart', '0.7.0', 'ready', w('שיפורים', 'Auto fixes'), w('עריכה דרך הטקסט, הסרת "אה" ו"אממ", ניקוי קול, הסרת רקע בלי מסך ירוק, מעקב אחרי הפנים, וכותרות מאחורי הדובר.', 'Edit by text, remove "um", clean the voice, remove the background with no green screen, follow the face, and titles behind the speaker.'), w('לצד הסרטון: שיפורים', 'Beside the video: Auto fixes'), { open: 'tool:smart' }),
       f('full', '0.9.0', 'ready', w('עורך מלא', 'Full editor'), w('ציר זמן עם כל השכבות, תנועה, מעברים, צבע ומהירות. הכפתור מחליף בין פשוט למלא.', 'A timeline with every layer, motion, transitions, colour and speed. The button switches between simple and full.'), w('למעלה: עורך מלא', 'Top bar: Full editor'), { open: 'full' }),
+      f('clipboard', '0.18.0', 'ready', w('להעתיק, לגזור ולהדביק', 'Copy, cut and paste'), w('Ctrl+C, Ctrl+X ו-Ctrl+V, או קליק ימני. הכתוביות והצלילים שעל הקטע עוברים איתו. הכפתור "זזים יחד" מכבה את זה.', 'Ctrl+C, Ctrl+X and Ctrl+V, or a right click. The captions and sounds on the clip come along. The "Together" button turns that off.'), w('עורך מלא, בציר הזמן', 'Full editor, on the timeline'), { open: 'full' }),
       f('together', '0.15.0', 'ready', w('להזיז כמה דברים יחד', 'Move several things together'), w('Shift ולחיצה מוסיפים קליפים או נקודות תנועה לבחירה, גם משכבות שונות. גוררים אחד, וכולם זזים יחד. רווח שריק בכל השכבות נסגר בלחיצה.', 'Shift+click adds clips or keyframes to the selection, on any layer. Drag one and they all move. A gap that is empty on every layer closes with one click.'), w('עורך מלא, בציר הזמן. סגירת רווח: הכפתור שמעל הרווח', 'Full editor, on the timeline. Closing a gap: the button above it'), { open: 'full' }),
     ],
   },
@@ -118,6 +119,27 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.18.0',
+    date: '2026-12-30',
+    title: w('ציר זמן שעובד כמו שמצפים', 'A timeline that works the way you expect'),
+    added: [
+      w('Ctrl+C, Ctrl+X ו-Ctrl+V: מעתיקים או גוזרים קטע, הולכים לכל מקום ומדביקים. הכתוביות, הצלילים והכותרות שעליו עוברים איתו.', 'Ctrl+C, Ctrl+X and Ctrl+V: copy or cut a clip, go anywhere and paste. The captions, sounds and titles on it come along.'),
+      w('בוחרים כמה קטעים או כתוביות עם Ctrl או Shift ולחיצה, או בציור מסגרת על מקום ריק.', 'Pick several clips or captions with Ctrl or Shift and a click, or by drawing a box on an empty place.'),
+      w('בקליק ימני: להעתיק, לגזור, להדביק ולמחוק.', 'Right click: copy, cut, paste and delete.'),
+      w('בהקלטת קריינות המילים מתקדמות עם הקול שלך ומחכות כשאתה שותק. אפשר להאיץ, להאט ולעבור שורה.', 'When you record a narration the words move with your voice and wait when you are silent. You can speed up, slow down and skip a line.'),
+      w('מפתח מתוך כספת Infisical: הסטודיו מוצא, בודק שהוא עובד, ומחבר רק אחרי אישור.', 'A key from an Infisical vault: the studio finds it, checks that it works, and connects it only after you approve.'),
+    ],
+    better: [
+      w('ציר הזמן נגלל לבד כשגוררים לקצה, והקטעים האחרים זזים הצידה כבר בזמן הגרירה.', 'The timeline scrolls by itself when you drag to its edge, and the other clips move aside while you drag.'),
+      w('כפתור המיקרופון והכפתור שמתחיל הקלטה גדולים יותר, עם הסבר לפני הפעם הראשונה.', 'The microphone and the button that starts recording are bigger, with an explanation before the first time.'),
+      w('כשמפתח לא עובד כתוב של איזה שירות הוא, עם כפתור לדף שבו יוצרים חדש.', 'When a key does not work you are told whose it is, with a button to the page where a new one is made.'),
+    ],
+    fixed: [
+      w('הודעה קצרה למטה חסמה לחיצות על ציר הזמן.', 'A short message at the bottom blocked clicks on the timeline.'),
+      w('הקלטה ארוכה מהסרטון נקטעה.', 'A recording longer than the video was cut off.'),
+    ],
+  },
   {
     version: '0.17.0',
     date: '2026-12-30',

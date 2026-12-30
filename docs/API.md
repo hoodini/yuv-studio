@@ -175,6 +175,7 @@ These go through `POST /api/projects/:id/ops` like the others (they are not sepa
 | `reshape` | `width`, `height`, `mode?` | Change the frame shape and re-fit full-frame video and image clips: `fill` (default, crops) or `fit` |
 | `add_overlay` | `assetId`, `start?`, `duration?`, `blend?` | A new top video layer, the clip filling the frame, muted, `screen` by default |
 | `insert_clip` | `clipId`, `start`, `trackId?`, `ripple?`, `from?` | Puts a clip in at `start` and moves the clips from there on right to make room (inside another clip: before or after it) |
+| `copy_clips` | `clipIds`, `start`, `linked?` | Copies clips to another time with what sits on them; what is there makes room |
 | `set_speed` | `clipId`, `speed`, `ripple?` | Changes speed; slower pushes the clips after it right, faster pulls them in |
 | `detach_audio` | `clipId` | Puts a video clip's sound on an audio layer as its own clip and mutes the video clip |
 | `apply_layout` | `layout` (`single`, `stack`, `side`, `pip`) | Gives the top video layers the layout's slots and fits their clips in |

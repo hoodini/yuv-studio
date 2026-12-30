@@ -1,4 +1,5 @@
 import { ErrorNote } from './ErrorNote';
+import { VaultPick } from './VaultPick';
 import { AudioLines, Captions, Check, Copy, Mic, Play, Search, Settings2, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { actions } from '../actions';
@@ -34,8 +35,14 @@ function VoiceSettings({ settings, onSaved, L }: { settings: any; onSaved: (s: a
   };
   return (
     <div className="engine-box">
+      <VaultPick what="voice" onConnected={async () => (onSaved(await api.settings()), useStore.getState().notify(L('מחובר', 'Connected')))} />
       <label>
-        <span>{L('מפתח API של Cartesia', 'Cartesia API key')}</span>
+        <span>
+          {L('מפתח API של Cartesia', 'Cartesia API key')}{' '}
+          <a className="link-btn" href="https://play.cartesia.ai/keys" target="_blank" rel="noreferrer">
+            {L('לדף המפתחות', 'Open the keys page')}
+          </a>
+        </span>
         <input type="password" dir="ltr" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={v.hasKey ? `${L('שמור', 'saved')} ${v.keyHint}` : 'sk_car_…'} />
       </label>
       <label>

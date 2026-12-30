@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { useMe, useReady } from '../me';
 import { useStore } from '../store';
 import { ErrorNote } from './ErrorNote';
+import { VaultPick } from './VaultPick';
 
 type What = 'ai' | 'transcription';
 interface Provider {
@@ -18,6 +19,7 @@ interface Provider {
   keyUrl: string;
   hasKey: boolean;
 }
+
 const STT = [
   { id: 'groq', label: 'Groq', keyUrl: 'https://console.groq.com/keys' },
   { id: 'openai', label: 'OpenAI', keyUrl: 'https://platform.openai.com/api-keys' },
@@ -49,6 +51,11 @@ function SetupDialog({ what, onClose }: { what: What; onClose: () => void }) {
   const [key, setKey] = useState('');
   const [state, setState] = useState<'' | 'busy' | 'model' | 'done'>('');
   const [error, setError] = useState('');
+  const taken = async (p: string) => {
+    if (p) setProvider(p);
+    if (p && what === 'ai' && !list.find((x) => x.id === p)?.defaultModel) await pickModel();
+    else await done();
+  };
   useEffect(() => {
     if (what === 'ai')
       void fetch('/api/agent/settings')
@@ -73,6 +80,14 @@ function SetupDialog({ what, onClose }: { what: What; onClose: () => void }) {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || r.statusText);
     return d;
+  };
+  const pickModel = async () => {
+    const r = await fetch('/api/agent/models');
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || r.statusText);
+    setModels(d);
+    setModel(d[0] || '');
+    setState('model');
   };
   const connect = async () => {
     setError('');
@@ -132,6 +147,7 @@ function SetupDialog({ what, onClose }: { what: What; onClose: () => void }) {
         ) : (
           <>
             <p className="hint">{what === 'ai' ? L('ה-AI קורא את מה שנאמר בסרטון ומחליט איך לערוך. התשלום על השימוש הוא ישירות אצל השירות שתבחרו.', 'The AI reads what is said in the video and decides how to edit. Its use is paid directly to the service you choose.') : L('תמלול הופך את הדיבור לטקסט: ממנו נעשים הכתוביות והקליפים. השמע נשלח לשירות שתבחרו.', 'Transcription turns speech into text: captions and clips are made from it. The sound is sent to the service you choose.')}</p>
+            {state !== 'model' && <VaultPick what={what} onConnected={taken} />}
             <div className="setup-step">
               <b>{L('1. באיזה שירות?', '1. Which service?')}</b>
               <div className="chip-row wrap" role="radiogroup" aria-label={L('שירות', 'Service')}>

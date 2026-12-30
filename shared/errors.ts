@@ -2,6 +2,8 @@
 // that does it, and the raw text kept aside for whoever fixes the studio. Server errors are written for developers
 // and agents (they stay as they are for them); every screen passes them through here.
 
+import { type KeyPage, serviceIn } from './keys';
+
 /** The way out: connect the AI, connect transcription, choose a voice, or simply try again. */
 export type Fix = 'ai' | 'transcription' | 'voice' | 'retry';
 export interface Friendly {
@@ -9,6 +11,8 @@ export interface Friendly {
   fix?: Fix;
   /** The original text, when it says more than `text`. */
   details?: string;
+  /** A key was refused, or its credit ran out: the page of that service where it is fixed. */
+  page?: { label: string; url: string; kind: 'key' | 'credit' };
 }
 
 type Rule = [RegExp, string, string, Fix?];
@@ -51,6 +55,28 @@ const RULES: Rule[] = [
   [/ffmpeg|exited with code/i, 'עיבוד הסרטון נכשל. מנסים שוב; אם זה חוזר, הקובץ כנראה פגום.', 'Processing the video failed. Try again; if it repeats, the file is probably damaged.', 'retry'],
 ];
 
+const REFUSED = /(answered|error|status)\D{0,12}40[13]\b|rejected the api key|(invalid|incorrect).{0,14}(api.?key|x-api-key)|unauthori[sz]ed|authentication/i;
+const NO_CREDIT = /credit balance|insufficient|quota|payment required|\b402\b|out of credits?/i;
+const fixOf = (s: KeyPage, text: string): Fix | undefined => (s.id === 'cartesia' ? 'voice' : s.id === 'pexels' || s.id === 'pixabay' ? undefined : s.id === 'elevenlabs' || /whisper|scribe|transcri/i.test(text) ? 'transcription' : 'ai');
+
+/** A refused key or an empty account, when the text says whose: name the service, the key, and the page to go to. */
+function keyTrouble(text: string, he: boolean): Friendly | null {
+  const credit = NO_CREDIT.test(text);
+  if (!credit && !REFUSED.test(text)) return null;
+  const s = serviceIn(text);
+  if (!s) return null;
+  const end = text.match(/ending in (\S{4})/)?.[1];
+  const which = end ? (he ? ` (הסוף שלו: \u2068${end}\u2069)` : ` that ends in ${end}`) : '';
+  return {
+    text: credit
+      ? he ? `נגמר התקציב בחשבון של ${s.label}. מוסיפים יתרה שם, או מחברים שירות אחר.` : `The ${s.label} account has run out of credit. Top it up there, or connect another service.`
+      : he ? `המפתח של ${s.label} לא התקבל${which}. הוא שגוי, נמחק או פג. יוצרים שם מפתח חדש, מחברים אותו וממשיכים מאותו מקום.` : `${s.label} did not accept the key${which}: it is wrong, deleted or expired. Make a new one there and connect it, then carry on from here.`,
+    fix: fixOf(s, text),
+    details: text,
+    page: { label: s.label, url: credit ? s.billingUrl || s.keyUrl : s.keyUrl, kind: credit ? 'credit' : 'key' },
+  };
+}
+
 /** Text a person can read as it is: a sentence, without code, stack lines or parameter names. */
 const readable = (s: string) => s.length <= 180 && !/[\n{}<>`_]|https?:|\bat .*:\d+|\b(undefined|null|NaN|args|env|pip|API|JSON|status|errno)\b|[A-Z]{3,}_[A-Z]/.test(s) && /^[\p{L}"'\d]/u.test(s) && s.trim().includes(' ');
 
@@ -62,6 +88,10 @@ export function friendly(raw: unknown, he: boolean, member = false): Friendly {
   const text = String((raw as any)?.message ?? raw ?? '').replace(/^Error:\s*/, '').trim();
   const hebrew = /[\u0590-\u05ff]/.test(text);
   if (hebrew && text.length < 300 && !/\n\s+at /.test(text)) return { text };
+  if (!member) {
+    const k = keyTrouble(text, he);
+    if (k) return k;
+  }
   const hit = RULES.find(([re]) => re.test(text));
   if (!hit) {
     // A plain sentence is a good answer in the English interface; in Hebrew it goes under "details".

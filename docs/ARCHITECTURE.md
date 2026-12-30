@@ -405,6 +405,15 @@ flowchart TD
 | Static serving, dev mode through Vite middleware | `server/index.ts` |
 
 
+## The timeline's hands, the narrator's pace, and keys (0.18.0)
+
+| Part | File |
+|---|---|
+| What belongs to a piece of footage (captions, sounds, titles), and copying, moving and deleting it as one | `shared/linked.ts`, used by `shared/ops.ts` and `src/actions.ts` |
+| The reader's pace: moves with a voice, waits in silence, learns the speed | `src/pro/pace.ts`, `src/pro/VoiceOver.tsx` |
+| Every service that needs a key, and the page where its keys are made; an error that names one leads there | `shared/keys.ts`, `shared/errors.ts` |
+| Keys from Infisical. Listing asks for names only; a value is read on the server, sent only to its own service to be tested, and kept in memory. `data/vault.json` holds only the place of each chosen key. Owner only | `server/vault.ts`, `src/components/VaultPick.tsx` |
+
 ## Mobile mode and uploads (0.5.0)
 
 | Part | File |

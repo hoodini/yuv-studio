@@ -1,7 +1,8 @@
 import { moveTrack } from '../../shared/ops';
-import { AudioLines, Captions, Copy, Diamond, Eye, EyeOff, Film, FoldHorizontal, Gauge, Magnet, Plus, Redo2, Scissors, ScissorsLineDashed, Trash2, Type, Undo2, Unlink, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { AudioLines, Captions, ClipboardPaste, Copy, CopyPlus, Link2, Diamond, Eye, EyeOff, Film, FoldHorizontal, Gauge, Magnet, Plus, Redo2, Scissors, ScissorsLineDashed, SquareSplitHorizontal, Trash2, Type, Undo2, Unlink, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { addMediaClip, addTrack, closeGap, findClip, insertClip, moveClips, moveClipToNewTrack, moveKeyframes, placeClip, removeTrack, sharedGaps, trimClip, updateClip } from '../../shared/ops';
+import { addMediaClip, addTrack, closeGap, findClip, moveClipToNewTrack, moveKeyframes, removeTrack, sharedGaps, trimClip, updateClip } from '../../shared/ops';
+import { companions, moveLinked, withLinked } from '../../shared/linked';
 import type { Asset, Clip, Project, Track } from '../../shared/types';
 import { audioFades, clamp, clipEnd, projectDuration } from '../../shared/types';
 import { actions } from '../actions';
@@ -72,6 +73,8 @@ interface ClipProps {
   /** How the AI agent changed this clip, while its edits await review. */
   mark?: string;
   view: [number, number];
+  /** Where the clip is held while it is dragged, seconds (its place on the layer is already the settled one). */
+  held?: number;
   onDown: (e: React.PointerEvent, clip: Clip, mode: DragMode) => void;
   onMenu: (e: React.MouseEvent, clip: Clip) => void;
   /** The picked keyframes on this clip (seconds from the clip's start), if any. */
@@ -86,11 +89,11 @@ const followTransition = (clip: Clip, side: 'fadeIn' | 'fadeOut') => {
   if (clip[side] != null) useStore.getState().edit((p) => updateClip(p, clip.id, { [side]: null } as any));
 };
 
-const ClipView = memo(function ClipView({ clip, track, asset, projectId, zoom, selected, mark, view, onDown, onMenu, kfSel, onKfDown }: ClipProps) {
+const ClipView = memo(function ClipView({ clip, track, asset, projectId, zoom, selected, mark, view, held, onDown, onMenu, kfSel, onKfDown }: ClipProps) {
   const touched = useTouched(clip.id);
   const { isHe } = useT();
   const fadeTip = isHe ? 'עמעום הקול. לחיצה כפולה: לפי המעבר של הקליפ' : "Sound fade. Double-click: follow the clip's transition";
-  const left = clip.start * zoom;
+  const left = (held ?? clip.start) * zoom;
   const width = Math.max(4, clip.duration * zoom);
   const h = ROW_H[track.kind] - 8;
   const tiles: React.ReactNode[] = [];
@@ -111,7 +114,7 @@ const ClipView = memo(function ClipView({ clip, track, asset, projectId, zoom, s
   const volY = h * (1 - clamp(clip.volume, 0, 2) / 2);
   return (
     <div
-      className={`clip clip-${clip.type}${selected ? ' selected' : ''}${clip.muted ? ' is-muted' : ''}${mark ? ` rv-mark rv-mark-${mark}` : ''}${touched ? ' agent-touched' : ''}`}
+      className={`clip clip-${clip.type}${selected ? ' selected' : ''}${clip.muted ? ' is-muted' : ''}${mark ? ` rv-mark rv-mark-${mark}` : ''}${touched ? ' agent-touched' : ''}${held != null ? ' held' : ''}`}
       data-clip-id={clip.id}
       style={{ left, width, height: h }}
       onPointerDown={(e) => onDown(e, clip, 'move')}
@@ -148,8 +151,13 @@ const ClipView = memo(function ClipView({ clip, track, asset, projectId, zoom, s
           onPointerDown={(e) => onKfDown(e, clip, k.t)}
         />
       ))}
-      <span className="trim trim-start" onPointerDown={(e) => onDown(e, clip, 'start')} />
-      <span className="trim trim-end" onPointerDown={(e) => onDown(e, clip, 'end')} />
+      {/* On a sliver of a clip the edges would cover all of it, and nothing would be left to pick or drag it by. */}
+      {width >= 30 && (
+        <>
+          <span className="trim trim-start" onPointerDown={(e) => onDown(e, clip, 'start')} />
+          <span className="trim trim-end" onPointerDown={(e) => onDown(e, clip, 'end')} />
+        </>
+      )}
     </div>
   );
 });
@@ -178,6 +186,7 @@ export function Timeline() {
   }
   const zoom = useStore((s) => s.zoom);
   const ripple = useStore((s) => s.ripple);
+  const linked = useStore((s) => s.linked);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const { edit, checkpoint, select, set, undo, redo, notify } = useStore.getState();
@@ -234,14 +243,48 @@ export function Timeline() {
       if (clientY >= r.top && clientY < r.bottom) return row.dataset.track!;
     }
   };
-  const dragWindow = (move: (e: PointerEvent) => void, done?: () => void) => {
+  /** Where the pointer is on the timeline's own surface: it changes with the scroll too, not only with the hand. */
+  const surfaceX = (e: { clientX: number }) => e.clientX + scrollRef.current!.scrollLeft;
+  /**
+   * Follow the pointer until it is let go. Near an edge of the timeline (or past it) the timeline scrolls along, faster
+   * the further out the pointer is, and `move` runs again for the new place.
+   */
+  const dragWindow = (move: (e: PointerEvent) => void, done?: () => void, follow = true) => {
+    let last: PointerEvent | null = null;
+    let first: [number, number] | null = null;
+    let raf = 0;
+    let since = 0;
+    const roll = () => {
+      raf = requestAnimationFrame(roll);
+      const el = scrollRef.current;
+      if (!el || !last || !first || Math.abs(last.clientX - first[0]) + Math.abs(last.clientY - first[1]) < 5) return;
+      const r = el.getBoundingClientRect();
+      const pull = (v: number, a: number, b: number, zone: number) => (v < a + zone ? -Math.min(1.6, (a + zone - v) / zone) : v > b - zone ? Math.min(1.6, (v - b + zone) / zone) : 0);
+      const px = pull(last.clientX, r.left, r.right, Math.min(80, r.width / 5));
+      const py = r.height < el.scrollHeight ? pull(last.clientY, r.top + 24, r.bottom, 22) : 0;
+      since = px ? since + 1 : 0;
+      const x0 = el.scrollLeft;
+      const y0 = el.scrollTop;
+      if (px) el.scrollLeft += px * 16 * Math.min(3, 1 + since / 60);
+      if (py) el.scrollTop += py * 6;
+      if (el.scrollLeft !== x0 || el.scrollTop !== y0) move(last);
+    };
+    const onMove = (e: PointerEvent) => {
+      first ??= [e.clientX - e.movementX, e.clientY - e.movementY];
+      last = e;
+      move(e);
+    };
     const up = () => {
-      window.removeEventListener('pointermove', move);
+      cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       done?.();
     };
-    window.addEventListener('pointermove', move);
+    if (follow) raf = requestAnimationFrame(roll);
+    window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
 
   const scrub = (e: React.PointerEvent) => {
@@ -249,6 +292,41 @@ export function Timeline() {
     playback.pause();
     playback.seek(timeAt(e.clientX));
     dragWindow((ev) => playback.seek(timeAt(ev.clientX)));
+  };
+
+  /** On an empty part of the timeline: a click moves the playhead there, a drag draws a box around clips to pick them. */
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const onEmptyDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const el = scrollRef.current!;
+    const top = () => el.getBoundingClientRect().top - el.scrollTop;
+    const x0 = surfaceX(e);
+    const y0 = e.clientY - top();
+    const keep = e.shiftKey || e.ctrlKey || e.metaKey ? useStore.getState().selection : [];
+    const at = timeAt(e.clientX);
+    const edge = el.getBoundingClientRect().left;
+    let drawn = false;
+    dragWindow(
+      (ev) => {
+        const x1 = surfaceX(ev);
+        const y1 = ev.clientY - top();
+        if (!drawn && Math.abs(x1 - x0) < 4 && Math.abs(y1 - y0) < 4) return;
+        drawn = true;
+        const b = { x: Math.max(0, Math.min(x0, x1) - edge), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+        setBox(b);
+        const rows = [...el.querySelectorAll<HTMLElement>('[data-track]')].filter((r) => r.offsetTop < b.y + b.h && r.offsetTop + r.offsetHeight > b.y).map((r) => r.dataset.track);
+        const hit = project.tracks.filter((tr) => rows.includes(tr.id)).flatMap((tr) => tr.clips.filter((c) => c.start * zoom < b.x + b.w && clipEnd(c) * zoom > b.x).map((c) => c.id));
+        select([...new Set([...keep, ...hit])]);
+      },
+      () => {
+        setBox(null);
+        if (drawn) return;
+        playback.pause();
+        playback.seek(at);
+        select(keep);
+      },
+    );
   };
 
   /** Edges of other clips and the playhead pull a dragged clip to them. */
@@ -284,6 +362,7 @@ export function Timeline() {
         if (index !== from) edit((p) => void moveTrack(p, trackId, index), true);
       },
       () => setDragTrack(''),
+      false,
     );
   };
 
@@ -292,26 +371,32 @@ export function Timeline() {
     where: 'above' | 'below';
     kind: string;
   } | null>(null);
-  /** Where a dragged clip will go in when it is let go: the clips from there on move right. */
-  const [insertAt, setInsertAt] = useState<{ trackId: string; at: number } | null>(null);
-  /** Several clips picked: they move together, by the same time, wherever they are. A click without a drag calls `click`. */
-  const dragMany = (e: React.PointerEvent, clip: Clip, ids: string[], click: () => void) => {
+  /** The clips in the hand, and where they are held. The project already shows where everything will be on letting go. */
+  const [held, setHeld] = useState<Map<string, number> | null>(null);
+  /** Drag one clip or many. The others make room while it moves: letting go changes nothing more. */
+  const dragClips = (e: React.PointerEvent, clip: Clip, ids: string[], click: () => void) => {
+    const orig = useStore.getState().project!;
     const picked = ids.flatMap((id) => {
-      const f = findClip(project, id);
+      const f = findClip(orig, id);
       return f ? [{ clip: f.clip, trackId: f.track.id }] : [];
     });
+    if (!picked.length) return;
+    const link = useStore.getState().linked;
+    const close = useStore.getState().ripple;
+    const withThem = link ? companions(orig, ids).map((id) => findClip(orig, id)!.clip) : [];
     const first = Math.min(...picked.map((x) => x.clip.start));
     const oneLayer = picked.every((x) => x.trackId === picked[0].trackId);
     const kind = clip.type === 'image' ? 'video' : clip.type;
-    const pts = snapPoints(ids);
-    const x0 = e.clientX;
+    const pts = snapPoints([...ids, ...withThem.map((c) => c.id)]);
+    const x0 = surfaceX(e);
     const y0 = e.clientY;
     let started = false;
+    let where: 'above' | 'below' | null = null;
     let by = 0;
-    let trackId: string | undefined;
+    let settled = '';
     dragWindow(
       (ev) => {
-        const dx = ev.clientX - x0;
+        const dx = surfaceX(ev) - x0;
         if (!started && Math.abs(dx) < 3 && Math.abs(ev.clientY - y0) < 3) return;
         if (!started) ((started = true), checkpoint(), set({ selectedKf: null, selectedKfs: [] }));
         // Any edge of any of them can catch: the closest one wins.
@@ -324,61 +409,56 @@ export function Timeline() {
             else if (pts.includes(v)) pull = 0;
           }
         by = Math.max(-first, want + (pull === Infinity ? 0 : pull));
+        // Past the top or bottom of the layers of this kind: a new layer, for one clip.
+        const rows = picked.length === 1 ? [...scrollRef.current!.querySelectorAll<HTMLElement>(`.tl-row-${kind === 'video' || kind === 'audio' ? kind : '__none'}`)] : [];
+        const top = rows[0]?.getBoundingClientRect();
+        const bottom = rows[rows.length - 1]?.getBoundingClientRect();
+        const next = !top || !bottom ? null : ev.clientY < top.top - 4 ? 'above' : ev.clientY > bottom.bottom + 4 ? 'below' : null;
+        if (next !== where) ((where = next), setNewLayer(next ? { where: next, kind } : null));
         // Clips from one layer can go to another; clips from several layers keep theirs.
-        const over = oneLayer ? project.tracks.find((tr) => tr.id === trackAt(ev.clientY)) : undefined;
-        trackId = over?.kind === kind ? over.id : undefined;
-        edit((p) => picked.forEach((x) => placeClip(p, x.clip.id, x.clip.start + by, trackId ?? x.trackId)), true);
-        const lead = picked.find((x) => x.clip.start === first)!;
-        const row = project.tracks.find((tr) => tr.id === (trackId ?? lead.trackId))!;
-        // The edge that leads the way decides where they go in, as in moveClips.
-        const changed = !!trackId && trackId !== lead.trackId;
-        const at = by > 0 && !changed ? by + Math.max(...picked.filter((x) => x.trackId === lead.trackId).map((x) => clipEnd(x.clip))) : first + by;
-        const hit = row.clips.find((c) => !ids.includes(c.id) && at > c.start && at < clipEnd(c));
-        setInsertAt(hit ? { trackId: row.id, at: at < hit.start + hit.duration / 2 ? hit.start : clipEnd(hit) } : null);
+        const over = oneLayer && !where ? orig.tracks.find((tr) => tr.id === trackAt(ev.clientY)) : undefined;
+        const trackId = over?.kind === kind && over.id !== picked[0].trackId ? over.id : undefined;
+        setHeld(new Map([...picked.map((x) => x.clip), ...withThem].map((c) => [c.id, Math.max(0, c.start + by)])));
+        const key = `${where} ${trackId} ${Math.round(by * orig.fps)}`;
+        if (key === settled) return;
+        settled = key;
+        // Always from how things were before the drag, so what moved aside comes back when the clip moves on.
+        edit((p) => void (where || moveLinked(p, ids, by, { trackId, ripple: close, link })), true, orig);
       },
       () => {
-        setInsertAt(null);
+        setHeld(null);
+        setNewLayer(null);
         if (!started) return click();
-        edit((p) => {
-          // Settle from where they were before the drag, so what they left behind is known.
-          for (const x of picked) {
-            if (!findClip(p, x.clip.id)) return;
-            placeClip(p, x.clip.id, x.clip.start, x.trackId);
-            findClip(p, x.clip.id)!.clip.transform = { ...x.clip.transform };
-          }
-          moveClips(p, ids, by, { trackId, ripple: useStore.getState().ripple });
-        }, true);
+        if (where) edit((p) => withLinked(p, link, () => void moveClipToNewTrack(p, clip.id, where!, Math.max(0, clip.start + by))), true, orig);
       },
     );
   };
   const onClipDown = (e: React.PointerEvent, clip: Clip, mode: DragMode) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    const add = e.shiftKey || e.ctrlKey || e.metaKey;
+    const picks = useStore.getState().selection;
+    const had = picks.includes(clip.id);
+    // Ctrl or Shift with a click adds a clip to what is picked, or takes it out, wherever on the clip it lands.
+    const toggle = () => select(had ? picks.filter((id) => id !== clip.id) : [...picks, clip.id]);
     if (mode === 'move') {
-      const add = e.shiftKey || e.ctrlKey || e.metaKey;
-      const had = selection.includes(clip.id);
-      const ids = had ? selection : add ? [...selection, clip.id] : [clip.id];
+      const ids = had ? picks : add ? [...picks, clip.id] : [clip.id];
       select(ids);
-      // Letting go without a drag: a click picks only this one, and with Shift takes it out of the group.
-      if (ids.length > 1) return dragMany(e, clip, ids, () => (add ? had && select(ids.filter((id) => id !== clip.id)) : select([clip.id])));
-    } else select([clip.id]);
-    const x0 = e.clientX;
+      return dragClips(e, clip, ids, () => (add ? toggle() : select([clip.id])));
+    }
+    if (!add) select([clip.id]);
+    const x0 = surfaceX(e);
     const y0 = e.clientY;
     const pts = snapPoints([clip.id]);
     let started = false;
-    let where: 'above' | 'below' | null = null;
-    let lastStart = clip.start;
-    let ins: { trackId: string; at: number } | null = null;
-    const kind = clip.type === 'image' ? 'video' : clip.type;
     const fromTrack = project.tracks.find((tr) => tr.clips.some((c) => c.id === clip.id))!;
-    const from = { trackId: fromTrack.id, start: clip.start };
     const [fin0, fout0] = audioFades(clip);
     const rowH = ROW_H[fromTrack.kind] - 8;
     dragWindow(
       (ev) => {
-        const dx = ev.clientX - x0;
+        const dx = surfaceX(ev) - x0;
         if (!started && Math.abs(dx) < 3 && Math.abs(ev.clientY - y0) < 3) return;
-        if (!started) ((started = true), checkpoint());
+        if (!started) ((started = true), checkpoint(), select([clip.id]));
         const dt = dx / zoom;
         if (mode === 'fadeIn' || mode === 'fadeOut') {
           const v = clamp(mode === 'fadeIn' ? fin0 + dt : fout0 - dt, 0, Math.min(10, clip.duration / 2));
@@ -395,42 +475,10 @@ export function Timeline() {
           edit((p) => updateClip(p, clip.id, { volume: Math.round(v * 100) / 100 }), true);
           return;
         }
-        if (mode === 'move') {
-          let start = snap(clip.start + dt, pts);
-          const endSnap = snap(clip.start + dt + clip.duration, pts);
-          if (endSnap !== clip.start + dt + clip.duration && start === clip.start + dt) start = endSnap - clip.duration;
-          // Past the top or bottom of the layers of this kind: a new layer, made when the clip is let go.
-          const rows = [...scrollRef.current!.querySelectorAll<HTMLElement>(`.tl-row-${kind === 'video' || kind === 'audio' ? kind : '__none'}`)];
-          const first = rows[0]?.getBoundingClientRect();
-          const last = rows[rows.length - 1]?.getBoundingClientRect();
-          const next = !first || !last ? null : ev.clientY < first.top + 6 ? 'above' : ev.clientY > last.bottom - 6 ? 'below' : null;
-          if (next !== where) ((where = next), setNewLayer(next ? { where: next, kind } : null));
-          lastStart = Math.max(0, start);
-          const trackId = where ? undefined : trackAt(ev.clientY);
-          edit((p) => placeClip(p, clip.id, lastStart, trackId), true);
-          // The insertion point: inside another clip, before it (first half) or after it (second half).
-          const target = useStore.getState().project!.tracks.find((tr) => tr.id === trackId);
-          if (!where && target && target.kind === kind) {
-            const pt = timeAt(ev.clientX);
-            const hit = target.clips.find((c) => c.id !== clip.id && pt > c.start && pt < clipEnd(c));
-            const at = hit ? (pt < hit.start + hit.duration / 2 ? hit.start : clipEnd(hit)) : lastStart;
-            ins = { trackId: target.id, at };
-          } else ins = null;
-          setInsertAt(ins);
-        } else {
-          const time = snap(mode === 'start' ? clip.start + dt : clipEnd(clip) + dt, pts);
-          edit((p) => trimClip(p, clip.id, mode, time, mode === 'end' && ev.shiftKey), true);
-        }
+        const time = snap(mode === 'start' ? clip.start + dt : clipEnd(clip) + dt, pts);
+        edit((p) => trimClip(p, clip.id, mode, time, mode === 'end' && ev.shiftKey), true);
       },
-      () => {
-        if (where) edit((p) => void moveClipToNewTrack(p, clip.id, where!, lastStart), true);
-        else if (started && mode === 'move' && ins) {
-          const to = ins;
-          edit((p) => void insertClip(p, clip.id, to.at, { trackId: to.trackId, ripple: useStore.getState().ripple, from }), true);
-        }
-        setNewLayer(null);
-        setInsertAt(null);
-      },
+      () => void (!started && add && toggle()),
     );
   };
 
@@ -454,12 +502,12 @@ export function Timeline() {
     pick(list, me);
     playback.pause();
     playback.seek(me.time);
-    const x0 = e.clientX;
+    const x0 = surfaceX(e);
     let started = false;
     let moved = 0;
     dragWindow(
       (ev) => {
-        const dx = ev.clientX - x0;
+        const dx = surfaceX(ev) - x0;
         if (!started && Math.abs(dx) < 3) return;
         if (!started) ((started = true), checkpoint());
         const want = Math.round((dx / zoom) * fps) / fps;
@@ -481,12 +529,18 @@ export function Timeline() {
 
   const gaps = useMemo(() => sharedGaps(project), [project]);
 
-  const [menu, setMenu] = useState<{ x: number; y: number; clipId: string } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; clipId?: string; time?: number } | null>(null);
   const onMenu = (e: React.MouseEvent, clip: Clip) => {
     e.preventDefault();
     e.stopPropagation();
-    select([clip.id]);
-    setMenu({ x: Math.min(e.clientX, innerWidth - 250), y: Math.min(e.clientY, innerHeight - 330), clipId: clip.id });
+    // On one of several picked clips the menu is for all of them.
+    if (!useStore.getState().selection.includes(clip.id)) select([clip.id]);
+    setMenu({ x: Math.min(e.clientX, innerWidth - 250), y: Math.max(8, Math.min(e.clientY, innerHeight - 440)), clipId: clip.id });
+  };
+  /** On an empty place: paste right there. */
+  const onEmptyMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMenu({ x: Math.min(e.clientX, innerWidth - 250), y: Math.min(e.clientY, innerHeight - 70), time: timeAt(e.clientX) });
   };
   useEffect(() => {
     if (!menu) return;
@@ -552,11 +606,12 @@ export function Timeline() {
   const hasRange = project.markIn != null && project.markOut != null;
   const sel = selection.length === 1 ? project.tracks.flatMap((tr) => tr.clips).find((c) => c.id === selection[0]) : undefined;
   const selAsset = sel && project.assets.find((a) => a.id === sel.assetId);
+  const many = selection.length > 1;
   const menuClip = menu && project.tracks.flatMap((tr) => tr.clips).find((c) => c.id === menu.clipId);
   const menuAsset = menuClip && project.assets.find((a) => a.id === menuClip.assetId);
   const act = (fn: () => void) => () => (fn(), setMenu(null));
-  const Tool = ({ icon: Icon, text, onClick, disabled, active, kbd }: any) => (
-    <button className={`tool${active ? ' active' : ''}`} onClick={onClick} disabled={disabled} title={kbd ? `${text} (${kbd})` : text}>
+  const Tool = ({ icon: Icon, text, onClick, disabled, active, kbd, hint }: any) => (
+    <button className={`tool${active ? ' active' : ''}`} onClick={onClick} disabled={disabled} aria-pressed={active == null ? undefined : !!active} title={hint || (kbd ? `${text} (${kbd})` : text)}>
       <Icon size={17} />
       <span>{text}</span>
     </button>
@@ -564,17 +619,38 @@ export function Timeline() {
 
   return (
     <section className="timeline">
+      {menu && !menu.clipId && (
+        <div className="ctx-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+          <button role="menuitem" disabled={!actions.canPaste()} onClick={act(() => actions.paste(menu.time))}>
+            <ClipboardPaste size={14} /> {t('pasteHere')} <kbd>Ctrl+V</kbd>
+          </button>
+        </div>
+      )}
       {menu && menuClip && (
         <div className="ctx-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
-          <button role="menuitem" onClick={act(actions.split)}>
-            <Scissors size={14} /> {t('split')} <kbd>S</kbd>
+          {many && <p className="ctx-count">{t('nPicked', { n: selection.length })}</p>}
+          <button role="menuitem" onClick={act(actions.copy)}>
+            <Copy size={14} /> {t('copy')} <kbd>Ctrl+C</kbd>
           </button>
-          {menuClip.type !== 'audio' && menuClip.type !== 'caption' && (
+          <button role="menuitem" onClick={act(actions.cut)}>
+            <Scissors size={14} /> {t('cutClip')} <kbd>Ctrl+X</kbd>
+          </button>
+          <button role="menuitem" disabled={!actions.canPaste()} onClick={act(() => actions.paste())}>
+            <ClipboardPaste size={14} /> {t('paste')} <kbd>Ctrl+V</kbd>
+          </button>
+          <button role="menuitem" className="danger" onClick={act(actions.remove)}>
+            <Trash2 size={14} /> {t('delete')} <kbd>Del</kbd>
+          </button>
+          <hr />
+          <button role="menuitem" onClick={act(actions.split)}>
+            <SquareSplitHorizontal size={14} /> {t('split')} <kbd>S</kbd>
+          </button>
+          {!many && menuClip.type !== 'audio' && menuClip.type !== 'caption' && (
             <button role="menuitem" onClick={act(actions.toggleKeyframe)}>
               <Diamond size={14} /> {t('keyframe')} <kbd>K</kbd>
             </button>
           )}
-          {(menuClip.type === 'video' || menuClip.type === 'audio') && (
+          {!many && (menuClip.type === 'video' || menuClip.type === 'audio') && (
             <div className="ctx-speed">
               <span>
                 <Gauge size={14} /> {t('speed')}
@@ -589,21 +665,18 @@ export function Timeline() {
               </div>
             </div>
           )}
-          {menuClip.type === 'video' && menuAsset?.hasAudio && !menuClip.muted && (
+          {!many && menuClip.type === 'video' && menuAsset?.hasAudio && !menuClip.muted && (
             <button role="menuitem" onClick={act(actions.detachAudio)}>
               <Unlink size={14} /> {t('detachAudio')}
             </button>
           )}
-          {(menuClip.type === 'video' || menuClip.type === 'audio') && (
+          {!many && (menuClip.type === 'video' || menuClip.type === 'audio') && (
             <button role="menuitem" onClick={act(() => edit((p) => updateClip(p, menuClip.id, { muted: !menuClip.muted })))}>
               {menuClip.muted ? <Volume2 size={14} /> : <VolumeX size={14} />} {menuClip.muted ? t('unmute') : t('mute')}
             </button>
           )}
           <button role="menuitem" onClick={act(actions.duplicate)}>
-            <Copy size={14} /> {t('duplicate')} <kbd>Ctrl+D</kbd>
-          </button>
-          <button role="menuitem" className="danger" onClick={act(actions.remove)}>
-            <Trash2 size={14} /> {t('delete')} <kbd>Del</kbd>
+            <CopyPlus size={14} /> {t('duplicate')} <kbd>Ctrl+D</kbd>
           </button>
         </div>
       )}
@@ -615,8 +688,9 @@ export function Timeline() {
         <div className="tool-group">
           <Tool icon={Scissors} text={t('split')} onClick={actions.split} kbd="S" />
           <Tool icon={Trash2} text={t('delete')} onClick={actions.remove} disabled={!selection.length} kbd="Del" />
-          <Tool icon={Copy} text={t('duplicate')} onClick={actions.duplicate} disabled={selection.length !== 1} kbd="Ctrl+D" />
+          <Tool icon={CopyPlus} text={t('duplicate')} onClick={actions.duplicate} disabled={!selection.length} kbd="Ctrl+D" />
           <Tool icon={Magnet} text={t('ripple')} onClick={() => set({ ripple: !ripple })} active={ripple} />
+          <Tool icon={Link2} text={t('linked')} onClick={actions.toggleLinked} active={linked} hint={t('linkedHint')} />
         </div>
         <div className="tool-group">
           <Tool icon={() => <b className="mark-ico">[</b>} text={t('markIn')} onClick={() => actions.mark('in')} kbd="I / [" />
@@ -702,7 +776,7 @@ export function Timeline() {
           })}
         </div>
         <div className="tl-scroll" ref={scrollRef} onScroll={updateView} onWheel={onWheel} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
-          <div className="tl-content" style={{ width: contentW }}>
+          <div className={`tl-content${held ? ' dragging' : ''}`} style={{ width: contentW }} onPointerDown={(e) => e.target === e.currentTarget && onEmptyDown(e)} onContextMenu={onEmptyMenu}>
             <div className="tl-ruler" onPointerDown={scrub}>
               {ticks.map((s) => (
                 <span key={s} className="tick" style={{ left: s * zoom }}>
@@ -730,7 +804,7 @@ export function Timeline() {
                   data-track={track.id}
                   className={`tl-row tl-row-${track.kind}${track.hidden ? ' is-hidden' : ''}${track.muted ? ' is-muted' : ''}`}
                   style={{ height: ROW_H[track.kind] }}
-                  onPointerDown={(e) => (scrub(e), select([]))}
+                  onPointerDown={onEmptyDown}
                 >
                   {drop && (
                     <div className={`tl-newlayer tl-newlayer-${drop}`}>
@@ -738,7 +812,7 @@ export function Timeline() {
                     </div>
                   )}
                   {track.clips.map((clip) =>
-                    clipEnd(clip) * zoom < view[0] || clip.start * zoom > view[1] ? null : (
+                    !held?.has(clip.id) && (clipEnd(clip) * zoom < view[0] || clip.start * zoom > view[1]) ? null : (
                       <ClipView
                         key={clip.id}
                         clip={clip}
@@ -749,6 +823,7 @@ export function Timeline() {
                         selected={selection.includes(clip.id)}
                         mark={marks.get(clip.id)}
                         view={view}
+                        held={held?.get(clip.id)}
                         onDown={onClipDown}
                         onMenu={onMenu}
                         kfSel={picks.some((k) => k.clipId === clip.id) ? picks.filter((k) => k.clipId === clip.id).map((k) => k.time - clip.start) : undefined}
@@ -756,7 +831,8 @@ export function Timeline() {
                       />
                     ),
                   )}
-                  {insertAt?.trackId === track.id && <i className="tl-insert" style={{ left: insertAt.at * zoom }} aria-hidden />}
+                  {/* The place that opened for what is in the hand. */}
+                  {held && track.clips.filter((c) => held.has(c.id)).map((c) => <i key={c.id} className="tl-place" style={{ left: c.start * zoom, width: Math.max(4, c.duration * zoom), height: ROW_H[track.kind] - 8 }} aria-hidden />)}
                   {ghosts.get(track.id)?.map((g) => (
                     <i
                       key={g.id}
@@ -803,6 +879,7 @@ export function Timeline() {
                 )}
               </div>
             )}
+            {box && <i className="tl-box" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} aria-hidden />}
             <div className="playhead" ref={headRef}>
               <i />
             </div>

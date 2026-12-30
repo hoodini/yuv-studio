@@ -1868,6 +1868,12 @@ html[lang='en'] .dialog h2 {
   font-weight: 700;
   box-shadow: var(--shadow);
   max-width: min(720px, 90vw);
+  /* It floats over the timeline: a click goes through to what is under it. */
+  pointer-events: none;
+}
+.toast button,
+.toast a {
+  pointer-events: auto;
 }
 @media (max-width: 1180px) {
   .workspace {
@@ -6322,4 +6328,100 @@ details.path summary {
   font-weight: 700;
   font-size: calc(17px * var(--ts, 1));
   box-shadow: 0 0 0 3px var(--violet), 0 14px 44px rgba(0, 0, 0, 0.6);
+}
+
+/* ---- dragging on the timeline: the clip stays in the hand, the others slide aside, its place is marked ---- */
+.tl-content.dragging .clip:not(.held) {
+  transition: left 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.clip.held {
+  z-index: 9;
+  cursor: grabbing;
+  opacity: 0.88;
+  box-shadow: inset 0 0 0 2px var(--cyan-2), 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+.tl-place {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  border-radius: 10px;
+  border: 1.5px dashed var(--cyan-2);
+  background: rgba(var(--c1), 0.12);
+  pointer-events: none;
+}
+.tl-box {
+  position: absolute;
+  z-index: 10;
+  border: 1.5px solid var(--cyan-2);
+  border-radius: 4px;
+  background: rgba(var(--c1), 0.14);
+  pointer-events: none;
+}
+.ctx-menu > button:disabled {
+  opacity: 0.45;
+}
+.ctx-menu > hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+  width: 100%;
+}
+.ctx-count {
+  margin: 0;
+  padding: 6px 10px 4px;
+  font-size: calc(13px * var(--ts, 1));
+  color: var(--muted);
+}
+.cap-row.picked {
+  box-shadow: inset 0 0 0 1.5px var(--cyan-2);
+  border-radius: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-content.dragging .clip:not(.held) {
+    transition: none;
+  }
+}
+
+/* keys from the vault */
+.setup-vault {
+  display: grid;
+  gap: 10px;
+}
+.setup-vault ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.setup-vault li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(var(--w), 0.06);
+}
+.setup-vault li > span {
+  display: grid;
+  min-width: 0;
+}
+.setup-vault li small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.setup-vault li .pill {
+  flex: none;
+}
+.setup-vault li em {
+  flex: none;
+  font-style: normal;
+  color: var(--muted);
+}
+.setup-or {
+  margin: 4px 0 0;
+  text-align: center;
+  color: var(--muted);
 }

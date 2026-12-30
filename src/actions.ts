@@ -1,5 +1,6 @@
 // Editing commands shared by the toolbar buttons and the keyboard shortcuts.
-import { addMediaClip, addTextClip, cutRange, deleteClips, detachAudio, duplicateClip, removeKeyframes, setClipSpeed, setKeyframe, splitAt } from '../shared/ops';
+import { type Fragment, baseTrack, copyClips, deleteLinked, pasteClips } from '../shared/linked';
+import { addMediaClip, addTextClip, cutRange, detachAudio, duplicateClip, findClip, removeKeyframes, setClipSpeed, setKeyframe, splitAt } from '../shared/ops';
 import type { Clip, Track } from '../shared/types';
 import { clipEnd, projectDuration } from '../shared/types';
 import { friendly } from '../shared/errors';
@@ -43,6 +44,10 @@ export function guardLeave() {
 /** A subtitle file, by its name: SubRip or WebVTT. */
 export const isSubtitleFile = (f: File) => /\.(srt|vtt)$/i.test(f.name);
 
+/** What was copied. It outlives the project it came from: a title or a caption can be pasted in another one. */
+let copied: Fragment | null = null;
+const he = () => S().lang === 'he';
+
 export const actions = {
   /** The stage and its controls on the whole screen, or back. */
   toggleFullscreen() {
@@ -71,17 +76,66 @@ export const actions = {
     edit((p) => void splitAt(p, t, ids.length ? ids : undefined));
   },
   remove() {
-    const { selection, ripple, edit, select } = S();
+    const { selection, ripple, linked, edit, select } = S();
     if (!selection.length) return;
-    edit((p) => deleteClips(p, selection, ripple));
+    edit((p) => deleteLinked(p, selection, { ripple, link: linked }));
     select([]);
   },
+  canPaste: () => !!copied?.pieces.length,
+  copy(): boolean {
+    const { selection, project, linked, notify } = S();
+    if (!project || !selection.length) return false;
+    const f = copyClips(project, selection, { link: linked });
+    if (!f.pieces.length) return false;
+    copied = f;
+    const more = f.pieces.length - selection.length;
+    notify(more > 0 ? (he() ? `הועתק, עם ${more} כתוביות ופריטים שיושבים עליו. Ctrl+V מדביק בסמן` : `Copied, with ${more} captions and items that sit on it. Ctrl+V pastes at the playhead`) : he() ? 'הועתק. Ctrl+V מדביק בסמן' : 'Copied. Ctrl+V pastes at the playhead');
+    return true;
+  },
+  cut() {
+    if (actions.copy()) actions.remove();
+  },
+  /** Paste at the playhead, or at a time. */
+  paste(at?: number) {
+    const { edit, select, linked, notify } = S();
+    if (!copied) return void notify(he() ? 'עוד לא הועתק כלום. בוחרים קטע ולוחצים Ctrl+C' : 'Nothing was copied yet. Pick a clip and press Ctrl+C');
+    const t = at ?? playback.time;
+    let ids: string[] = [];
+    // Footage goes in where the playhead is, and the playhead goes on to its end: another Ctrl+V continues from there.
+    try {
+      const f = copied;
+      edit((p) => void (ids = pasteClips(p, f, t, { link: linked })));
+    } catch (e: any) {
+      return void notify(String(e.message || e));
+    }
+    const p = S().project!;
+    const made = ids.flatMap((id) => findClip(p, id)?.clip || []);
+    // What sits on the footage goes with it anyway: only the footage itself is picked.
+    select(copied.footage && linked ? ids.filter((id) => baseTrack(p)?.clips.some((c) => c.id === id)) : ids);
+    if (made.length) (playback.pause(), playback.seek(Math.min(...made.map((c) => c.start)) + copied.duration));
+  },
   duplicate() {
-    const { selection, edit, select } = S();
-    if (selection.length !== 1) return;
-    let id = '';
-    edit((p) => void (id = duplicateClip(p, selection[0]).id));
-    if (id) select([id]);
+    const { selection, project, linked, edit, select } = S();
+    if (!project || !selection.length) return;
+    const f = copyClips(project, selection, { link: linked });
+    let ids: string[] = [];
+    if (selection.length === 1 && !f.footage) edit((p) => void (ids = [duplicateClip(p, selection[0]).id]));
+    else {
+      const end = Math.max(...selection.flatMap((id) => findClip(project, id)?.clip || []).map(clipEnd));
+      edit((p) => void (ids = pasteClips(p, f, end, { link: linked })));
+    }
+    const now = S().project!;
+    select(f.footage && linked ? ids.filter((id) => baseTrack(now)?.clips.some((c) => c.id === id)) : ids);
+  },
+  selectAll() {
+    const { project, select } = S();
+    if (project) select(project.tracks.flatMap((t) => t.clips.map((c) => c.id)));
+  },
+  toggleLinked() {
+    const linked = !S().linked;
+    localStorage.setItem('studio.linked', linked ? '1' : '0');
+    S().set({ linked });
+    S().notify(linked ? (he() ? 'כתוביות, צלילים וכותרות זזים יחד עם קטע הווידאו שמתחתם' : 'Captions, sounds and titles move with the footage under them') : he() ? 'כל שכבה זזה לבד' : 'Each layer moves on its own');
   },
   mark(which: 'in' | 'out') {
     const t = playback.time;
@@ -355,6 +409,12 @@ export function installShortcuts() {
     else if (ctrl && c === 'KeyZ') e.shiftKey ? S().redo() : S().undo();
     else if (ctrl && c === 'KeyY') S().redo();
     else if (ctrl && c === 'KeyD') actions.duplicate();
+    // Text marked on the page is what Ctrl+C is for then.
+    else if (ctrl && c === 'KeyC') {
+      if (String(getSelection() || '').trim() || !actions.copy()) return;
+    } else if (ctrl && c === 'KeyX') actions.cut();
+    else if (ctrl && c === 'KeyV') actions.paste();
+    else if (ctrl && c === 'KeyA') actions.selectAll();
     else if (e.code === 'KeyS' && !ctrl) actions.split();
     else if (e.key === 'Delete' || e.key === 'Backspace') actions.removeSelectedKeyframe() || actions.remove();
     else if (c === 'KeyF' && !ctrl) actions.toggleFullscreen();
