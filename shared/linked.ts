@@ -4,13 +4,22 @@
 import { uid } from './types';
 import type { Clip, Project, Track } from './types';
 import { clipEnd } from './types';
-import { addTrack, deleteClips, findClip, insertClip, moveClips, slice, splitClip } from './ops';
+import { addTrack, deleteClips, findClip, insertClip, moveClips, slice, sourceLimit, splitClip, trimClip } from './ops';
 
 const EPS = 1e-3;
 const MUSIC = /music|מוזיק|מוסיק|soundtrack|פסקול/i;
 
-/** The layer of the footage itself: the lowest video layer with anything on it. */
-export const baseTrack = (p: Project): Track | undefined => [...p.tracks].reverse().find((t) => t.kind === 'video' && t.clips.length);
+/** The layer of the footage itself: the video layer that covers the most time, and of equal ones the lowest. */
+export function baseTrack(p: Project): Track | undefined {
+  let best: Track | undefined;
+  let most = 0;
+  for (const t of [...p.tracks].reverse()) {
+    if (t.kind !== 'video') continue;
+    const time = t.clips.reduce((s, c) => s + c.duration, 0);
+    if (time > most + EPS) ((most = time), (best = t));
+  }
+  return best;
+}
 
 /** Which piece of footage each other clip sits on: the one that holds at least half of it. */
 export function anchors(p: Project): Map<string, string> {
@@ -120,6 +129,129 @@ export function deleteLinked(p: Project, clipIds: string[], o: LinkOpts = {}) {
     deleteClips(p, ids.filter((id) => !footage.includes(id)), link ? false : o.ripple);
     deleteClips(p, footage, o.ripple);
   });
+}
+
+// ---------------------------------------------------------------- pulling an edge
+
+/** Where a pulled edge meets the neighbour's part of the same file: exactly what was cut out between them is back. */
+export function restorePoint(p: Project, clipId: string, edge: 'start' | 'end'): number | undefined {
+  const f = findClip(p, clipId);
+  if (!f || (f.clip.type !== 'video' && f.clip.type !== 'audio')) return;
+  const { clip: c, track } = f;
+  const list = [...track.clips].sort((a, b) => a.start - b.start);
+  const other = list[list.findIndex((x) => x.id === c.id) + (edge === 'end' ? 1 : -1)];
+  if (!other || other.assetId !== c.assetId) return;
+  const missing = edge === 'end' ? other.in - (c.in + c.duration * c.speed) : c.in - (other.in + other.duration * other.speed);
+  if (missing > EPS) return edge === 'end' ? clipEnd(c) + missing / c.speed : c.start - missing / c.speed;
+}
+
+/**
+ * Pull an edge of a clip. A longer clip brings back what was cut from its file: it fills the free time beside it, and
+ * then everything after it moves right, with what sits on it. This holds for both edges, so the first clip can grow at
+ * its start too. A shorter one closes the time it leaves when `ripple` is on. Captions and titles have nothing to
+ * bring back, and stop at their neighbours.
+ */
+export function trimLinked(p: Project, clipId: string, edge: 'start' | 'end', time: number, o: LinkOpts = {}) {
+  const f = findClip(p, clipId);
+  if (!f) throw Object.assign(new Error(`Clip not found: ${clipId}`), { status: 404 });
+  const { clip, track } = f;
+  if (track.kind !== 'video' && track.kind !== 'audio') return trimClip(p, clipId, edge, time);
+  const footage = track.id === baseTrack(p)?.id;
+  const link = footage && o.link !== false;
+  const close = footage && !!o.ripple;
+  const frame = 1 / p.fps;
+  const t = Math.round(time * p.fps) / p.fps;
+  const [start0, end0] = [clip.start, clipEnd(clip)];
+  const later = track.clips.filter((c) => c.id !== clip.id && c.start >= end0 - EPS).sort((a, b) => a.start - b.start);
+  const owner = link ? anchors(p) : new Map<string, string>();
+  const others = p.tracks.filter((x) => x !== track).flatMap((x) => x.clips.map((c) => ({ c, kind: x.kind })));
+  // The clip's own sound, split off to another layer: it is cut and grows exactly as the picture does.
+  const twins = link ? others.filter(({ c, kind }) => kind === 'audio' && c.assetId === clip.assetId && c.speed === clip.speed && Math.abs(c.start - start0) < 0.02 && Math.abs(clipEnd(c) - end0) < 0.02 && Math.abs(c.in - clip.in) < 0.03).map((x) => x.c) : [];
+  const own = others.filter(({ c }) => owner.get(c.id) === clip.id && !twins.includes(c));
+  const laterIds = new Set(later.map((c) => c.id));
+  // What comes after: the later pieces with all that is on them, and captions or pictures that lie past the footage.
+  const after = link ? others.filter(({ c, kind }) => laterIds.has(owner.get(c.id) || '') || (!owner.has(c.id) && kind !== 'audio' && c.start >= end0 - EPS)) : [];
+  const shift = (by: number) => {
+    if (footage) return void [...later, ...after.map((x) => x.c)].forEach((c) => (c.start = Math.max(0, c.start + by)));
+    // Another layer: only what is in the way moves.
+    let edgeAt = end0 + by;
+    for (const c of later) {
+      if (c.start >= edgeAt - EPS) break;
+      c.start = edgeAt;
+      edgeAt = clipEnd(c);
+    }
+  };
+  /** The time from a to b is cut out: what sat only there goes with it, and a caption over its edge is shortened. */
+  const drop = (a: number, b: number) => {
+    const gone: string[] = [];
+    const keep = (c: Clip) => {
+      const on = p.tracks.find((x) => x.clips.includes(c))!;
+      clip.aside = [...(clip.aside || []).filter((x) => x.clip.id !== c.id), { at: clip.in + (c.start - clip.start) * clip.speed, trackId: on.id, clip: plain(c) }];
+    };
+    for (const { c, kind } of own) {
+      const e = clipEnd(c);
+      const inside = kind === 'audio' ? c.start >= a - EPS && c.start < b - EPS : Math.min(e, b) - Math.max(c.start, a) > EPS && !(c.start < a && e > b);
+      // Kept as it was before any shortening: a caption cut twice returns whole.
+      if (inside && !clip.aside?.some((x) => x.clip.id === c.id)) keep(c);
+      if (kind === 'audio') {
+        if (c.start >= a - EPS && c.start < b - EPS) gone.push(c.id);
+      } else if (Math.min(e, b) - Math.max(c.start, a) <= EPS || (c.start < a && e > b)) continue;
+      else if (c.start >= a - EPS && e - b < 0.15) gone.push(c.id);
+      else if (e <= b + EPS && a - c.start < 0.15) gone.push(c.id);
+      else trimClip(p, c.id, c.start < a ? 'end' : 'start', c.start < a ? a : b);
+    }
+    if (gone.length) deleteClips(p, gone, false);
+  };
+  const hasSource = clip.type === 'video' || clip.type === 'audio';
+  if (edge === 'end') {
+    const next = later[0]?.start ?? Infinity;
+    const end = Math.max(start0 + frame, Math.min(t, start0 + (sourceLimit(p, clip) - clip.in) / clip.speed));
+    if (end > end0) {
+      if (footage && end > next) shift(end - next);
+      else if (!footage) shift(end - end0);
+      trimClip(p, clipId, 'end', end);
+    } else if (close && (next - end0 < frame || next === Infinity)) {
+      drop(end, end0);
+      trimClip(p, clipId, 'end', end);
+      shift(end - end0);
+    } else trimClip(p, clipId, 'end', end);
+  } else {
+    const prev = track.clips.filter((c) => c.id !== clip.id && clipEnd(c) <= start0 + EPS).reduce((m, c) => Math.max(m, clipEnd(c)), 0);
+    const ns = Math.min(end0 - frame, Math.max(t, hasSource ? start0 - clip.in / clip.speed : -Infinity));
+    if (ns < start0) {
+      const at = Math.max(ns, prev);
+      const push = at - ns;
+      if (push > EPS) {
+        shift(push);
+        clip.start += push;
+        for (const { c } of own) c.start += push;
+      }
+      trimClip(p, clipId, 'start', at);
+    } else if (close && start0 - prev < frame) {
+      const by = start0 - ns;
+      drop(start0, ns);
+      trimClip(p, clipId, 'start', ns);
+      clip.start = start0;
+      for (const { c } of own) c.start = Math.max(0, c.start + by);
+      shift(by);
+    } else trimClip(p, clipId, 'start', ns);
+  }
+  if (clip.aside?.length && clip.duration > end0 - start0 + EPS) {
+    const out = clip.in + clip.duration * clip.speed;
+    for (const x of [...clip.aside]) {
+      const to = p.tracks.find((y) => y.id === x.trackId);
+      if (!to || x.at < clip.in - 0.02 || x.at + (x.clip.type === 'audio' ? 0 : Math.max(0, x.clip.duration - 0.15) * clip.speed) > out + 0.02) continue;
+      clip.aside = clip.aside.filter((y) => y !== x);
+      // Its shortened self gives way to the whole one; on a copy of this clip the original keeps its name.
+      if (own.some(({ c }) => c.id === x.clip.id)) to.clips = to.clips.filter((c) => c.id !== x.clip.id);
+      const id = findClip(p, x.clip.id) ? uid('c_') : x.clip.id;
+      to.clips.push({ ...plain(x.clip), id, start: Math.max(0, clip.start + (x.at - clip.in) / clip.speed) });
+    }
+    if (!clip.aside.length) delete clip.aside;
+  }
+  for (const c of twins) Object.assign(c, { start: clip.start, in: clip.in, duration: clip.duration });
+  for (const x of p.tracks) x.clips.sort((a, b) => a.start - b.start);
+  if (link) tidyCaptions(p);
 }
 
 // ---------------------------------------------------------------- copy and paste

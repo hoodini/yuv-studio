@@ -1,8 +1,8 @@
 import { moveTrack } from '../../shared/ops';
 import { AudioLines, Captions, ClipboardPaste, Copy, CopyPlus, Link2, Diamond, Eye, EyeOff, Film, FoldHorizontal, Gauge, Magnet, Plus, Redo2, Scissors, ScissorsLineDashed, SquareSplitHorizontal, Trash2, Type, Undo2, Unlink, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { addMediaClip, addTrack, closeGap, findClip, moveClipToNewTrack, moveKeyframes, removeTrack, sharedGaps, trimClip, updateClip } from '../../shared/ops';
-import { companions, moveLinked, withLinked } from '../../shared/linked';
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { addMediaClip, addTrack, closeGap, findClip, moveClipToNewTrack, moveKeyframes, removeTrack, sharedGaps, updateClip } from '../../shared/ops';
+import { companions, moveLinked, restorePoint, trimLinked, withLinked } from '../../shared/linked';
 import type { Asset, Clip, Project, Track } from '../../shared/types';
 import { audioFades, clamp, clipEnd, projectDuration } from '../../shared/types';
 import { actions } from '../actions';
@@ -243,13 +243,28 @@ export function Timeline() {
       if (clientY >= r.top && clientY < r.bottom) return row.dataset.track!;
     }
   };
+  /**
+   * While the start of a clip is pulled, what comes after it stays still on the screen and the edge follows the hand,
+   * also for the first clip, where the timeline has nowhere to scroll to. It holds the place the view should be at.
+   */
+  const { isHe } = useT();
+  const [hold, setHold] = useState<number | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !contentRef.current) return;
+    if (hold != null) el.scrollLeft = Math.max(0, hold);
+    contentRef.current.style.transform = hold != null && hold < 0 ? `translateX(${-hold}px)` : '';
+  }, [hold, project]);
+  /** What an edge that is being pulled has added or taken off. */
+  const [pulled, setPulled] = useState<{ clipId: string; edge: 'start' | 'end'; by: number; end: boolean } | null>(null);
   /** Where the pointer is on the timeline's own surface: it changes with the scroll too, not only with the hand. */
   const surfaceX = (e: { clientX: number }) => e.clientX + scrollRef.current!.scrollLeft;
   /**
    * Follow the pointer until it is let go. Near an edge of the timeline (or past it) the timeline scrolls along, faster
    * the further out the pointer is, and `move` runs again for the new place.
    */
-  const dragWindow = (move: (e: PointerEvent) => void, done?: () => void, follow = true) => {
+  const dragWindow = (move: (e: PointerEvent) => void, done?: () => void, follow = true, roll2?: (px: number) => void) => {
     let last: PointerEvent | null = null;
     let first: [number, number] | null = null;
     let raf = 0;
@@ -260,12 +275,16 @@ export function Timeline() {
       if (!el || !last || !first || Math.abs(last.clientX - first[0]) + Math.abs(last.clientY - first[1]) < 5) return;
       const r = el.getBoundingClientRect();
       const pull = (v: number, a: number, b: number, zone: number) => (v < a + zone ? -Math.min(1.6, (a + zone - v) / zone) : v > b - zone ? Math.min(1.6, (v - b + zone) / zone) : 0);
-      const px = pull(last.clientX, r.left, r.right, Math.min(80, r.width / 5));
-      const py = r.height < el.scrollHeight ? pull(last.clientY, r.top + 24, r.bottom, 22) : 0;
+      // Only the way the hand has gone: pulling right from a place near the left edge must not roll to the left.
+      const toward = (v: number, went: number) => (v * went > 0 ? v : 0);
+      const px = toward(pull(last.clientX, r.left, r.right, Math.min(80, r.width / 5)), last.clientX - first[0]);
+      const py = r.height < el.scrollHeight ? toward(pull(last.clientY, r.top + 24, r.bottom, 22), last.clientY - first[1]) : 0;
       since = px ? since + 1 : 0;
       const x0 = el.scrollLeft;
       const y0 = el.scrollTop;
-      if (px) el.scrollLeft += px * 16 * Math.min(3, 1 + since / 60);
+      const step = px * 16 * Math.min(3, 1 + since / 60);
+      if (roll2) return void (px && (roll2(step), move(last)));
+      if (px) el.scrollLeft += step;
       if (py) el.scrollTop += py * 6;
       if (el.scrollLeft !== x0 || el.scrollTop !== y0) move(last);
     };
@@ -296,7 +315,7 @@ export function Timeline() {
 
   /** On an empty part of the timeline: a click moves the playhead there, a drag draws a box around clips to pick them. */
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const onEmptyDown = (e: React.PointerEvent) => {
+  const onEmptyDown = (e: React.PointerEvent, click?: () => void) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     const el = scrollRef.current!;
@@ -305,6 +324,7 @@ export function Timeline() {
     const y0 = e.clientY - top();
     const keep = e.shiftKey || e.ctrlKey || e.metaKey ? useStore.getState().selection : [];
     const at = timeAt(e.clientX);
+    (document.activeElement as HTMLElement | null)?.blur?.();
     const edge = el.getBoundingClientRect().left;
     let drawn = false;
     dragWindow(
@@ -322,6 +342,7 @@ export function Timeline() {
       () => {
         setBox(null);
         if (drawn) return;
+        if (click) return click();
         playback.pause();
         playback.seek(at);
         select(keep);
@@ -433,23 +454,83 @@ export function Timeline() {
       },
     );
   };
+  /** Everything from the last clip that was picked to this one: along one layer, or in the block between two layers. */
+  const rangeTo = (picks: string[], id: string) => {
+    const from = findClip(project, picks[picks.length - 1]);
+    const to = findClip(project, id);
+    if (!from || !to) return [...new Set([...picks, id])];
+    const [i, j] = [from, to].map((f) => project.tracks.indexOf(f.track)).sort((a, b) => a - b);
+    const [a, b] = [Math.min(from.clip.start, to.clip.start), Math.max(clipEnd(from.clip), clipEnd(to.clip))];
+    const all = project.tracks.slice(i, j + 1).flatMap((tr) => tr.clips.filter((c) => c.start < b - 1e-3 && clipEnd(c) > a + 1e-3).map((c) => c.id));
+    // The one the range starts from stays last, so another Shift+click measures from it again.
+    return [...new Set([...picks, ...all])].filter((x) => x !== from.clip.id).concat(from.clip.id);
+  };
+  /**
+   * Pull an edge in or out. Out brings back what was cut from the file, and what follows makes room as it happens.
+   * The picture shows the moment at the edge, so it is clear what comes back.
+   */
+  const pullEdge = (e: React.PointerEvent, clip: Clip, side: 'start' | 'end') => {
+    const orig = useStore.getState().project!;
+    const { linked: link, ripple } = useStore.getState();
+    const x0 = side === 'end' ? surfaceX(e) : e.clientX;
+    const scroll0 = scrollRef.current!.scrollLeft;
+    const from = side === 'end' ? clipEnd(clip) : clip.start;
+    const head = playback.time;
+    const back = restorePoint(orig, clip.id, side);
+    // What comes after moves along with the edge, so only what stays in place can catch it.
+    const pushes = clip.type !== 'caption' && clip.type !== 'text';
+    const pts = [...(pushes ? [head, from] : snapPoints([clip.id])), ...(back == null ? [] : [back])];
+    let started = false;
+    let rolled = 0;
+    let at = NaN;
+    let view = scroll0;
+    dragWindow(
+      (ev) => {
+        const dx = (side === 'end' ? surfaceX(ev) : ev.clientX) - x0 + rolled;
+        if (!started && Math.abs(dx) < 3) return;
+        if (!started) ((started = true), checkpoint(), playback.pause());
+        const time = snap(from + dx / zoom, pts);
+        const f = Math.round(time * orig.fps);
+        if (f === at) return;
+        at = f;
+        edit((p) => trimLinked(p, clip.id, side, time, { ripple, link }), true, orig);
+        const now = findClip(useStore.getState().project!, clip.id)!.clip;
+        const by = now.duration - clip.duration;
+        const wanted = side === 'end' ? time - from : from - time;
+        setPulled({ clipId: clip.id, edge: side, by, end: wanted > by + 2 / orig.fps });
+        if (side === 'start') setHold((view = scroll0 + (clipEnd(now) - clipEnd(clip)) * zoom));
+        playback.seek(side === 'end' ? Math.max(now.start, clipEnd(now) - 1 / orig.fps) : now.start + 1e-3);
+      },
+      () => {
+        if (!started) return;
+        setPulled(null);
+        setHold(null);
+        if (side === 'start') scrollRef.current!.scrollLeft = Math.max(0, view);
+        playback.seek(head);
+      },
+      true,
+      side === 'start' ? (px) => void (rolled += px) : undefined,
+    );
+  };
   const onClipDown = (e: React.PointerEvent, clip: Clip, mode: DragMode) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     const add = e.shiftKey || e.ctrlKey || e.metaKey;
     const picks = useStore.getState().selection;
     const had = picks.includes(clip.id);
-    // Ctrl or Shift with a click adds a clip to what is picked, or takes it out, wherever on the clip it lands.
+    // Ctrl adds one clip to what is picked, or takes it out. Shift picks all the way from the last one picked to here.
     const toggle = () => select(had ? picks.filter((id) => id !== clip.id) : [...picks, clip.id]);
+    // With either key down a drag draws a box, also when it starts on a clip: a full layer has no empty place to start on.
+    if (add) return onEmptyDown(e, () => (e.shiftKey && picks.length ? select(rangeTo(picks, clip.id)) : toggle()));
     if (mode === 'move') {
-      const ids = had ? picks : add ? [...picks, clip.id] : [clip.id];
+      const ids = had ? picks : [clip.id];
       select(ids);
-      return dragClips(e, clip, ids, () => (add ? toggle() : select([clip.id])));
+      return dragClips(e, clip, ids, () => select([clip.id]));
     }
-    if (!add) select([clip.id]);
+    select([clip.id]);
+    if (mode === 'start' || mode === 'end') return pullEdge(e, clip, mode);
     const x0 = surfaceX(e);
     const y0 = e.clientY;
-    const pts = snapPoints([clip.id]);
     let started = false;
     const fromTrack = project.tracks.find((tr) => tr.clips.some((c) => c.id === clip.id))!;
     const [fin0, fout0] = audioFades(clip);
@@ -475,10 +556,7 @@ export function Timeline() {
           edit((p) => updateClip(p, clip.id, { volume: Math.round(v * 100) / 100 }), true);
           return;
         }
-        const time = snap(mode === 'start' ? clip.start + dt : clipEnd(clip) + dt, pts);
-        edit((p) => trimClip(p, clip.id, mode, time, mode === 'end' && ev.shiftKey), true);
       },
-      () => void (!started && add && toggle()),
     );
   };
 
@@ -776,7 +854,7 @@ export function Timeline() {
           })}
         </div>
         <div className="tl-scroll" ref={scrollRef} onScroll={updateView} onWheel={onWheel} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
-          <div className={`tl-content${held ? ' dragging' : ''}`} style={{ width: contentW }} onPointerDown={(e) => e.target === e.currentTarget && onEmptyDown(e)} onContextMenu={onEmptyMenu}>
+          <div ref={contentRef} className={`tl-content${held ? ' dragging' : ''}`} style={{ width: contentW }} onPointerDown={(e) => e.target === e.currentTarget && onEmptyDown(e)} onContextMenu={onEmptyMenu}>
             <div className="tl-ruler" onPointerDown={scrub}>
               {ticks.map((s) => (
                 <span key={s} className="tick" style={{ left: s * zoom }}>
@@ -804,7 +882,7 @@ export function Timeline() {
                   data-track={track.id}
                   className={`tl-row tl-row-${track.kind}${track.hidden ? ' is-hidden' : ''}${track.muted ? ' is-muted' : ''}`}
                   style={{ height: ROW_H[track.kind] }}
-                  onPointerDown={onEmptyDown}
+                  onPointerDown={(e) => onEmptyDown(e)}
                 >
                   {drop && (
                     <div className={`tl-newlayer tl-newlayer-${drop}`}>
@@ -831,6 +909,30 @@ export function Timeline() {
                       />
                     ),
                   )}
+                  {/* A sliver that is picked: its edges are held from outside it. */}
+                  {!held &&
+                    selection.length === 1 &&
+                    track.clips
+                      .filter((c) => c.id === selection[0] && c.duration * zoom < 30)
+                      .map((c) => (
+                        <Fragment key={c.id}>
+                          <span className="trim trim-out" style={{ left: c.start * zoom - 11, height: ROW_H[track.kind] - 8 }} onPointerDown={(e) => onClipDown(e, c, 'start')} />
+                          <span className="trim trim-out" style={{ left: c.start * zoom + Math.max(4, c.duration * zoom), height: ROW_H[track.kind] - 8 }} onPointerDown={(e) => onClipDown(e, c, 'end')} />
+                        </Fragment>
+                      ))}
+                  {pulled &&
+                    track.clips
+                      .filter((c) => c.id === pulled.clipId)
+                      .map((c) => (
+                        <b key={c.id} className="tl-pulled" dir={isHe ? 'rtl' : 'ltr'} style={pulled.edge === 'end' ? { left: clipEnd(c) * zoom + 8 } : { left: c.start * zoom + 14 }}>
+                          <bdi dir="ltr">
+                            {pulled.by < 0 ? '−' : '+'}
+                            {Math.abs(pulled.by).toFixed(1)}
+                          </bdi>{' '}
+                          {isHe ? 'שנ׳' : 's'}
+                          {pulled.end && (isHe ? ' · אין עוד בקובץ' : ' · no more in the file')}
+                        </b>
+                      ))}
                   {/* The place that opened for what is in the hand. */}
                   {held && track.clips.filter((c) => held.has(c.id)).map((c) => <i key={c.id} className="tl-place" style={{ left: c.start * zoom, width: Math.max(4, c.duration * zoom), height: ROW_H[track.kind] - 8 }} aria-hidden />)}
                   {ghosts.get(track.id)?.map((g) => (

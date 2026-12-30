@@ -146,6 +146,8 @@ export interface Clip {
   muted: boolean;
   transform: Transform;
   /** Animated transform. When present (and not empty) it replaces `transform` while the clip plays. */
+  /** Captions and sounds that left with a part cut off this clip's edge: they return when that part is pulled back. `at` is the moment in the file. */
+  aside?: { at: number; trackId: string; clip: Clip }[];
   keyframes?: Keyframe[];
   fx: Fx;
   tin: Transition;

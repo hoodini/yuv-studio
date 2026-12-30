@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.18.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.19.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -29,8 +29,9 @@ As of version 0.18.0. The same guide, with a button that opens each thing, is in
 | **Logo and brand** | Logo, colours, fonts, intro and outro, for each brand. | Beside the video: Logo and brand | Works | 0.7.0 |
 | **Auto fixes** | Edit by text, remove "um", clean the voice, remove the background with no green screen, follow the face, and titles behind the speaker. | Beside the video: Auto fixes | Works | 0.7.0 |
 | **Full editor** | A timeline with every layer, motion, transitions, colour and speed. The button switches between simple and full. | Top bar: Full editor | Works | 0.9.0 |
+| **Bring back what was cut** | Pull an edge of a clip and the seconds return from the original file. The rest is pushed along with its captions. | Full editor, at the edge of every clip | Works | 0.19.0 |
 | **Copy, cut and paste** | Ctrl+C, Ctrl+X and Ctrl+V, or a right click. The captions and sounds on the clip come along. The "Together" button turns that off. | Full editor, on the timeline | Works | 0.18.0 |
-| **Move several things together** | Shift+click adds clips or keyframes to the selection, on any layer. Drag one and they all move. A gap that is empty on every layer closes with one click. | Full editor, on the timeline. Closing a gap: the button above it | Works | 0.15.0 |
+| **Move several things together** | A box with the mouse, Shift+click for a run, or Ctrl+click for one, on any layer. Drag one and they all move. A gap that is empty on every layer closes with one click. | Full editor, on the timeline. Closing a gap: the button above it | Works | 0.15.0 |
 
 ## Working with AI
 

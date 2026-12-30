@@ -1,6 +1,6 @@
 // What sits on a piece of footage goes with it: copy, paste, drag, push, delete (shared/linked.ts).
 import { addMediaClip, addTrack, newProject, splitAt } from '../shared/ops';
-import { baseTrack, companions, copyClips, deleteLinked, moveLinked, pasteClips } from '../shared/linked';
+import { baseTrack, companions, copyClips, deleteLinked, moveLinked, pasteClips, restorePoint, trimLinked } from '../shared/linked';
 import type { Project } from '../shared/types';
 import { clipEnd } from '../shared/types';
 
@@ -96,6 +96,65 @@ for (const by of [-12, -6, -3, 0.5, 4, 6, 12, 18, 27]) {
     said = e.message;
   }
   ok('a file that is not in the project is said', /not in this project/.test(said));
+}
+// ---- pulling an edge brings back what was cut, and everything makes room
+/** The second piece loses its last 4 s and the third its first 2 s, with their captions: a removed pause. */
+function gapped() {
+  const p = make();
+  const [, b, c] = V(p).map((x) => x.id);
+  trimLinked(p, b, 'end', 16, { ripple: true });
+  trimLinked(p, c, 'start', 18, { ripple: true });
+  return { p, b, c };
+}
+{
+  const { p, b, c } = gapped();
+  ok('shortening closes, in sync', solid(p) && sync(p) && caps(p).length === 34 && near(clipEnd(V(p)[3]), 34), [V(p).map((v) => [v.start, v.in, v.duration]), caps(p).length]);
+  ok('the restore point is what was cut between them', near(restorePoint(p, b, 'end')!, 22) && near(restorePoint(p, c, 'start')!, 10), [restorePoint(p, b, 'end'), restorePoint(p, c, 'start')]);
+  trimLinked(p, b, 'end', 22, { ripple: true });
+  ok('a longer end pushes the rest with its captions', solid(p) && sync(p) && near(V(p)[1].duration, 12) && near(V(p)[2].start, 22) && near(clipEnd(V(p)[3]), 40), V(p).map((v) => [v.start, v.in, v.duration]));
+  ok('and the captions that were cut off with it are back', caps(p).length === 38 && !V(p)[1].aside, [caps(p).length, V(p)[1].aside?.length]);
+  ok('the music did not move', p.tracks.find((t) => t.name === 'Music')!.clips[0].start === 0);
+}
+{
+  const { p, c } = gapped();
+  trimLinked(p, c, 'start', 10, { ripple: true });
+  ok('a longer start pushes too, its own captions as well', solid(p) && sync(p) && near(V(p)[2].start, 16) && near(V(p)[2].in, 16) && near(clipEnd(V(p)[3]), 40), V(p).map((v) => [v.start, v.in, v.duration]));
+}
+{
+  const p = make();
+  const a = V(p)[0].id;
+  trimLinked(p, a, 'start', 3, { ripple: true });
+  ok('the first clip, shorter at its start', solid(p) && sync(p) && near(V(p)[0].in, 3) && near(sfx(p)[0], 9), [V(p).map((v) => [v.start, v.in]), sfx(p)]);
+  trimLinked(p, a, 'start', -9, { ripple: true });
+  ok('with its captions', caps(p).length === 40, caps(p).length);
+  ok('and back to the beginning of the file, from time 0', solid(p) && sync(p) && near(V(p)[0].in, 0) && near(V(p)[0].duration, 10) && near(sfx(p)[0], 12), V(p).map((v) => [v.start, v.in, v.duration]));
+}
+{
+  const p = make();
+  trimLinked(p, V(p)[1].id, 'end', 16, { ripple: false });
+  ok('with Close gaps off the place stays', near(V(p)[2].start, 20) && caps(p).length === 40);
+  trimLinked(p, V(p)[1].id, 'end', 23, { ripple: false });
+  ok('growing fills the free time first, then pushes', near(V(p)[2].start, 23) && solid(p), V(p).map((v) => v.start));
+  trimLinked(p, V(p)[3].id, 'end', 99, {});
+  ok('never past the end of the file', near(V(p)[3].in + V(p)[3].duration, 40), V(p)[3]);
+}
+{
+  const p = make();
+  const s = p.tracks.find((t) => t.name === 'SFX')!;
+  p.assets.find((x) => x.id === 's')!.duration = 5;
+  s.clips[0].duration = 2;
+  s.clips.push({ ...JSON.parse(JSON.stringify(s.clips[0])), id: 's2', start: 14, in: 3, duration: 2 }, { ...JSON.parse(JSON.stringify(s.clips[0])), id: 's3', start: 30, duration: 2 });
+  trimLinked(p, s.clips[0].id, 'end', 15);
+  ok('a sound pushes only what is in its way', sfx(p).join() === '12,15,30' && solid(p), sfx(p));
+}
+{
+  // A long extra clip on a layer below does not become the footage: the captions still follow the talk.
+  const p = make();
+  const low = addTrack(p, 'video', 'Low');
+  addMediaClip(p, 'v', { trackId: low.id, start: 0 });
+  low.clips[0].duration = 7;
+  p.tracks = [...p.tracks.filter((t) => t !== low), low];
+  ok('the footage is the layer that covers the most', V(p).length === 4 && sync(p), V(p).length);
 }
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

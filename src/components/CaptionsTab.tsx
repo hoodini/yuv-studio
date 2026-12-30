@@ -109,6 +109,22 @@ function TranscriptEditor({ track, L }: { track: Track; L: (h: string, e: string
     else if (e.ctrlKey || e.metaKey) select(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
     else select([id]);
   };
+  /** Press on a time and drag down the list: every caption on the way is picked. */
+  const sweep = useRef<string | null>(null);
+  const swept = useRef(false);
+  useEffect(() => {
+    const up = () => void (sweep.current = null);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => (window.removeEventListener('pointerup', up), window.removeEventListener('pointercancel', up));
+  }, []);
+  const over = (id: string) => {
+    if (!sweep.current || (sweep.current === id && !swept.current)) return;
+    swept.current = true;
+    const ids = track.clips.map((c) => c.id);
+    const [a, b] = [ids.indexOf(sweep.current), ids.indexOf(id)];
+    if (a >= 0 && b >= 0) select(ids.slice(Math.min(a, b), Math.max(a, b) + 1));
+  };
   const active = useActiveCaption(track);
   const list = useRef<HTMLDivElement>(null);
   const [find, setFind] = useState('');
@@ -157,8 +173,8 @@ function TranscriptEditor({ track, L }: { track: Track; L: (h: string, e: string
       </div>
       <div className="cap-list" ref={list}>
         {track.clips.map((c, i) => (
-          <div key={c.id} data-cap={c.id} className={`cap-row${c.id === active ? ' active' : ''}${picked.includes(c.id) ? ' picked' : ''}`}>
-            <button className="cap-time" dir="ltr" onClick={(e) => (playback.seek(c.start + 0.001), pick(c.id, e))} title={L('קפיצה לכתובית. Ctrl או Shift ולחיצה בוחרים כמה', 'Jump to caption. Ctrl or Shift and a click pick several')}>
+          <div key={c.id} data-cap={c.id} className={`cap-row${c.id === active ? ' active' : ''}${picked.includes(c.id) ? ' picked' : ''}`} onPointerEnter={() => over(c.id)}>
+            <button className="cap-time" dir="ltr" onPointerDown={(e) => e.button === 0 && e.pointerType === 'mouse' && !e.ctrlKey && !e.metaKey && !e.shiftKey && ((sweep.current = c.id), (swept.current = false))} onClick={(e) => !swept.current && (playback.seek(c.start + 0.001), pick(c.id, e))} title={L('קפיצה לכתובית. גרירה למטה, Shift או Ctrl ולחיצה בוחרים כמה', 'Jump to caption. Drag down, or Shift or Ctrl and a click, to pick several')}>
               {stamp(c.start)}
             </button>
             <textarea

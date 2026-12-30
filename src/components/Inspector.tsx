@@ -441,14 +441,15 @@ function ProjectInspector() {
     ['S', 'scSplit'],
     ['Del', 'scDelete'],
     ['Ctrl+C / X / V', 'scClip'],
-    ['Ctrl / Shift + click', 'scMany'],
+    ['Ctrl + click', 'scMany'],
+    ['Shift + click', 'scShift'],
     ['Drag', 'scBox'],
     ['I / O  ·  [ / ]', 'scRange'],
     ['X  ·  Alt+X', 'scCut'],
     ['←  /  →', 'scFrame'],
     ['Ctrl+Z  /  Y', 'scUndo'],
     ['Ctrl + wheel', 'scZoom'],
-    ['Shift + drag', 'scPush'],
+    ['Drag an edge', 'scPush'],
   ];
   return (
     <>

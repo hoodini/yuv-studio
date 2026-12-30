@@ -4,7 +4,7 @@ import { LAYOUTS, CAPTION_PRESETS, TITLE_PRESETS, baseStyle, neutralFx, noTransi
 import { coverScale, slotTransform, EASES, pickTransform, transformAt } from './geometry';
 import { addBumper, applyBrandStyle, brandCaptionStyle, brandTitleStyle, clearBrandStyle } from './brand';
 import type { Asset, BlendMode, Clip, Ease, Keyframe, Project, TextStyle, Track, TrackKind, Transform, Watermark, Word } from './types';
-import { copyClips, deleteLinked, insertLinked, moveLinked, pasteClips } from './linked';
+import { copyClips, deleteLinked, insertLinked, moveLinked, pasteClips, trimLinked } from './linked';
 import { audioFades, clamp, clipEnd, projectDuration, uid } from './types';
 
 const EPS = 1e-4;
@@ -411,7 +411,7 @@ export function cutRange(p: Project, t0: number, t1: number, trackIds?: string[]
   return len;
 }
 
-function sourceLimit(p: Project, c: Clip) {
+export function sourceLimit(p: Project, c: Clip) {
   if (c.type !== 'video' && c.type !== 'audio') return Infinity;
   return p.assets.find((a) => a.id === c.assetId)?.duration ?? Infinity;
 }
@@ -1319,7 +1319,7 @@ export const OPS = {
   move_clip: (p: Project, a: any) => (moveClip(p, a.clipId, a.start, a.trackId), need(p, a.clipId).clip),
   move_clips: (p: Project, a: any) => (a.linked ? moveLinked : moveClips)(p, a.clipIds || [], Number(a.by) || 0, { trackId: a.trackId, ripple: a.ripple ?? true }),
   close_gap: (p: Project, a: any) => ({ removedSeconds: closeGap(p, a?.time) }),
-  trim_clip: (p: Project, a: any) => (trimClip(p, a.clipId, a.edge, a.time, a.push === true), need(p, a.clipId).clip),
+  trim_clip: (p: Project, a: any) => (a.push === true && !['caption', 'text'].includes(need(p, a.clipId).track.kind) ? trimLinked(p, a.clipId, a.edge, Number(a.time), { ripple: a.ripple !== false, link: a.linked !== false }) : trimClip(p, a.clipId, a.edge, a.time, a.push === true), need(p, a.clipId).clip),
   split: (p: Project, a: any) => ({ newClipIds: splitAt(p, a.time, a.clipIds || (a.clipId ? [a.clipId] : undefined)) }),
   delete_clips: (p: Project, a: any) => (a.linked ? deleteLinked(p, a.clipIds || [a.clipId], { ripple: a.ripple ?? true }) : deleteClips(p, a.clipIds || [a.clipId], a.ripple ?? true), { ok: true }),
   cut_range: (p: Project, a: any) => ({ removedSeconds: cutRange(p, a.start, a.end, a.trackIds) }),

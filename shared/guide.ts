@@ -68,8 +68,9 @@ export const FEATURES: FeatureGroup[] = [
       f('brand', '0.7.0', 'ready', w('לוגו ומיתוג', 'Logo and brand'), w('לוגו, צבעים, גופנים, פתיח וסגיר, לכל מותג בנפרד.', 'Logo, colours, fonts, intro and outro, for each brand.'), w('לצד הסרטון: לוגו ומיתוג', 'Beside the video: Logo and brand'), { open: 'tool:brand' }),
       f('smart', '0.7.0', 'ready', w('שיפורים', 'Auto fixes'), w('עריכה דרך הטקסט, הסרת "אה" ו"אממ", ניקוי קול, הסרת רקע בלי מסך ירוק, מעקב אחרי הפנים, וכותרות מאחורי הדובר.', 'Edit by text, remove "um", clean the voice, remove the background with no green screen, follow the face, and titles behind the speaker.'), w('לצד הסרטון: שיפורים', 'Beside the video: Auto fixes'), { open: 'tool:smart' }),
       f('full', '0.9.0', 'ready', w('עורך מלא', 'Full editor'), w('ציר זמן עם כל השכבות, תנועה, מעברים, צבע ומהירות. הכפתור מחליף בין פשוט למלא.', 'A timeline with every layer, motion, transitions, colour and speed. The button switches between simple and full.'), w('למעלה: עורך מלא', 'Top bar: Full editor'), { open: 'full' }),
+      f('restore', '0.19.0', 'ready', w('להחזיר מה שנחתך', 'Bring back what was cut'), w('מושכים קצה של קטע, והשניות חוזרות מהקובץ המקורי. כל השאר נדחף יחד עם הכתוביות.', 'Pull an edge of a clip and the seconds return from the original file. The rest is pushed along with its captions.'), w('עורך מלא, בקצה של כל קטע', 'Full editor, at the edge of every clip'), { open: 'full' }),
       f('clipboard', '0.18.0', 'ready', w('להעתיק, לגזור ולהדביק', 'Copy, cut and paste'), w('Ctrl+C, Ctrl+X ו-Ctrl+V, או קליק ימני. הכתוביות והצלילים שעל הקטע עוברים איתו. הכפתור "זזים יחד" מכבה את זה.', 'Ctrl+C, Ctrl+X and Ctrl+V, or a right click. The captions and sounds on the clip come along. The "Together" button turns that off.'), w('עורך מלא, בציר הזמן', 'Full editor, on the timeline'), { open: 'full' }),
-      f('together', '0.15.0', 'ready', w('להזיז כמה דברים יחד', 'Move several things together'), w('Shift ולחיצה מוסיפים קליפים או נקודות תנועה לבחירה, גם משכבות שונות. גוררים אחד, וכולם זזים יחד. רווח שריק בכל השכבות נסגר בלחיצה.', 'Shift+click adds clips or keyframes to the selection, on any layer. Drag one and they all move. A gap that is empty on every layer closes with one click.'), w('עורך מלא, בציר הזמן. סגירת רווח: הכפתור שמעל הרווח', 'Full editor, on the timeline. Closing a gap: the button above it'), { open: 'full' }),
+      f('together', '0.15.0', 'ready', w('להזיז כמה דברים יחד', 'Move several things together'), w('מסגרת בעכבר, Shift ולחיצה לרצף, או Ctrl ולחיצה לאחד. גם משכבות שונות. גוררים אחד, וכולם זזים יחד. רווח שריק בכל השכבות נסגר בלחיצה.', 'A box with the mouse, Shift+click for a run, or Ctrl+click for one, on any layer. Drag one and they all move. A gap that is empty on every layer closes with one click.'), w('עורך מלא, בציר הזמן. סגירת רווח: הכפתור שמעל הרווח', 'Full editor, on the timeline. Closing a gap: the button above it'), { open: 'full' }),
     ],
   },
   {
@@ -119,6 +120,26 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.19.0',
+    date: '2026-12-30',
+    title: w('מושכים קצה, והשניות שנחתכו חוזרות', 'Pull an edge and the cut seconds are back'),
+    added: [
+      w('מושכים קצה של קטע ימינה או שמאלה, והחלק שנחתך חוזר מהקובץ המקורי. כל השאר נדחף באותה שורה, עם הכתוביות והאפקטים. עובד גם בתחילת הקטע הראשון.', 'Pull either edge of a clip and what was cut comes back from the original file. Everything else is pushed on the same layer, with captions and effects. It works at the start of the first clip too.'),
+      w('אחרי הסרת שתיקות, הקצה נתפס בדיוק בנקודה שבה כל מה שהוסר חזר.', 'After removing silences the edge catches exactly where all that was removed is back.'),
+      w('Shift ולחיצה בוחרים ברצף, Ctrl ולחיצה מוסיפים או מורידים אחד.', 'Shift and a click pick a whole run; Ctrl and a click add or take out one.'),
+      w('מסגרת בחירה בעכבר: גוררים ממקום ריק, או עם Shift מכל מקום, גם מעל קטע. ברשימת הכתוביות גוררים לאורך השעות.', 'A selection box with the mouse: drag from an empty place, or with Shift from anywhere, also over a clip. In the captions list, drag along the times.'),
+    ],
+    better: [
+      w('בזמן המשיכה רואים את התמונה שבקצה וכמה שניות נוספו או ירדו.', 'While you pull you see the picture at the edge and how many seconds were added or taken off.'),
+      w('גם לקטע קצר מאוד יש ידיות אחרי שלוחצים עליו.', 'A very short clip has handles too, once you click it.'),
+      w('קיצור של קטע סוגר את הרווח כש"סגירת רווחים" פעיל.', 'Shortening a clip closes the gap when Close gaps is on.'),
+    ],
+    fixed: [
+      w('קטע שהונח על שכבה נוספת גרם לכתוביות לא לזוז עם הסרטון.', 'A clip put on another layer kept the captions from moving with the video.'),
+      w('גרירה ימינה ליד הקצה השמאלי גללה את ציר הזמן שמאלה.', 'Dragging right near the left edge rolled the timeline left.'),
+    ],
+  },
   {
     version: '0.18.0',
     date: '2026-12-30',

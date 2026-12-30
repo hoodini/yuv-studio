@@ -1,5 +1,16 @@
 # What's new
 
+## 0.19.0 · 30 December 2026
+
+**Pull an edge and the cut seconds are back**
+
+- **Pulling an edge** (`trimLinked` in `shared/linked.ts`): either edge of a video or audio clip brings back what was cut from its file. Free time beside it is used first, then everything after moves right on the same layer, with what sits on it. The start of the first clip grows too: the view stays with the hand. The edge catches where all that was cut between two pieces is back (`restorePoint`).
+- With **Close gaps** on, a shorter clip closes the time it leaves. Captions and sounds of the part that is cut off go with it, and return when it is pulled back (`aside` on the clip).
+- The picture at the edge and the seconds added or taken off show while pulling. A clip too short for handles gets them outside it once it is picked.
+- **Picking:** `Shift`+click is a run, `Ctrl`+click is one more or one less, `Shift` or `Ctrl` with a drag draws a box from anywhere. There is always empty room under the last layer. In the captions list, drag along the times.
+- **For agents:** `trim_clip` with `push` works on both edges and moves captions and sounds along (`linked`, `ripple`).
+- Fixed: the footage is the layer that covers the most time, not the lowest one, so a clip put on another layer no longer keeps captions from following. Dragging right near the left edge rolled the timeline left.
+
 ## 0.18.0 · 30 December 2026
 
 **A timeline that works the way you expect**

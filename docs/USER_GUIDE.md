@@ -94,7 +94,8 @@ Keys are pasted once under the key button and stay on this computer. Every file 
 
 | To do this | Do this |
 |---|---|
-| Trim the start or the end | Drag the edge of the clip |
+| Trim the start or the end | Drag the edge of the clip. With **Close gaps** on, what follows closes in |
+| Bring back what was cut (also by **Remove silences**) | Pull the edge out again, left or right. The seconds return from the original file and everything after them moves right, with its captions and sounds. The edge catches where all that was cut is back. Click a very short clip first: its handles then show on both sides |
 | Split a clip | Put the playhead there and press `S` |
 | Delete a clip | Select it and press `Del`. With **Close gaps** on, the clips after it move left |
 | Cut a part out of the whole timeline | `I` (or `[`) at the start, `O` (or `]`) at the end, then `X` or the **Cut the range** button that appears on the range. IN and OUT flags show on the ruler and a message says what was marked. `Alt+X` clears the marks |
@@ -102,8 +103,8 @@ Keys are pasted once under the key button and stay on this computer. Every file 
 | Copy, cut, paste | Select, then `Ctrl+C` or `Ctrl+X`; put the playhead anywhere and press `Ctrl+V`, or right-click. The clip under the playhead is split and what follows moves right |
 | Keep things attached | With **Together** on in the toolbar (it is on by default), the captions, sounds, titles and pictures that sit on a piece of footage are copied, moved and deleted with it. Music stays. Turn it off to handle one thing alone |
 | Drag far | Drag to the edge of the timeline and it scrolls. Clips in the way move aside while you drag, and come back when you move on |
-| Pick several with a box | Drag on an empty place of the timeline. `Ctrl+A` picks everything |
-| Move several clips together | `Shift`+click (or `Ctrl`+click) each one, on any layer, then drag one of them: they all move and keep their distances. `Shift`+click again takes a clip out. Clips that all come from one layer can also be dragged to another |
+| Pick several with a box | Drag on an empty place of the timeline (there is always some under the last layer), or hold `Shift` or `Ctrl` and drag from anywhere, also over a clip. In the captions list, drag along the times. `Ctrl+A` picks everything |
+| Move several clips together | `Ctrl`+click each one, or `Shift`+click to pick everything from the last one to here, on any layer; then drag one of them: they all move and keep their distances. `Ctrl`+click again takes a clip out. Clips that all come from one layer can also be dragged to another |
 | Close a gap on every layer | A time with nothing on any layer is striped, with a button above it on the ruler. Click it and everything after it moves left together. Music or a caption over that time means it is not a shared gap |
 | Change speed | Select a video or audio clip: **Speed** in the timeline toolbar or in the inspector (0.25× to 4×, or any value with the slider), or right-click the clip. Slower makes the clip longer and the clips after it move right |
 | Everything for one clip | Right-click it: split, keyframe, speed, detach the audio, mute, duplicate, delete |
@@ -243,7 +244,9 @@ Press **Export**, choose quality, size and frame rate. The file is saved in `dat
 | `Space` | Play / pause |
 | `S` | Split at the playhead |
 | `Del` | Delete the selected clips |
-| `Shift`+click | Add a clip or a keyframe to the selection, or take it out |
+| `Shift`+click | Pick every clip from the last one picked to here (on keyframes: add one) |
+| `Ctrl`+click | Add a clip or a keyframe to the selection, or take it out |
+| `Shift`+drag | Draw a selection box from anywhere |
 | `I` / `O`, or `[` / `]` | Mark the start / end of a range |
 | `X` | Cut the marked range |
 | `Alt+X` | Clear the marks |

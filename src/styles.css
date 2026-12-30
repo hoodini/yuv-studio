@@ -6425,3 +6425,48 @@ details.path summary {
   text-align: center;
   color: var(--muted);
 }
+
+/* pulling an edge, and room under the layers to start a selection box from */
+.tl-content {
+  padding-bottom: 64px;
+  box-sizing: border-box;
+}
+.tl-heads {
+  padding-bottom: 80px;
+}
+.trim {
+  width: 11px;
+  z-index: 3;
+  touch-action: none;
+}
+.trim-out {
+  top: 4px;
+  bottom: auto;
+  z-index: 8;
+  border-radius: 5px;
+  background: #fff;
+}
+.trim-out::after {
+  content: '';
+  position: absolute;
+  left: 4.5px;
+  top: 30%;
+  bottom: 30%;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--bg);
+}
+.tl-pulled {
+  position: absolute;
+  top: 50%;
+  z-index: 11;
+  transform: translateY(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #08080c;
+  box-shadow: 0 0 0 1.5px var(--cyan-2);
+  color: #fff;
+  font-size: calc(14px * var(--ts, 1));
+  white-space: nowrap;
+  pointer-events: none;
+}
