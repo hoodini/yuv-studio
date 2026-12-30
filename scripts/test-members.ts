@@ -101,7 +101,7 @@ try {
   ok('nothing of it happened', (await call('GET', `/api/projects/${id}`, { cookie: n })).body.name === 'Noam 1');
 
   const ownerOnly: [string, string, any?][] = [
-    ['GET', '/api/members'], ['POST', '/api/members', { name: 'x' }], ['PUT', '/api/settings', { transcription: { apiKey: 'x' } }], ['PUT', '/api/agent/settings', { key: 'x' }], ['PUT', '/api/stock/keys', {}], ['POST', '/api/templates', {}], ['POST', '/api/brands', { name: 'x' }],
+    ['GET', '/api/members'], ['POST', '/api/members', { name: 'x' }], ['PUT', '/api/settings', { transcription: { apiKey: 'x' } }], ['PUT', '/api/agent/settings', { key: 'x' }], ['GET', '/api/vault'], ['POST', '/api/vault/find', { what: 'ai' }], ['POST', '/api/vault/connect', { id: 'x' }], ['PUT', '/api/stock/keys', {}], ['POST', '/api/templates', {}], ['POST', '/api/brands', { name: 'x' }],
     ['GET', '/api/admin/analytics'], ['GET', '/api/pro/dashboard'], ['GET', '/api/pro/clients'], ['GET', '/api/pro/publish/state'], ['PUT', '/api/pro/taste', {}], ['GET', '/api/voice/voices'], ['POST', '/mcp', {}],
     ['POST', `/api/projects/${dp.id}/assets/import`, { path: '/etc/hosts' }], ['POST', `/api/projects/${dp.id}/speak`, { text: 'x' }], ['PUT', `/api/projects/${dp.id}/owner`, { member: null }], ['GET', '/%61pi/members'], ['GET', '/api//members'], ['GET', '/exports/owner.mp4'], ['GET', `/exports/..%2F${dana.id}__x`],
   ];
@@ -129,6 +129,9 @@ try {
   const before = (await call('GET', '/api/projects', { cookie: owner })).body.length;
   await call('DELETE', `/api/members/${noam.id}`, { cookie: owner });
   ok('a removed customer is out', (await call('GET', '/api/projects', { cookie: n })).status === 401);
+  const seen = JSON.stringify((await call('GET', '/api/agent/settings', { cookie: owner })).body.providers?.map((p: any) => 'vault' in p));
+  const theirs = (await call('GET', '/api/agent/settings', { cookie: d })).body;
+  ok('a customer never sees the name or the end of a key', /true/.test(seen) && (theirs.providers || []).every((p: any) => !p.vault && !p.keyHint), theirs);
   ok('their projects stay with the owner', (await call('GET', '/api/projects', { cookie: owner })).body.length === before);
 
   server!.kill();

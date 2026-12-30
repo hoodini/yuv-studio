@@ -850,7 +850,7 @@ app.post(
 mountHandoff(app, { wrap, base: BASE, snapshot: (id) => takeSnapshot(id, loadProject(id)) });
 
 /** A customer uses the studio's connections and never sees which key or service is behind them. */
-const hideKeys = (v: any): any => (!currentMember() ? v : JSON.parse(JSON.stringify(v, (k, x) => (k === 'keyHint' || k === 'baseUrl' || k === 'voiceName' || k === 'voiceId' ? '' : k === 'rules' ? [] : x))));
+const hideKeys = (v: any): any => (!currentMember() ? v : JSON.parse(JSON.stringify(v, (k, x) => (k === 'keyHint' || k === 'vault' || k === 'baseUrl' || k === 'voiceName' || k === 'voiceId' ? '' : k === 'rules' ? [] : x))));
 app.get('/api/agent/settings', wrap(() => hideKeys(publicAgentSettings())));
 app.put('/api/agent/settings', wrap((req) => saveAgentSettings(req.body || {})));
 app.get('/api/agent/models', wrap(() => listModels()));
