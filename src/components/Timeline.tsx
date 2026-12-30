@@ -229,8 +229,14 @@ export function Timeline() {
       if (headRef.current) headRef.current.style.transform = `translateX(${x}px)`;
       if (el && playback.playing && (x > el.scrollLeft + el.clientWidth - 40 || x < el.scrollLeft)) el.scrollLeft = x - 80;
     };
+    const edge = () => {
+      const el = scrollRef.current;
+      if (el) el.scrollLeft = playback.time <= 0 ? 0 : playback.time * useStore.getState().zoom - el.clientWidth + 80;
+    };
     place();
-    return playback.subscribe(place);
+    const off = playback.subscribe(place);
+    window.addEventListener('studio:edge', edge);
+    return () => (off(), window.removeEventListener('studio:edge', edge));
   }, [zoom]);
 
   const timeAt = (clientX: number) => {

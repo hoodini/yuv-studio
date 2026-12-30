@@ -8,7 +8,7 @@ import { ErrorNote } from '../components/ErrorNote';
 import { ReadyNote } from '../components/Setup';
 import { useMe } from '../me';
 import { playback, usePlayhead } from '../playback';
-import { BookOpen, RefreshCw, ArrowLeft, Captions, Check, ChevronDown, Download, Film, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, MessageCircle, Monitor, MoreHorizontal, Palette, RectangleHorizontal, RectangleVertical, RotateCcw, Scissors, Send, Share2, Sparkles, Square, Upload, X } from 'lucide-react';
+import { BookOpen, RefreshCw, ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, ChevronLast, Download, Film, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, MessageCircle, Monitor, MoreHorizontal, Palette, RectangleHorizontal, RectangleVertical, RotateCcw, Scissors, Send, Share2, Sparkles, Square, Upload, X } from 'lucide-react';
 import { GuideDialog } from '../components/Guide';
 import { UpdateDialog, useUpdate } from '../components/UpdateDialog';
 import { useEffect, useRef, useState } from 'react';
@@ -816,6 +816,9 @@ function Scrubber({ project }: { project: Project }) {
   if (!end) return null;
   return (
     <div className="m-scrub" dir="ltr">
+      <button className="m-edge" onClick={() => playback.toEdge(false)} aria-label={he ? 'לתחילת הסרטון' : 'To the start'}>
+        <ChevronFirst size={22} />
+      </button>
       <span>{fmt(Math.min(t, end))}</span>
       <input
         type="range"
@@ -834,6 +837,9 @@ function Scrubber({ project }: { project: Project }) {
         onChange={(e) => playback.seek(Number(e.target.value))}
       />
       <span>{fmt(end)}</span>
+      <button className="m-edge" onClick={() => playback.toEdge(true)} aria-label={he ? 'לסוף הסרטון' : 'To the end'}>
+        <ChevronLast size={22} />
+      </button>
     </div>
   );
 }

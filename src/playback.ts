@@ -35,6 +35,11 @@ export const playback = {
     time = Math.max(0, Math.min(duration, t));
     emit();
   },
+  /** All the way to one end. The timeline goes there too: a plain seek leaves it where the person was looking. */
+  toEdge(end: boolean) {
+    this.seek(end ? duration : 0);
+    window.dispatchEvent(new Event('studio:edge'));
+  },
   play() {
     if (playing || duration <= 0) return;
     if (time >= duration - 0.01) time = 0;

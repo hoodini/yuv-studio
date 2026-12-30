@@ -581,6 +581,16 @@ html.m-mode body {
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
+.m-edge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: rgba(var(--w), 0.08);
+}
 .m-scrub input {
   flex: 1;
   min-width: 0;

@@ -5181,10 +5181,8 @@ input[type='search'] {
     flex-wrap: wrap;
     justify-content: center;
   }
-  /* Start and End stay on the Home and End keys; the row of buttons then fits one line. */
   .transport-end .timecode.muted,
-  .transport .preview-as,
-  .transport .tp-edge {
+  .transport .preview-as {
     display: none;
   }
   .transport > .timecode {
@@ -5780,9 +5778,6 @@ details.path summary {
     width: 44px;
     height: 44px;
   }
-  .workspace:not(.simple-ws) .tp-edge {
-    display: none;
-  }
 }
 /* The simple view asks in words; sending the task to a developer's agent is in the full editor. */
 .left-panel.docked .handoff-open {
@@ -5965,30 +5960,21 @@ details.path summary {
   display: inline;
 }
 @container (max-width: 1039px) {
-  .workspace .transport .preview-as,
-  .workspace .transport .tp-edge {
+  .workspace .transport .preview-as {
     display: none;
   }
 }
 @container (max-width: 900px) {
   .workspace .transport .preview-as,
   .workspace .transport .vol-slider,
-  .workspace .transport .tp-edge,
   .workspace .transport > .timecode i {
-    display: none;
-  }
-}
-@container (max-width: 480px) {
-  .workspace .transport .draw-btn,
-  .workspace .transport .kf-stage {
     display: none;
   }
 }
 /* The simple view: play, sound, size. The editor's finer tools are in the full editor. */
 .simple-ws .transport .kf-stage,
 .simple-ws .transport .layers-btn,
-.simple-ws .transport .preview-as,
-.simple-ws .transport .tp-edge {
+.simple-ws .transport .preview-as {
   display: none;
 }
 .m-stage .big-btn {
@@ -6469,4 +6455,46 @@ details.path summary {
   font-size: calc(14px * var(--ts, 1));
   white-space: nowrap;
   pointer-events: none;
+}
+/* The bar under the video when it is narrow. Moving through the video always stays: start, a frame back, play, a frame
+   on, end. The rest gives way in order: words first, then tools that have another place. Nothing shrinks or overlaps. */
+.workspace .transport .icon-btn,
+.workspace .transport .play-btn {
+  flex: none;
+}
+@container (max-width: 740px) {
+  .workspace .transport .icon-btn em {
+    display: none;
+  }
+}
+@container (max-width: 660px) {
+  .workspace .transport .transport-buttons .icon-btn,
+  .workspace .transport .transport-end .icon-btn {
+    width: 34px;
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .workspace .transport .transport-buttons .vo-transport {
+    width: 44px;
+    height: 44px;
+  }
+  .workspace .transport .kf-stage {
+    display: none;
+  }
+}
+@container (max-width: 480px) {
+  .workspace .transport .transport-buttons > .draw-btn {
+    display: none;
+  }
+}
+@container (max-width: 420px) {
+  .workspace .transport > .timecode,
+  .workspace .transport .transport-buttons > :not(.tp-edge, .tp-step, .play-btn) {
+    display: none;
+  }
+}
+@container (max-width: 330px) {
+  .workspace .transport .big-btn {
+    display: none;
+  }
 }

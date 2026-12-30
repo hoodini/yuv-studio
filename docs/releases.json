@@ -1,5 +1,25 @@
 [
  {
+  "version": "0.20.1",
+  "date": "2026-12-30",
+  "title": {
+   "he": "לתחילת הסרטון ולסופו בלחיצה אחת",
+   "en": "To the start or the end in one press"
+  },
+  "added": [
+   {
+    "he": "בטלפון: כפתורים לתחילת הסרטון ולסופו, משני צידי הפס.",
+    "en": "On the phone: buttons to the start and the end of the video, on both sides of the bar."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "הכפתורים לתחילת הסרטון ולסופו נעלמו ברוב גדלי החלון ובתצוגה הפשוטה. עכשיו הם תמיד ליד כפתור הניגון, וציר הזמן קופץ איתם. במקלדת: Home ו-End.",
+    "en": "The buttons to the start and the end were hidden at most window sizes and in the simple view. They are now always beside play, and the timeline goes with them. On the keyboard: Home and End."
+   }
+  ]
+ },
+ {
   "version": "0.20.0",
   "date": "2026-12-30",
   "title": {

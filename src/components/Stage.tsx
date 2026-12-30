@@ -634,17 +634,20 @@ export function Stage() {
           {timecode(t, project.fps)} <i>/ {timecode(total, project.fps)}</i>
         </span>
         <div className="transport-buttons">
-          <button className="icon-btn tp-edge" onClick={() => playback.seek(0)} aria-label={isHe ? 'לתחילת הסרטון' : 'To the start'}>
+          <button className="icon-btn tp-edge" onClick={() => playback.toEdge(false)} title={isHe ? 'לתחילת הסרטון (Home)' : 'To the start (Home)'} aria-label={isHe ? 'לתחילת הסרטון' : 'To the start'}>
             <ChevronFirst size={20} />
           </button>
-          <button className="icon-btn" onClick={() => step(-1)} aria-label={isHe ? 'פריים אחורה' : 'Previous frame'}>
+          <button className="icon-btn tp-step" onClick={() => step(-1)} aria-label={isHe ? 'פריים אחורה' : 'Previous frame'}>
             <StepBack size={18} />
           </button>
           <button className="play-btn" onClick={() => playback.toggle()} aria-label={tr('scPlay')} aria-pressed={playing}>
             {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
           </button>
-          <button className="icon-btn" onClick={() => step(1)} aria-label={isHe ? 'פריים קדימה' : 'Next frame'}>
+          <button className="icon-btn tp-step" onClick={() => step(1)} aria-label={isHe ? 'פריים קדימה' : 'Next frame'}>
             <StepForward size={18} />
+          </button>
+          <button className="icon-btn tp-edge" onClick={() => playback.toEdge(true)} title={isHe ? 'לסוף הסרטון (End)' : 'To the end (End)'} aria-label={isHe ? 'לסוף הסרטון' : 'To the end'}>
+            <ChevronLast size={20} />
           </button>
           {pro?.VoiceOverButton && <pro.VoiceOverButton variant="transport" />}
           <button className={`icon-btn draw-btn layers-btn${layersOpen ? ' active' : ''}`} onClick={() => toggleLayers(!layersOpen)} aria-pressed={layersOpen} title={isHe ? 'שכבות: כל מה שבפריים, לבחירה' : 'Layers: everything on the frame, to pick from'} aria-label={isHe ? 'שכבות' : 'Layers'}>
@@ -668,9 +671,6 @@ export function Stage() {
           <button className="icon-btn kf-stage" onClick={() => actions.toggleKeyframe()} title={tr('keyframe') + ' (K)'} aria-label={tr('keyframe')}>
             <Diamond size={17} />
             <em>{isHe ? 'תנועה' : 'Motion'}</em>
-          </button>
-          <button className="icon-btn tp-edge" onClick={() => playback.seek(total)} aria-label={isHe ? 'לסוף הסרטון' : 'To the end'}>
-            <ChevronLast size={20} />
           </button>
         </div>
         <div className="transport-end">

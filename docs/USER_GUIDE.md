@@ -251,7 +251,7 @@ Press **Export**, choose quality, size and frame rate. The file is saved in `dat
 | `X` | Cut the marked range |
 | `Alt+X` | Clear the marks |
 | `←` / `→` | One frame back / forward (`Shift` for one second) |
-| `Home` / `End` | Start / end of the timeline |
+| `Home` / `End` | Start / end of the video (also the two buttons at the sides of play; on the phone, at the sides of the bar) |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste at the playhead |
 | `Ctrl+A` | Pick every clip |
 | `Ctrl+D` | Duplicate the clip |

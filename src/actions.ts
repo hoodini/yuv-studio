@@ -429,8 +429,8 @@ export function installShortcuts() {
     else if (e.altKey && e.key.startsWith('Arrow')) stepClip(e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0);
     else if (e.key === 'ArrowLeft') stepTo(e.shiftKey ? -1 : -frame);
     else if (e.key === 'ArrowRight') stepTo(e.shiftKey ? 1 : frame);
-    else if (e.key === 'Home') playback.seek(0);
-    else if (e.key === 'End') playback.seek(projectDuration(p));
+    else if (e.key === 'Home') playback.toEdge(false);
+    else if (e.key === 'End') playback.toEdge(true);
     else if (e.key === 'Escape') document.fullscreenElement ? void document.exitFullscreen().catch(() => {}) : S().selectedKf ? S().set({ selectedKf: null }) : S().select([]);
     else return;
     e.preventDefault();

@@ -122,6 +122,13 @@ export const FEATURES: FeatureGroup[] = [
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
   {
+    version: '0.20.1',
+    date: '2026-12-30',
+    title: w('לתחילת הסרטון ולסופו בלחיצה אחת', 'To the start or the end in one press'),
+    added: [w('בטלפון: כפתורים לתחילת הסרטון ולסופו, משני צידי הפס.', 'On the phone: buttons to the start and the end of the video, on both sides of the bar.')],
+    fixed: [w('הכפתורים לתחילת הסרטון ולסופו נעלמו ברוב גדלי החלון ובתצוגה הפשוטה. עכשיו הם תמיד ליד כפתור הניגון, וציר הזמן קופץ איתם. במקלדת: Home ו-End.', 'The buttons to the start and the end were hidden at most window sizes and in the simple view. They are now always beside play, and the timeline goes with them. On the keyboard: Home and End.')],
+  },
+  {
     version: '0.20.0',
     date: '2026-12-30',
     title: w('הסטודיו מתעדכן בלחיצה, ואפשר לחזור אחורה', 'The studio updates in one click, and you can go back'),
