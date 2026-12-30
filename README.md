@@ -10,7 +10,7 @@ Edit in the browser on your own machine. Or tell Claude, Codex or Cursor what yo
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-17BCCF?style=flat-square)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/hoodini/yuv-studio?style=flat-square&color=7A6BFF)](https://github.com/hoodini/yuv-studio/stargazers)
-[![MCP tools](https://img.shields.io/badge/MCP_tools-114-5DE1EE?style=flat-square)](docs/MCP.md)
+[![MCP tools](https://img.shields.io/badge/MCP_tools-126-5DE1EE?style=flat-square)](docs/MCP.md)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522-4645AA?style=flat-square)](https://nodejs.org)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-17BCCF?style=flat-square)](CONTRIBUTING.md)
 
