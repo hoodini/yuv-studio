@@ -253,6 +253,8 @@ const HIDDEN = new Set([
   'list_projects',
   'list_videos',
   'organize_videos',
+  // Said by the person, on their own ideas; a chat that reads captions does not decide it.
+  'mark_idea',
   'create_project',
   'list_templates',
   'save_template',

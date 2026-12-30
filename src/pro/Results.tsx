@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { track } from '../analytics';
 import { useT } from '../i18n';
 import { useStore } from '../store';
+import { NextUp } from './NextUp';
 import { call } from './publishApi';
 import './results.css';
 
@@ -35,7 +36,7 @@ interface EditFacts {
   sounds: number;
   faster: boolean;
 }
-interface Row {
+export interface Row {
   key: string;
   account: string;
   network: Net;
@@ -117,7 +118,7 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   }, []);
   return [ref, w];
 }
-function Cover({ r }: { r: Row }) {
+export function Cover({ r }: { r: Row }) {
   return r.thumb ? <img className="rs-cover" src={`/api/pro/results/items/${encodeURIComponent(r.key)}/cover`} alt="" loading="lazy" /> : <span className="rs-cover rs-nocover" style={{ background: `color-mix(in srgb, ${NET[r.network].color} 35%, #14141b)` }} />;
 }
 /** The tooltip: one box for every chart, kept inside its chart. */
@@ -260,10 +261,11 @@ function Line({ points, color, label, value, h = 120, name }: { points: [string,
 }
 
 type Sort = 'date' | 'views' | 'times' | 'stayed' | 'held' | 'saves';
-export function Results({ onClose, onOpen }: { onClose: () => void; onOpen?: (id: string) => void }) {
+export function Results({ onClose, onOpen, start }: { onClose: () => void; onOpen?: (id: string) => void; start?: 'next' }) {
   const { isHe } = useT();
   const L = (h: string, e: string) => (isHe ? h : e);
   const [d, setD] = useState<Overview | null>(null);
+  const [tab, setTab] = useState<'numbers' | 'next'>(start || 'numbers');
   const [days, setDays] = useState(28);
   const [net, setNet] = useState<Net | ''>('');
   const [err, setErr] = useState('');
@@ -346,7 +348,16 @@ export function Results({ onClose, onOpen }: { onClose: () => void; onOpen?: (id
           </button>
         </header>
 
-        <div className="rs-bar">
+        <div className="seg rs-tabs" role="radiogroup" aria-label={L('מה להציג', 'What to show')}>
+          {(['numbers', 'next'] as const).map((k) => (
+            <button key={k} role="radio" aria-checked={tab === k} className={tab === k ? 'active' : ''} data-track={`results.tab.${k}`} onClick={() => setTab(k)}>
+              {k === 'numbers' ? L('המספרים', 'The numbers') : L('מה להעלות עכשיו', 'What to post next')}
+            </button>
+          ))}
+        </div>
+        {tab === 'next' && <NextUp onPick={pick} />}
+        {tab === 'next' && err && <p className="hint warn">{err}</p>}
+        {tab === 'numbers' && <div className="rs-bar">
           <div className="seg" role="radiogroup" aria-label={L('טווח', 'Range')}>
             {[7, 28, 90, 365].map((n) => (
               <button key={n} role="radio" aria-checked={days === n} className={days === n ? 'active' : ''} data-track={`results.days.${n}`} onClick={() => setDays(n)}>
@@ -372,11 +383,11 @@ export function Results({ onClose, onOpen }: { onClose: () => void; onOpen?: (id
               {L('עודכן', 'Updated')} {new Date(d.updatedAt).toLocaleString(isHe ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}
             </small>
           )}
-        </div>
-        {err && <p className="hint warn">{err}</p>}
-        {!d && !err && <p className="hint">{L('טוען…', 'Loading…')}</p>}
+        </div>}
+        {tab === 'numbers' && err && <p className="hint warn">{err}</p>}
+        {tab === 'numbers' && !d && !err && <p className="hint">{L('טוען…', 'Loading…')}</p>}
 
-        {d && (
+        {tab === 'numbers' && d && (
           <>
             {(d.accounts.some((a) => a.note) || missing.length > 0) && (
               <ul className="rs-links">

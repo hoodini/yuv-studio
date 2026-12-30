@@ -378,7 +378,7 @@ export function App() {
   /** Why an upload from the home screen brought nothing in. */
   const [notice, setNotice] = useState('');
   // ?results=1: an agent's answer links straight to the results.
-  const [results, setResults] = useState(() => new URLSearchParams(location.search).has('results'));
+  const [results, setResults] = useState<boolean | 'next'>(() => (new URLSearchParams(location.search).get('results') === 'next' ? 'next' : new URLSearchParams(location.search).has('results')));
   /** The clips "edit it for me" made from a talk, in their review. */
   const [review, setReview] = useState(false);
   // Where we are: the home screen (what to make, the projects) or the editor of the open video. A link to a
@@ -544,7 +544,7 @@ export function App() {
       update={newer}
       news={unseenNews()}
     />
-    {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={(files) => setFlow({ files })} onLibrary={() => setLibrary(true)} onBlank={() => void fresh('', '16:9')} onDeleted={(id) => void leave(id)} notice={notice} key={flow ? 'flow' : 'home'} />}
+    {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} onNext={owner && pro?.Results ? () => setResults('next') : undefined} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={(files) => setFlow({ files })} onLibrary={() => setLibrary(true)} onBlank={() => void fresh('', '16:9')} onDeleted={(id) => void leave(id)} notice={notice} key={flow ? 'flow' : 'home'} />}
     <div
       hidden={view !== 'editor'}
       className={`app${simple ? ' simple' : ''}`}
@@ -672,7 +672,7 @@ export function App() {
       </div>
     )}
     {dashboard && pro?.Dashboard && <pro.Dashboard initialTab={dashboard} onClose={() => setDashboard(false)} />}
-    {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={(id) => (setResults(false), void openProject(id))} />}
+    {results && pro?.Results && <pro.Results start={results === 'next' ? 'next' : undefined} onClose={() => setResults(false)} onOpen={(id) => (setResults(false), void openProject(id))} />}
     {showApi && <ApiDialog onClose={() => setShowApi(false)} />}
     {guide && (
       <GuideDialog

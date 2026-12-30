@@ -517,7 +517,9 @@ app.put(
   wrap((req) => {
     const current = loadProject(pid(req));
     // Assets are owned by the server (imports, proxies); the editor only sends the timeline.
-    const next: Project = { ...req.body, id: current.id, assets: current.assets, rev: current.rev, createdAt: current.createdAt };
+    const tracks = req.body?.tracks;
+    if (!Array.isArray(tracks) || !tracks.every((t: any) => t && Array.isArray(t.clips) && t.clips.every((c: any) => c && typeof c === 'object' && Number.isFinite(c.start) && Number.isFinite(c.duration)))) throw Object.assign(new Error('Bad timeline: every track needs clips with a start and a duration.'), { status: 400 });
+    const next: Project = { ...req.body, id: current.id, assets: current.assets, rev: current.rev, createdAt: current.createdAt, from: current.from };
     saveProject(next, origin(req));
     return { rev: next.rev };
   }),

@@ -1,5 +1,18 @@
 # What's new
 
+## 0.22.0 · 2026-12-30
+
+**What to post next, from what worked for you**
+
+- **A new tab in Results: "What to post next"** (`server/pro/results/next.ts`, `src/pro/NextUp.tsx`), also from the home screen and the phone. The studio reads what each published video was about and how it was told, compares every subject with the creator's own usual, and proposes up to six ideas: a title, the first sentence, how to film it, and the creator's own videos it is built on.
+- **The numbers are counted, not written by the model.** An idea stands only when at least two real videos of the creator, together, did better than usual; at most one idea is a test, and it says so. Beside it: how the whole subject did, so its few best videos do not look like all of it. A difference is called clear only when it is unlikely to be luck.
+- **It learns:** "Save to film" keeps an idea and, when it is posted, shows its result. "Not for me" is remembered. An open box steers the next ideas.
+- Headlines from an open news feed in the subjects that work, each with its link. They are not verified.
+- At least 20 videos that are a week old are needed. YouTube videos are included only after its extra terms are accepted.
+- **For agents:** `what_to_post_next` and `mark_idea` (126 MCP tools). `GET/POST /api/pro/results/next`, `PUT /api/pro/results/next/:id`.
+- **Fixed, project list:** a customer with a login no longer gets the AI cost of their projects; one card never holds the projects of two people; a damaged project does not take the list down; a broken timeline is not saved.
+- `npm run test:next`.
+
 ## 0.21.0 · 2026-12-30
 
 **Each video is one card**

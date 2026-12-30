@@ -64,6 +64,28 @@ export function resultsTools(base: string) {
     const itemKey = z.string().regex(/^[\w-]{3,60}:[\w-]{3,60}$/, 'A key from list_results');
     tool('get_result', 'One published video in full: every number, how it grew day by day, the retention curve (YouTube), and the facts of its edit (opening words, cuts a minute, captions, B-roll, music) when it was made in the studio.', { key: itemKey }, ({ key }) => api('GET', `/api/pro/results/items/${key}`));
     tool('refresh_results', 'Read the connected accounts again now (it runs in the background; results_overview shows the new numbers in a few minutes). They are read by themselves every 6 hours.', {}, () => api('POST', '/api/pro/results/refresh'));
+    tool(
+      'what_to_post_next',
+      `Personal ideas for the next videos, from the creator's own published videos: which subjects and ways of telling did better than their usual, and ideas built on them, each with the videos behind it. Use it for "what should I post next". With make: true it works out new ones (one to three minutes, uses the studio's model; call again without make to see them). ${NOTE}`,
+      { make: z.boolean().optional().describe('Work out new ideas now. Default false: show the ones there are'), wish: z.string().max(300).optional().describe('With make: what the creator wants this time, in their words'), lang: z.enum(['he', 'en']).optional().describe('Language of the ideas. Default he') },
+      async ({ make, wish, lang }) => {
+        const d = make ? await api('POST', '/api/pro/results/next', { wish, lang }) : await api('GET', '/api/pro/results/next');
+        const by = (k: string) => d.cited.find((r: any) => r.key === k);
+        const names = (l: string[]) => l.map(by).filter(Boolean).map((r: any) => ({ title: r.title, url: r.url, views: r.metrics.views, againstUsual: r.times }));
+        const idea = (i: any) => ({ id: i.id, title: i.title, hook: i.hook, beats: i.beats, why: i.why, ...(i.test ? { test: 'Not proven by their videos yet: a try' } : { videosBehindItAgainstUsual: i.times }), behind: names(i.refs), ...(i.news ? { headline: i.news } : {}) });
+        return {
+          ...(d.ready ? {} : { notYet: `${d.missing} more videos that are a week old are needed.` }),
+          working: d.state.running || undefined,
+          lastError: d.state.error || undefined,
+          madeAt: d.plan?.at,
+          subjects: d.plan?.groups.map((g: any) => ({ kind: g.kind, name: lang === 'en' ? g.en : g.he, videos: g.n, viewsAgainstUsual: g.views, proof: { strong: 'unlikely to be luck', early: 'a good sign, few videos', weak: 'clearly weaker', none: 'no clear difference' }[g.proof as string] })),
+          ideas: d.plan?.ideas.map(idea),
+          taken: d.taken.map((i: any) => ({ id: i.id, title: i.title, ...(i.posted && by(i.posted) ? { posted: names([i.posted])[0] } : {}) })),
+          dashboard: `${base}/?results=1`,
+        };
+      },
+    );
+    tool('mark_idea', "Keep what the creator said about an idea from what_to_post_next: taken (they will film it; its result is shown when it is out), no (not for them; nothing like it is proposed again), open (undo). Only when they said so.", { id: z.string().regex(/^i_\w{4,12}$/), state: z.enum(['taken', 'no', 'open']) }, async ({ id, state }) => (await api('PUT', `/api/pro/results/next/${id}`, { state }), { ok: true }));
     tool('link_result', 'Say which studio project a published video was made in, when it was posted by hand, so its edit can be compared with its results.', { key: itemKey, projectId: pid }, ({ key, projectId }) => api('PUT', `/api/pro/results/items/${key}/project`, { projectId }));
   });
 }

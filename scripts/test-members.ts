@@ -137,6 +137,31 @@ try {
   ok('a customer never sees the name or the end of a key', /true/.test(seen) && (theirs.providers || []).every((p: any) => !p.vault && !p.keyHint), theirs);
   ok('their projects stay with the owner', (await call('GET', '/api/projects', { cookie: owner })).body.length === before);
 
+  // The list of videos: a card never mixes two people, and costs stay with the owner.
+  const film = async (cookie: string, name: string) => {
+    const p = (await call('POST', '/api/projects', { cookie, body: { name } })).body;
+    const u = (await call('POST', `/api/projects/${p.id}/uploads`, { cookie, body: { name: 'same.mp4', size: file.length } })).body;
+    await call('PUT', `/api/uploads/${u.uploadId}?offset=0`, { cookie, raw: file });
+    await call('POST', `/api/uploads/${u.uploadId}/complete`, { cookie });
+    return p.id as string;
+  };
+  const d2 = await login(renewed.code);
+  const [hers, own] = [await film(d2, 'Dana film'), await film(owner, 'Owner film')];
+  const list = async (cookie: string) => (await call('GET', '/api/shelf', { cookie })).body.videos as any[];
+  const card = (l: any[], id: string) => l.find((v) => v.versions.some((x: any) => x.id === id));
+  ok('the same footage of two people is two cards', card(await list(owner), own)?.id !== card(await list(owner), hers)?.id);
+  ok('a customer sees only their cards, without costs', !card(await list(d2), own) && (await list(d2)).every((v) => v.versions.every((x: any) => x.cost === null)));
+  ok('and cannot be joined by hand', (await call('POST', '/api/shelf/join', { cookie: owner, body: { ids: [own], with: hers } })).status === 409);
+  const whole = (await call('GET', `/api/projects/${hers}`, { cookie: d2 })).body;
+  ok('a broken timeline is not saved', (await call('PUT', `/api/projects/${hers}`, { cookie: d2, body: { ...whole, tracks: [{ id: 'x', kind: 'video', clips: [null] }] } })).status === 400);
+  await call('PUT', `/api/projects/${hers}`, { cookie: d2, body: { ...whole, from: own } });
+  ok('a customer cannot say what a project was made from', !(await call('GET', `/api/projects/${hers}`, { cookie: d2 })).body.from);
+  const broken = path.join(data, 'projects', `${hers}.json`);
+  fs.writeFileSync(path.join(data, 'projects', 'p_broken1.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(broken, 'utf8')), id: 'p_broken1', tracks: [{ id: 'x', kind: 'video', clips: [null, { assetId: 5 }] }] }));
+  ok('one damaged project does not take the list down', !!card(await list(owner), own));
+  fs.rmSync(path.join(data, 'projects', 'p_broken1.json'));
+  for (const id of [hers, own]) await call('DELETE', `/api/projects/${id}`, { cookie: owner });
+
   server!.kill();
   await new Promise((r) => setTimeout(r, 500));
   await boot();

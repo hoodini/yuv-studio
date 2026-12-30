@@ -9,7 +9,7 @@ import { ReadyNote } from '../components/Setup';
 import { Shelf } from '../components/Shelf';
 import { useMe } from '../me';
 import { playback, usePlayhead } from '../playback';
-import { BookOpen, RefreshCw, ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, ChevronLast, Download, Film, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, MessageCircle, Monitor, MoreHorizontal, Palette, RectangleHorizontal, RectangleVertical, RotateCcw, Scissors, Send, Share2, Sparkles, Square, Upload, X } from 'lucide-react';
+import { BookOpen, RefreshCw, ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, ChevronLast, Download, Film, FolderOpen, Images, LayoutDashboard, Lightbulb, TrendingUp, Loader2, MessageCircle, Monitor, MoreHorizontal, Palette, RectangleHorizontal, RectangleVertical, RotateCcw, Scissors, Send, Share2, Sparkles, Square, Upload, X } from 'lucide-react';
 import { GuideDialog } from '../components/Guide';
 import { UpdateDialog, useUpdate } from '../components/UpdateDialog';
 import { useEffect, useRef, useState } from 'react';
@@ -236,7 +236,7 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
   useEffect(() => {
     if (owner) void useUpdate.getState().load();
   }, [owner]);
-  const [results, setResults] = useState(() => new URLSearchParams(location.search).has('results'));
+  const [results, setResults] = useState<boolean | 'next'>(() => (new URLSearchParams(location.search).get('results') === 'next' ? 'next' : new URLSearchParams(location.search).has('results')));
   /** A new project being filled from Google Photos (its id), while the picker and downloads run. */
   const [gp, setGp] = useState('');
   const fromGoogle = async () => {
@@ -390,6 +390,11 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
               </button>
             )}
             {more && !gp && owner && pro?.Results && (
+              <button className="m-opt" data-track="m.next" onClick={() => setResults('next')}>
+                <Lightbulb size={20} /> {he ? 'מה להעלות עכשיו' : 'What to post next'}
+              </button>
+            )}
+            {more && !gp && owner && pro?.Results && (
               <button className="m-opt" data-track="m.results" onClick={() => setResults(true)}>
                 <TrendingUp size={20} /> {he ? 'איך הסרטונים הצליחו' : 'How the videos did'}
               </button>
@@ -410,7 +415,7 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
       {library && <Library useLabel={he ? 'סרטון חדש מזה' : 'New video from this'} onUpload={(files) => (setLibrary(false), start(files))} onClose={() => (setLibrary(false), loadUps())} onUse={(items) => (setLibrary(false), onNew({ items }))} />}
       {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
       {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} onOpen={onOpen} />}
-      {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={onOpen} />}
+      {results && pro?.Results && <pro.Results start={results === 'next' ? 'next' : undefined} onClose={() => setResults(false)} onOpen={onOpen} />}
       {updates && owner && <UpdateDialog onClose={() => setUpdates(false)} />}
       {guide && (
         <GuideDialog

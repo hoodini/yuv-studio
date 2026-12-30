@@ -1,0 +1,201 @@
+/* What to post next (NextUp.tsx), inside the results window. */
+.nx {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.nx-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.nx-ask > p {
+  flex: 1 1 100%;
+  margin: 0;
+  max-width: 62ch;
+  line-height: 1.55;
+  font-size: calc(16px * var(--ts, 1));
+}
+.nx-ask > p b {
+  display: block;
+  font-size: calc(22px * var(--ts, 1));
+}
+.nx-ask input {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--panel-2, #1d1d26);
+  color: var(--ink);
+  font: inherit;
+  font-size: max(16px, calc(15px * var(--ts, 1)));
+}
+.results .nx-ask button {
+  min-height: 44px;
+  padding: 6px 20px;
+}
+.nx-ask small {
+  color: var(--muted);
+}
+.nx-run {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nx-run svg {
+  color: var(--cyan-2);
+}
+.nx-ideas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.nx-ideas article {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  border-radius: 24px;
+  background: var(--panel-2, #1d1d26);
+}
+.nx-ideas h4 {
+  margin: 0;
+  font-size: calc(19px * var(--ts, 1));
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.nx-ideas blockquote {
+  margin: 0;
+  color: var(--cyan-2);
+  font-size: calc(17px * var(--ts, 1));
+  font-weight: 600;
+  line-height: 1.45;
+}
+.nx-ideas p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: calc(15px * var(--ts, 1));
+  line-height: 1.5;
+}
+.nx-proof {
+  display: grid;
+  gap: 2px;
+  font-size: calc(15px * var(--ts, 1));
+  line-height: 1.4;
+}
+.nx-proof small {
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+}
+.nx-ideas footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.results .nx-ideas footer button,
+.results .nx-taken > li > button {
+  min-height: 44px;
+}
+.nx-how summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: calc(15px * var(--ts, 1));
+}
+.nx-how summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-inline-start: 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.nx-how[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.nx-how ol {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding-inline-start: 22px;
+  font-size: calc(15px * var(--ts, 1));
+  line-height: 1.5;
+}
+.nx-how p {
+  margin-top: 12px;
+}
+.nx-how a {
+  color: var(--cyan-2);
+  overflow-wrap: anywhere;
+}
+.nx-how p small {
+  display: block;
+  color: var(--muted);
+}
+.nx-taken {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nx-taken li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--panel-2, #1d1d26);
+}
+.nx-taken li > div {
+  flex: 1;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+.nx-taken li > div > span {
+  color: var(--ink-2);
+}
+.nx-table {
+  overflow-x: auto;
+}
+.nx-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(15px * var(--ts, 1));
+}
+.nx-table th,
+.nx-table td {
+  padding: 10px 8px;
+  border-top: 1px solid rgba(var(--w), 0.1);
+  text-align: start;
+  font-weight: 400;
+}
+html:not([lang='en']) .nx-table td {
+  text-align: right;
+}
+.nx-table thead th {
+  border: 0;
+  color: var(--muted);
+  font-size: calc(13px * var(--ts, 1));
+  vertical-align: bottom;
+}
+.nx-table td {
+  font-variant-numeric: tabular-nums;
+}
+.nx-table th small {
+  margin-inline-start: 8px;
+  color: var(--cyan-2);
+  font-weight: 600;
+}
+.nx-table .weak th small {
+  color: var(--muted);
+}

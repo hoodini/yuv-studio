@@ -90,6 +90,7 @@ export const FEATURES: FeatureGroup[] = [
       f('export', '0.1.0', 'ready', w('שמירה ושיתוף', 'Save and share'), w('קובץ מוכן לרילס, טיקטוק, יוטיוב ועוד, גם כמה יחד. עוצמת הקול מותאמת לרשתות לבד.', 'A file ready for Reels, TikTok, YouTube and more, several at once. The loudness is set for the networks by itself.'), w('למעלה: שמירה ושיתוף', 'Top bar: Save & share'), { open: 'export' }),
       f('publish', '0.8.0', 'setup', w('פרסום ברשתות', 'Post to networks'), w('פרסום ותזמון לאינסטגרם, יוטיוב ו-X. שום דבר לא עולה בלי אישור שלך.', 'Publish and schedule to Instagram, YouTube and X. Nothing goes up without your approval.'), w('תפריט הצד: פרסום ברשתות', 'Side menu: Post to networks'), { open: 'publish', needs: w('חיבור של כל חשבון', 'Connecting each account') }),
       f('telegram', '0.8.0', 'setup', w('בוט טלגרם', 'Telegram bot'), w('שולחים סרטון בטלגרם ומקבלים קליפים לאישור.', 'Send a video in Telegram and get clips to approve.'), w('פרסום ברשתות, ואז "הבוט בטלגרם"', 'Post to networks, then the Telegram bot'), { open: 'publish', needs: w('בוט משלך', 'A bot of your own') }),
+      f('next', '0.22.0', 'setup', w('מה להעלות עכשיו', 'What to post next'), w('רעיונות לסרטונים הבאים לפי הנושאים שהצליחו אצלך יותר מהרגיל, עם הסרטונים שלך שמאחורי כל רעיון.', 'Ideas for the next videos from the subjects that did better than your usual, with the videos of yours behind each idea.'), w('תפריט הצד: תוצאות', 'Side menu: Results'), { open: 'results', needs: w('חשבון אינסטגרם או יוטיוב מחובר, 20 סרטונים שפורסמו, ו-AI מחובר', 'A connected Instagram or YouTube account, 20 posted videos, and a connected AI') }),
       f('results', '0.11.0', 'setup', w('תוצאות', 'Results'), w('מה קרה לכל סרטון שפורסם: צפיות, שמירות, מתי הפסיקו לצפות, ומה עבד אצלך.', 'What happened to every published video: views, saves, when people left, and what worked for you.'), w('תפריט הצד: תוצאות', 'Side menu: Results'), { open: 'results', needs: w('חשבון אינסטגרם או יוטיוב מחובר', 'A connected Instagram or YouTube account') }),
       f('costs', '0.8.0', 'ready', w('עלויות ושימוש', 'Costs and usage'), w('כמה עלה כל פרויקט וכל הרצת AI, ואיפה אנשים לוחצים בסטודיו.', 'What each project and AI run cost, and where people press in the studio.'), w('תפריט הצד: עלויות ושימוש', 'Side menu: Costs and usage'), { open: 'costs' }),
     ],
@@ -113,7 +114,7 @@ export const FEATURES: FeatureGroup[] = [
     items: [
       f('networks', '', 'planned', w('פרסום לפייסבוק, טיקטוק ולינקדאין', 'Publishing to Facebook, TikTok and LinkedIn'), w('בינתיים שומרים את הסרטון ומעלים ידנית.', 'For now, save the video and upload it yourself.'), w('מסומן "בקרוב" במסך הפרסום', 'Marked "Coming" in the publishing screen')),
       f('dm', '', 'planned', w('הודעה אוטומטית למי שמגיב', 'An automatic message to whoever comments'), w('מישהו כותב מילה בתגובה ומקבל הודעה פרטית.', 'Someone comments a word and gets a private message.'), w('אין עדיין מסך', 'No screen yet')),
-      f('growth', '', 'planned', w('תוכנית צמיחה שבועית', 'A weekly growth plan'), w('מה לצלם, איך לערוך ומתי לפרסם, לפי התוצאות שלך. דורש קודם 20 עד 30 סרטונים שנמדדו.', 'What to film, how to edit and when to post, from your own results. Needs 20 to 30 measured videos first.'), w('אין עדיין מסך', 'No screen yet')),
+      f('growth', '', 'planned', w('תוכנית צמיחה שבועית', 'A weekly growth plan'), w('לוח שבועי מוכן: הרעיונות, העריכה ומועדי הפרסום יחד. הרעיונות עצמם כבר קיימים בתוצאות.', 'A ready weekly calendar: the ideas, the edit and the posting times together. The ideas themselves are already in Results.'), w('אין עדיין מסך', 'No screen yet')),
       f('cloud', '', 'planned', w('הסטודיו בענן, בתשלום', 'The studio in the cloud, paid'), w('להשתמש בלי להתקין. היום הסטודיו רץ על המחשב שלך, בחינם.', 'Use it with nothing installed. Today the studio runs on your computer, for free.'), w('אין עדיין הרשמה או תשלום בסטודיו', 'No sign-up or payment in the studio yet')),
     ],
   },
@@ -121,6 +122,16 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.22.0',
+    date: '2026-12-30',
+    title: w('מה להעלות עכשיו, לפי מה שעבד אצלך', 'What to post next, from what worked for you'),
+    added: [
+      w('לשונית חדשה בתוצאות: "מה להעלות עכשיו". הסטודיו בודק על מה היה כל סרטון שפרסמת, משווה כל נושא לרגיל שלך, ומציע רעיונות: כותרת, משפט פתיחה, איך מצלמים, והסרטונים שלך שעליהם זה נשען.', 'A new tab in Results: "What to post next". The studio checks what each video you posted was about, compares every subject with your usual, and proposes ideas: a title, a first sentence, how to film it, and the videos of yours it is built on.'),
+      w('"לשמור לצילום" שומר רעיון, וכשהוא מתפרסם מופיעה לידו התוצאה. "לא בשבילי" נזכר להבא.', '"Save to film" keeps an idea, and once it is posted its result appears beside it. "Not for me" is remembered.'),
+    ],
+    fixed: [w('ברשימת הפרויקטים: לקוח עם כניסה משלו לא רואה עלויות, וסרטונים של שני אנשים לא מתערבבים בכרטיס אחד.', 'In the project list: a customer with a login does not see costs, and videos of two people are not mixed in one card.')],
+  },
   {
     version: '0.21.0',
     date: '2026-12-30',

@@ -1,7 +1,7 @@
 // The home screen: upload a video or take one from the library (src/flow does the rest), and the projects (Shelf.tsx). An idea with
 // no footage and an empty project wait under one line.
 import { useEffect, useRef, useState } from 'react';
-import { FilePlus, Images, Lightbulb, Sparkles, Upload } from 'lucide-react';
+import { FilePlus, Images, Lightbulb, Sparkles, TrendingUp, Upload } from 'lucide-react';
 import { type Unfinished, api } from '../api';
 import { useT } from '../i18n';
 import { ErrorNote } from './ErrorNote';
@@ -17,6 +17,7 @@ export function Home({
   onFiles,
   onLibrary,
   onBlank,
+  onNext,
   onDeleted,
   notice,
 }: {
@@ -28,6 +29,8 @@ export function Home({
   onFiles: (files: File[]) => void;
   onLibrary: () => void;
   onBlank: () => void;
+  /** Ideas from what worked for this creator (paid results window). */
+  onNext?: () => void;
   onDeleted: (id: string) => void;
   /** Why the last upload brought nothing in. */
   notice?: string;
@@ -96,6 +99,11 @@ export function Home({
         {canAutoEdit && (
           <button onClick={() => (setIdea(!idea), setTimeout(() => box.current?.focus()))} aria-expanded={idea}>
             <Lightbulb size={18} /> {L('אין לי צילומים, יש לי רעיון', 'I have an idea and no footage')}
+          </button>
+        )}
+        {onNext && (
+          <button data-track="home.next" onClick={onNext}>
+            <TrendingUp size={18} /> {L('מה כדאי לי להעלות עכשיו?', 'What should I post next?')}
           </button>
         )}
         <button onClick={onBlank}>

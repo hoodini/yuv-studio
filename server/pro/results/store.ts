@@ -81,6 +81,7 @@ function open() {
     CREATE TABLE IF NOT EXISTS daily (account TEXT NOT NULL, day TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL, PRIMARY KEY (account, day, metric));
     CREATE TABLE IF NOT EXISTS sources (owner TEXT NOT NULL, account TEXT PRIMARY KEY, json TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS curves (account TEXT NOT NULL, remote_id TEXT NOT NULL, read_at TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (account, remote_id));
+    CREATE TABLE IF NOT EXISTS docs (owner TEXT NOT NULL, name TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (owner, name));
     CREATE TABLE IF NOT EXISTS settings (owner TEXT PRIMARY KEY, json TEXT NOT NULL);
   `);
   return db;
@@ -162,6 +163,8 @@ export function forgetAccount(account: string) {
   gone.add(account);
   const d = open();
   for (const t of ['items', 'snaps', 'daily', 'sources', 'curves']) d.prepare(`DELETE FROM ${t} WHERE account = ?`).run(account);
+  // Ideas and labels made from its posts go too (what the creator said about ideas is theirs, and stays).
+  d.prepare("DELETE FROM docs WHERE name IN ('next-plan', 'next-labels') AND instr(json, ?) > 0").run(`"${account}:`);
   fs.rmSync(thumbDir(account), { recursive: true, force: true });
 }
 
@@ -172,6 +175,15 @@ export function getCurve(account: string, remoteId: string): { readAt: string; p
 export function saveCurve(account: string, remoteId: string, points: [number, number][]) {
   if (gone.has(account)) throw new Gone();
   open().prepare('INSERT INTO curves (account, remote_id, read_at, json) VALUES (?, ?, ?, ?) ON CONFLICT(account, remote_id) DO UPDATE SET read_at = excluded.read_at, json = excluded.json').run(account, remoteId, new Date().toISOString(), JSON.stringify(points));
+}
+
+/** What was worked out from the results and is kept (next.ts): labels, ideas, and what was said about them. */
+export function readDoc(owner: string, name: string): any {
+  const r = open().prepare('SELECT json FROM docs WHERE owner = ? AND name = ?').get(owner, name) as any;
+  return r ? JSON.parse(r.json) : null;
+}
+export function writeDoc(owner: string, name: string, v: unknown) {
+  open().prepare('INSERT INTO docs (owner, name, json) VALUES (?, ?, ?) ON CONFLICT(owner, name) DO UPDATE SET json = excluded.json').run(owner, name, JSON.stringify(v));
 }
 
 const DEFAULTS: Settings = { x: false, youtubeInsights: false, auto: true };

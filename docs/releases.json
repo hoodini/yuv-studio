@@ -1,5 +1,29 @@
 [
  {
+  "version": "0.22.0",
+  "date": "2026-12-30",
+  "title": {
+   "he": "מה להעלות עכשיו, לפי מה שעבד אצלך",
+   "en": "What to post next, from what worked for you"
+  },
+  "added": [
+   {
+    "he": "לשונית חדשה בתוצאות: \"מה להעלות עכשיו\". הסטודיו בודק על מה היה כל סרטון שפרסמת, משווה כל נושא לרגיל שלך, ומציע רעיונות: כותרת, משפט פתיחה, איך מצלמים, והסרטונים שלך שעליהם זה נשען.",
+    "en": "A new tab in Results: \"What to post next\". The studio checks what each video you posted was about, compares every subject with your usual, and proposes ideas: a title, a first sentence, how to film it, and the videos of yours it is built on."
+   },
+   {
+    "he": "\"לשמור לצילום\" שומר רעיון, וכשהוא מתפרסם מופיעה לידו התוצאה. \"לא בשבילי\" נזכר להבא.",
+    "en": "\"Save to film\" keeps an idea, and once it is posted its result appears beside it. \"Not for me\" is remembered."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "ברשימת הפרויקטים: לקוח עם כניסה משלו לא רואה עלויות, וסרטונים של שני אנשים לא מתערבבים בכרטיס אחד.",
+    "en": "In the project list: a customer with a login does not see costs, and videos of two people are not mixed in one card."
+   }
+  ]
+ },
+ {
   "version": "0.21.0",
   "date": "2026-12-30",
   "title": {

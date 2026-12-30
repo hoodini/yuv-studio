@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.21.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.22.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -49,6 +49,7 @@ As of version 0.21.0. The same guide, with a button that opens each thing, is in
 | **Save and share** | A file ready for Reels, TikTok, YouTube and more, several at once. The loudness is set for the networks by itself. | Top bar: Save & share | Works | 0.1.0 |
 | **Post to networks** | Publish and schedule to Instagram, YouTube and X. Nothing goes up without your approval. | Side menu: Post to networks | Needs connecting. Note: Connecting each account | 0.8.0 |
 | **Telegram bot** | Send a video in Telegram and get clips to approve. | Post to networks, then the Telegram bot | Needs connecting. Note: A bot of your own | 0.8.0 |
+| **What to post next** | Ideas for the next videos from the subjects that did better than your usual, with the videos of yours behind each idea. | Side menu: Results | Needs connecting. Note: A connected Instagram or YouTube account, 20 posted videos, and a connected AI | 0.22.0 |
 | **Results** | What happened to every published video: views, saves, when people left, and what worked for you. | Side menu: Results | Needs connecting. Note: A connected Instagram or YouTube account | 0.11.0 |
 | **Costs and usage** | What each project and AI run cost, and where people press in the studio. | Side menu: Costs and usage | Works | 0.8.0 |
 
@@ -70,5 +71,5 @@ As of version 0.21.0. The same guide, with a button that opens each thing, is in
 |---|---|---|---|---|
 | **Publishing to Facebook, TikTok and LinkedIn** | For now, save the video and upload it yourself. | Marked "Coming" in the publishing screen | Not built yet | - |
 | **An automatic message to whoever comments** | Someone comments a word and gets a private message. | No screen yet | Not built yet | - |
-| **A weekly growth plan** | What to film, how to edit and when to post, from your own results. Needs 20 to 30 measured videos first. | No screen yet | Not built yet | - |
+| **A weekly growth plan** | A ready weekly calendar: the ideas, the edit and the posting times together. The ideas themselves are already in Results. | No screen yet | Not built yet | - |
 | **The studio in the cloud, paid** | Use it with nothing installed. Today the studio runs on your computer, for free. | No sign-up or payment in the studio yet | Not built yet | - |

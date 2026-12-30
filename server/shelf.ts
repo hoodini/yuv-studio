@@ -58,7 +58,7 @@ beforeDelete.push((id) => {
   save();
 });
 
-const clipsOf = (p: Project) => p.tracks.flatMap((t) => t.clips);
+const clipsOf = (p: Project) => p.tracks.flatMap((t) => (Array.isArray(t?.clips) ? t.clips : [])).filter((c) => c && typeof c === 'object');
 /** How long each file is on the timeline. */
 function used(p: Project) {
   const out = new Map<string, number>();
@@ -88,21 +88,24 @@ export function families(projects: Project[], m: Record<string, Mark>): string[]
     return r;
   };
   const tie = (a: string, b: string) => void up.set(root(a), root(b));
-  const here = new Set(projects.map((p) => p.id));
-  const rows: { main: string; all: Set<string>; id: string }[] = [];
+  // One card never holds the projects of two people: what is done to the card must not reach somebody else's project.
+  const whose = new Map(projects.map((p) => [p.id, p.owner || '']));
+  const rows: { main: string; all: Set<string>; id: string; owner: string }[] = [];
   for (const p of projects) {
     root(p.id);
     const x = m[p.id];
     // What a person decided comes first, then where it was made from, and only then what the footage says.
-    if (x?.join) tie(p.id, `join:${x.join}`);
-    else if (p.from) tie(p.id, p.from);
-    if (x?.solo || (!x?.join && p.from && here.has(p.from))) continue;
+    const owner = p.owner || '';
+    const from = p.from && whose.get(p.from) === owner ? p.from : undefined;
+    if (x?.join) tie(p.id, `join:${owner}:${x.join}`);
+    else if (from) tie(p.id, from);
+    if (x?.solo || (!x?.join && from)) continue;
     const list = p.assets.filter(theirs);
     const main = mainOf(p, list);
     if (!main) continue;
-    const row = { main: keyOf(main), all: new Set(list.map(keyOf)), id: p.id };
+    const row = { main: keyOf(main), all: new Set(list.map(keyOf)), id: p.id, owner };
     // Each holds what the other is about. A shared opening or logo film is in both and is what neither is about.
-    for (const o of rows) if (row.all.has(o.main) && o.all.has(row.main)) tie(row.id, o.id);
+    for (const o of rows) if (o.owner === owner && row.all.has(o.main) && o.all.has(row.main)) tie(row.id, o.id);
     rows.push(row);
   }
   const out = new Map<string, string[]>();
@@ -122,12 +125,26 @@ const saying = (name: string) => {
 export const costs: { of?: () => Map<string, number | null> } = {};
 const HOUR = 3600e3;
 
+/** A damaged project is left out of the list; it must not take the list down for everybody. */
+function sound(p: Project) {
+  try {
+    clipsOf(p);
+    projectDuration(p);
+    posterOf(p);
+    return Array.isArray(p.assets);
+  } catch (e: any) {
+    console.error('[shelf]', p.id, e?.message || e);
+    return false;
+  }
+}
+
 export function shelf() {
   const m = marks();
-  const projects = listProjects().map((x) => loadProject(x!.id));
+  const projects = listProjects().map((x) => loadProject(x!.id)).filter(sound);
   const byId = new Map(projects.map((p) => [p.id, p]));
   const brands = listBrands();
-  const spent = costs.of?.();
+  // What it cost is the owner's business, not the customer's.
+  const spent = currentMember() ? undefined : costs.of?.();
   const videos = families(projects, m).map((ids) => {
     const list = ids.map((id) => byId.get(id)!).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
     const longest = Math.max(...list.map((p) => mainOf(p, p.assets.filter(theirs))?.duration || 0));
@@ -242,6 +259,7 @@ export function mountShelf(app: express.Express, wrap: Wrap) {
     const list = ids(req);
     const to = shelf().videos.find((v) => v.versions.some((x) => x.id === String(req.body?.with)));
     if (!to) throw Object.assign(new Error('with: which video?'), { status: 404 });
+    if (list.some((id) => (loadProject(id).owner || '') !== (to.versions[0].owner || ''))) throw Object.assign(new Error('These projects belong to different people, so they cannot be one video.'), { status: 409 });
     set(list, (x) => void delete x.solo);
     leave(list, to.id);
     // The video keeps the customer and the name it had: those that come in do not bring theirs.

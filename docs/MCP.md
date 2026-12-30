@@ -428,6 +428,8 @@ An agent should look before it edits and again after every visual change. The pi
 | `results_overview` | How the published videos did: totals, what went together with doing better (with the videos behind each finding and their links), the strongest and weakest against the creator's own usual. In chat apps with [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code) the answer comes with an interactive chart; elsewhere it is text with a link to the dashboard |
 | `list_results` | The videos with their numbers and links, sorted |
 | `get_result` | One video: every number, day by day, the retention curve (YouTube), and how it was edited |
+| `what_to_post_next` | Ideas for the next videos from what did better than the creator's usual, with the videos behind each one; `make: true` works out new ones |
+| `mark_idea` | Keep what the creator said about an idea: taken, not for them, or undo |
 | `refresh_results` | Read the accounts again now |
 | `link_result` | Say which project a video posted by hand was made in |
 

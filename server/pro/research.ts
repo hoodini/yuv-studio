@@ -175,7 +175,7 @@ const site = (url: string) => {
 };
 
 /** Recent articles about a subject, from an open news feed. */
-async function articles(q: string): Promise<{ title: string; url: string }[]> {
+export async function articles(q: string): Promise<{ title: string; url: string }[]> {
   try {
     const { body } = await fetchPublic(`https://www.bing.com/news/search?format=rss&q=${encodeURIComponent(q)}`, 2_000_000, () => AGENT);
     const part = (item: string, tag: string) => {

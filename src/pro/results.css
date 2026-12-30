@@ -26,6 +26,15 @@
   align-items: center;
   gap: 10px;
 }
+.rs-tabs {
+  justify-self: start;
+  max-width: 100%;
+}
+.rs-tabs button {
+  white-space: nowrap;
+  min-height: 40px;
+  padding: 0 16px;
+}
 .rs-bar .seg {
   max-width: 100%;
   overflow-x: auto;
