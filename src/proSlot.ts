@@ -38,6 +38,8 @@ export interface ProModule {
   DepthTitles?: ComponentType<{ language: string }>;
   /** Words that land as they are said, picked from the captions (the title panel). */
   WordEffect?: ComponentType;
+  /** The light, the clothes or the background of the footage, changed by a video model. */
+  AiEdit?: ComponentType<{ open?: boolean }>;
 }
 
 const found = import.meta.glob<ProModule>('./pro/index.tsx', { eager: true });

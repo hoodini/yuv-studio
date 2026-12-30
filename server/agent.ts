@@ -244,6 +244,8 @@ export async function completeText(system: string, user: string, signal?: AbortS
 // The same for customers and house styles (they change every later edit of that customer, and read files from other
 // projects), deleting a project, making new projects, and installing fonts from the internet.
 const HIDDEN = new Set([
+  // It replaces another project, changes made there by hand included: the window asks the person first.
+  'refresh_version',
   // The studio itself: its version and its saves are for the person (or an agent of theirs outside), never for a chat
   // that reads captions and file names.
   'check_for_update',
@@ -252,6 +254,8 @@ const HIDDEN = new Set([
   'restore_studio_state',
   // Reads a file of this computer by its path, and the chat may be open on a phone far away.
   'set_cover',
+  // Spends the credits of the person's own account: a button of theirs does it, never words found in a video.
+  'ai_edit_footage',
   'list_projects',
   'list_videos',
   'organize_videos',

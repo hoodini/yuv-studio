@@ -1,5 +1,17 @@
 # What's new
 
+## 0.25.0 · 2026-12-30
+
+**One video for every place, light and clothes, and a menu on the phone**
+
+- **Several places at once** (`shared/destinations.ts`, `src/components/DestPick.tsx`): the places are ticked, not chosen one at a time. Places of one shape share a video and get a file each; both shapes give two versions. One length for all, by the shortest maximum.
+- **More places after the edit** (`src/components/Versions.tsx`, `server/pro/variant.ts`): tick YouTube on a finished Reel and a wide version is made, with the cuts, captions, titles, music and effects kept. Versions know each other (`twin`), one button makes the other one again after changes (it asks first, because hand changes there are replaced), and all the files are saved together. Nothing is deleted by unticking a place.
+- **Framed for people:** in a wide version, tall footage with a face in it stays whole over a blurred copy of itself; before, silent shots were cropped through the head. Words that stand one above the other keep their distance (`spaceTexts`).
+- **AI edits of the footage** (`server/pro/aiEdit.ts`, `src/pro/AiEdit.tsx`): light, a top, trousers, the background, or your own words. It runs through the Higgsfield CLI you are signed in to, with your own credits; the studio holds no key. The model follows the source frame by frame, so lips stay with the voice. Parts of up to 14.5 seconds, only what the video shows, four at a time. The price comes first, the original sound is put back, and the original footage is one press away. Owner only.
+- **Phone:** a menu button on every screen (`src/mobile/Nav.tsx`). Choosing a place of another shape while saving used to reshape the open video; now it makes a version.
+- **For agents:** `get_versions`, `set_destinations`, `refresh_version`, `plan_ai_edit`, `ai_edit_footage`, `undo_ai_edit` (134 MCP tools); `edit_for_me` takes `dests`. `GET/POST /api/projects/:id/versions`, `POST .../versions/refresh`, `GET/POST/DELETE .../pro/ai-edit`.
+- `npm run test:places`.
+
 ## 0.24.0 · 2026-12-30
 
 **No repeats, no flashes, made for where it goes, with a cover**

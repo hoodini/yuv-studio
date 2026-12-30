@@ -390,6 +390,7 @@ export function SmartTab() {
   const [language, setLanguage] = useState(() => localStorage.getItem('studio.capLang') || 'auto');
   return (
     <div className="tab-body">
+      {pro?.AiEdit && <pro.AiEdit />}
       <label>
         <span>{L('שפת הדיבור', 'Spoken language')}</span>
         <select value={language} onChange={(e) => (setLanguage(e.target.value), localStorage.setItem('studio.capLang', e.target.value))}>

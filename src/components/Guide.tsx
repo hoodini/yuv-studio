@@ -41,11 +41,11 @@ export function ReleaseNotes({ r }: { r: Release }) {
   );
 }
 
-export function GuideDialog({ onClose, open = {}, phone }: { onClose: () => void; /** On the phone's own screens the directions still speak of the computer's. */ phone?: boolean; /** What this person can open from here, by the feature's target. */ open?: Record<string, (() => void) | undefined> }) {
+export function GuideDialog({ onClose, open = {}, phone, news }: { /** Start at what changed. */ news?: boolean; onClose: () => void; /** On the phone's own screens the directions still speak of the computer's. */ phone?: boolean; /** What this person can open from here, by the feature's target. */ open?: Record<string, (() => void) | undefined> }) {
   const { t, isHe } = useT();
   const L = (he: string, en: string) => (isHe ? he : en);
   const say = (x: { he: string; en: string }) => (isHe ? x.he : x.en);
-  const [tab, setTab] = useState<'features' | 'news'>('features');
+  const [tab, setTab] = useState<'features' | 'news'>(news ? 'news' : 'features');
   const [q, setQ] = useState('');
   const [ai, setAi] = useState(false);
   useEffect(() => {

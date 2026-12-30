@@ -1,5 +1,47 @@
 [
  {
+  "version": "0.25.0",
+  "date": "2026-12-30",
+  "title": {
+   "he": "סרטון אחד לכל היעדים, תאורה ובגדים, ותפריט בטלפון",
+   "en": "One video for every place, light and clothes, and a menu on the phone"
+  },
+  "added": [
+   {
+    "he": "כמה יעדים יחד: ריל וגם יוטיוב, או כל שילוב אחר. אפשר לבחור לפני העריכה, וגם אחרי שהסרטון מוכן.",
+    "en": "Several places at once: a Reel and YouTube, or any mix. Choose before the edit, or once the video is ready."
+   },
+   {
+    "he": "יעד בצורה אחרת מקבל גרסה משלו עם אותה עריכה. שינית משהו? כפתור אחד מעדכן גם את הגרסה השנייה.",
+    "en": "A place of another shape gets a version of its own with the same edit. Changed something? One button updates the other version too."
+   },
+   {
+    "he": "תאורה, בגדים ורקע: בינה מלאכותית משנה את הצילום עצמו, דרך חשבון Higgsfield שלך. המקור חוזר בלחיצה.",
+    "en": "Light, clothes and background: AI changes the footage itself, through your own Higgsfield account. The original comes back in one press."
+   },
+   {
+    "he": "בטלפון: כפתור תפריט בכל מסך, לדף הבית, למדריך, למה חדש, לספרייה, לעדכון ולאתר YUV.AI.",
+    "en": "On the phone: a menu button on every screen, to home, the guide, what's new, the library, updates and the YUV.AI site."
+   }
+  ],
+  "better": [
+   {
+    "he": "בגרסה לרוחב, צילום לאורך שיש בו פנים נשאר שלם במקום להיחתך.",
+    "en": "In a wide version, a tall shot with a face in it stays whole instead of being cropped."
+   },
+   {
+    "he": "בטלפון: בחירת יעד בצורה אחרת לא משנה יותר את הסרטון שפתוח.",
+    "en": "On the phone: choosing a place of another shape no longer changes the video that is open."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "בגרסה לרוחב, השם והכפתור שבסוף הסרטון לא עולים יותר זה על זה.",
+    "en": "In a wide version, the name and the button at the end no longer land on each other."
+   }
+  ]
+ },
+ {
   "version": "0.24.0",
   "date": "2026-12-30",
   "title": {

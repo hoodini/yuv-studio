@@ -9,6 +9,7 @@ import { nameDir, niceName } from '../shared/names';
 import { installDialogs } from './dialogs';
 import { type ShelfVideo, type Uploaded, api } from './api';
 import { AboutDialog } from './components/About';
+import { openVersions, VersionsHost } from './components/Versions';
 import { GuideDialog, unseenNews } from './components/Guide';
 import { AgentFx } from './components/AgentFx';
 import { ExportProgress, useFollowJob } from './components/ExportProgress';
@@ -167,8 +168,10 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   // Several destinations can be picked: one export each, rendered one after the other.
   // Where it was said to go before the edit is picked already.
   const [picked, setPicked] = useState<string[]>(() => {
-    const d = destinationOf(project.dest);
-    return d && (d.shape === '16:9') === project.width > project.height ? [d.preset] : [];
+    return (project.dests || [project.dest]).flatMap((x) => {
+      const d = destinationOf(x);
+      return d && (d.shape === '16:9') === project.width > project.height ? [d.preset] : [];
+    });
   });
   const preset = picked.length === 1 ? picked[0] : '';
   const [reframe, setReframe] = useState<'fit' | 'fill'>('fit');
@@ -242,6 +245,9 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
                 </button>
               ))}
             </div>
+            <button className="pill" onClick={() => (onClose(), openVersions())}>
+              <Send size={16} /> {reshapes ? (isHe ? 'מומלץ: גרסה שנערכת לצורה הזאת' : 'Recommended: a version edited for this shape') : isHe ? 'לעוד יעדים, גם בצורה אחרת' : 'More places, in another shape too'}
+            </button>
             {reshapes && (
               <div className="seg big" role="radiogroup">
                 <button className={reframe === 'fit' ? 'active' : ''} onClick={() => setReframe('fit')}>
@@ -409,8 +415,8 @@ export function App() {
   const [library, setLibrary] = useState(false);
   /** Just made: one line that says so, with what to do next. */
   const [fresh1, setFresh1] = useState('');
-  /** The same video in both shapes, when both were asked for. */
-  const [twins, setTwins] = useState<string[]>([]);
+  /** It came out in both shapes. */
+  const [twins, setTwins] = useState(false);
   const [showApi, setShowApi] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   // ?guide=1: a link straight to the guide.
@@ -532,7 +538,7 @@ export function App() {
     setFlow(null);
     setSimple(true);
     if (many) setReview(true);
-    else if (r.kind !== 'free') (setFresh1(r.projectId), setTwins([r.projectId, ...(r.also || []).map((x) => x.projectId)]));
+    else if (r.kind !== 'free') (setFresh1(r.projectId), setTwins(!!r.also?.length));
     for (const n of r.notes.slice(0, 1)) useStore.getState().notify(n);
   };
   return (
@@ -608,6 +614,9 @@ export function App() {
             <Sparkles size={16} /> {isHe ? 'ערוך לי' : 'Edit for me'}
           </button>
         )}
+        <button className="pill places-pill" data-track="versions.open" onClick={openVersions} title={isHe ? 'אותו סרטון לריל, ליוטיוב, לטיקטוק ועוד: כל יעד בצורה שלו' : 'The same video for Reels, YouTube, TikTok and more: each place in its own shape'}>
+          <Send size={16} /> {isHe ? 'יעדים' : 'Places'}
+        </button>
         <div className="cta-wrap sm">
           <button className="cta" onClick={() => setExporting(true)}>
             <Download size={19} /> {t('export')}
@@ -656,7 +665,7 @@ export function App() {
           onDone={(r) => {
             setAutoEdit(false);
             setAutoCtx(null);
-            if (r.kind === 'reel') void openProject(r.projectId).then(() => (setFresh1(r.projectId), setTwins([r.projectId, ...(r.also || []).map((x) => x.projectId)])));
+            if (r.kind === 'reel') void openProject(r.projectId).then(() => (setFresh1(r.projectId), setTwins(!!r.also?.length)));
             else setReview(true);
           }}
         />
@@ -685,23 +694,16 @@ export function App() {
         <button className="pill" onClick={openCover}>
           <ImageIcon size={18} /> {isHe ? 'קאבר' : 'Cover'}
         </button>
-        {twins.length > 1 && twins.includes(project.id) && (
-          <button
-            className="pill"
-            onClick={() => {
-              const next = twins[(twins.indexOf(project.id) + 1) % twins.length];
-              void openProject(next).then(() => setFresh1(next));
-            }}
-          >
-            {project.width > project.height ? (isHe ? 'לגרסה לאורך' : 'The tall version') : isHe ? 'לגרסה לרוחב' : 'The wide version'}
-          </button>
-        )}
+        <button className="pill" onClick={openVersions}>
+          <Send size={18} /> {twins ? (isHe ? 'לגרסה השנייה, ולכל היעדים' : 'The other version, and all the places') : isHe ? 'לעוד יעדים' : 'More places'}
+        </button>
         <button className="pill" onClick={() => setFresh1('')}>
           {isHe ? 'לערוך' : 'Edit'}
         </button>
       </div>
     )}
     <CoverHost />
+    <VersionsHost onSwitch={openProject} />
     {dashboard && pro?.Dashboard && <pro.Dashboard initialTab={dashboard} onClose={() => setDashboard(false)} />}
     {results && pro?.Results && <pro.Results start={results === 'next' ? 'next' : undefined} onClose={() => setResults(false)} onOpen={(id) => (setResults(false), void openProject(id))} />}
     {showApi && <ApiDialog onClose={() => setShowApi(false)} />}

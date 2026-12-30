@@ -41,7 +41,7 @@ const OPEN: [RegExp, string[]][] = [
   [/^\/share$/, ['POST']],
 ];
 /** Inside a project, still the owner's: files by path, the owner's voice, sending work to agents on this computer. */
-const CLOSED = /^\/api\/projects\/[\w-]+\/(assets\/import|speak|clone-voice|handoffs?|owner|pro\/(concepts|gphotos|outro))(\/|$)/;
+const CLOSED = /^\/api\/projects\/[\w-]+\/(assets\/import|speak|clone-voice|handoffs?|owner|pro\/(concepts|gphotos|outro|ai-edit))(\/|$)/;
 
 export function memberMay(method: string, rawPath: string): boolean {
   let path: string;

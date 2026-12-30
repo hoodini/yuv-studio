@@ -48,7 +48,10 @@ try {
   }
   ok(/'set_cover'/.test(fs.readFileSync('server/agent.ts', 'utf8').split('const HIDDEN')[1].split(']);')[0]), 'the chat in the editor does not have the tool');
 } finally {
-  fs.rmSync(dir, { recursive: true, force: true });
+  // Windows may still hold a file that was just read: a folder left in temp is not a failed test.
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {}
 }
 console.log(fail ? `\n${fail} failed` : '\nall good');
 process.exit(fail ? 1 : 0);

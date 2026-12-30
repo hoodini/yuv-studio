@@ -37,12 +37,19 @@ export const destinationOfPreset = (preset: unknown) => DESTINATIONS.find((d) =>
 export const lengthName = (s: number, he: boolean) =>
   !s ? (he ? 'כמה שצריך' : 'As needed') : s < 120 || s % 60 ? (he ? `${s} שניות` : `${s} s`) : he ? `${s / 60} דקות` : `${s / 60} min`;
 
+/** Known places, each once, in the order they were chosen. */
+export const cleanDests = (ids: unknown): Destination[] => [...new Set((Array.isArray(ids) ? ids : []).map(destinationOf).filter(Boolean) as Destination[])];
+
 /** What the server may use of a choice that came from outside. */
-export function cleanChoice(b: any): { dest?: Destination; length?: number; shapes?: ShapeChoice } {
-  const dest = destinationOf(b?.dest);
+export function cleanChoice(b: any): { dest?: Destination; dests: Destination[]; length?: number; shapes?: ShapeChoice } {
+  const dests = cleanDests([b?.dest, ...(Array.isArray(b?.dests) ? b.dests : [])]);
+  const dest = dests[0];
+  const max = Math.min(...dests.map((d) => d.max || 900), 900);
   const n = Number(b?.length);
-  const length = b?.length === undefined || b?.length === null || b?.length === '' || !Number.isFinite(n) || n < 0 ? undefined : n === 0 ? 0 : Math.min(dest?.max || 900, Math.max(10, Math.round(n)));
-  return { dest, length: length ?? (dest ? dest.length : undefined), shapes: b?.shapes === 'both' || b?.shapes === '9:16' || b?.shapes === '16:9' ? b.shapes : undefined };
+  const length = b?.length === undefined || b?.length === null || b?.length === '' || !Number.isFinite(n) || n < 0 ? undefined : n === 0 ? 0 : Math.min(max, Math.max(10, Math.round(n)));
+  // Places of both shapes need both; one shape said on purpose for places of one shape is kept.
+  const both = new Set(dests.map((d) => d.shape)).size > 1;
+  return { dest, dests, length: length ?? (dest ? (dest.length ? Math.min(dest.length, max) : max < 900 ? max : 0) : undefined), shapes: both ? 'both' : b?.shapes === 'both' || b?.shapes === '9:16' || b?.shapes === '16:9' ? b.shapes : undefined };
 }
 
 /** The length asked for in free text, in seconds ("90 שניות", "2 דקות", "a 60 second video"), or null. */

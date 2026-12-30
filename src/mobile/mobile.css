@@ -1099,3 +1099,90 @@ html.m-mode body {
 .m-app .cover-row {
   justify-content: center;
 }
+
+/* ---------- 0.25.0: one menu button on every screen ---------- */
+.m-nav-btn {
+  position: relative;
+}
+.m-nav-btn > i {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--cyan);
+}
+.m-nav-out {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 4, 8, 0.66);
+}
+.m-nav {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: min(330px, 86vw);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: calc(14px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--panel-2);
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.7);
+}
+.m-nav header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.m-nav header b {
+  flex: 1;
+  font-size: calc(20px * var(--ts, 1));
+}
+.m-nav > button,
+.m-nav > a {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 54px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--ink);
+  font-size: calc(18px * var(--ts, 1));
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+}
+.m-nav > button:active,
+.m-nav > a:active {
+  background: rgba(var(--w), 0.08);
+}
+.m-nav svg {
+  flex: none;
+  color: var(--cyan-2);
+}
+.m-nav span {
+  flex: 1;
+}
+.m-nav em {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--cyan);
+  color: #08080c;
+  font-size: calc(14px * var(--ts, 1));
+  font-style: normal;
+  font-weight: 700;
+}
+.m-nav hr {
+  width: 100%;
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid rgba(var(--w), 0.12);
+}

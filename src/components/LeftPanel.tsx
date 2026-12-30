@@ -271,6 +271,10 @@ const TABS = [
   { id: 'smart', icon: Sparkles, C: SmartTab },
   { id: 'agent', icon: Bot, C: AgentTab },
 ];
+/** The light, the clothes and the background: a tool of its own in the simple view, inside the automatic tools in the full editor. */
+function LightTab() {
+  return <div className="tab-body">{pro?.AiEdit && <pro.AiEdit open />}</div>;
+}
 
 /** `only`: show just that tab, with no tab bar (the simple view docks the assistant alone beside the video). */
 export function LeftPanel({ only }: { only?: string } = {}) {
@@ -280,7 +284,7 @@ export function LeftPanel({ only }: { only?: string } = {}) {
   // the agent tab's chat survives switching tabs: it is hidden, not unmounted
   const { t } = useT();
   // Cutting has its own panel in the simple view; in the full editor it is on the timeline.
-  const Body = tab === 'cut' ? CutTab : (TABS.find((x) => x.id === tab) || TABS[0]).C;
+  const Body = tab === 'cut' ? CutTab : tab === 'light' ? LightTab : (TABS.find((x) => x.id === tab) || TABS[0]).C;
   return (
     <aside className={`panel left-panel${only ? ' docked' : ''}`} aria-label={only === 'agent' ? t('agent') : undefined}>
       <div className="tabs" role="tablist" hidden={!!only}>

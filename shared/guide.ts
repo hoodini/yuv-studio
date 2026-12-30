@@ -52,6 +52,8 @@ export const FEATURES: FeatureGroup[] = [
       f('taste', '0.8.0', 'ready', w('ההעדפות הקבועות שלי', 'My usual preferences'), w('הכללים שכל עריכה אוטומטית קוראת: קצב, מוזיקה, אפקטים, סיום, ומה אף פעם לא לעשות.', 'The rules every automatic edit reads: pace, music, effects, ending, and what never to do.'), w('ערוך לי, ואז "ההעדפות הקבועות שלי"', 'Edit for me, then My usual preferences'), { open: 'edit' }),
       f('landing', '0.11.0', 'ready', w('מילים נוחתות', 'Words that land'), w('עד שש מילים נוחתות על המסך במתכת בדיוק כשהן נאמרות. העריכה האוטומטית מוסיפה את זה לבד כשיש רגע שמתאים.', 'Up to six words land in metal exactly as they are said. The automatic edit adds it by itself when a moment deserves it.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
       f('goal', '0.24.0', 'ready', w('לאן הסרטון, כמה זמן ובאיזו צורה', 'Where it goes, how long, which shape'), w('בוחרים ריל, סטורי, טיקטוק, שורטס, יוטיוב, לינקדאין או X. האורך והצורה מוצעים לבד, אפשר גם לאורך וגם לרוחב יחד, והקובץ נדחס לגודל שהיעד מקבל.', 'Choose Reel, Story, TikTok, Shorts, YouTube, LinkedIn or X. The length and shape are suggested, you can have both shapes at once, and the file is compressed to the size it accepts.'), w('בחלון של סרטון חדש, ובמסך השמירה', 'In the new video window, and when saving'), { open: 'edit' }),
+      f('places', '0.25.0', 'ready', w('סרטון אחד לכמה יעדים', 'One video, several places'), w('גם ריל וגם יוטיוב: מסמנים כמה יעדים לפני העריכה, או אחרי שהסרטון מוכן. יעד בצורה אחרת מקבל גרסה משלו עם אותה עריכה, ממוסגרת מחדש, וכל הקבצים נשמרים בלחיצה אחת.', 'A Reel and YouTube too: tick several places before the edit, or once the video is ready. A place of another shape gets a version of its own with the same edit, framed anew, and all the files are saved in one press.'), w('בחלון של סרטון חדש; בסרטון מוכן: "שמירה ושיתוף", ואז "לעוד יעדים". בטלפון: שלוש הנקודות', 'In the new video window; in a ready video: "Save and share", then "More places". On the phone: the three dots')),
+      f('aiedit', '0.25.0', 'setup', w('תאורה, בגדים ורקע בצילום קיים', 'Light, clothes and background of footage you have'), w('בינה מלאכותית משנה את הצילום עצמו: תאורת סטודיו בצבעי המותג, חולצה, מכנסיים או רקע. הפנים, התנועה והקול נשארים. המחיר מוצג לפני, והמקור חוזר בלחיצה.', 'AI changes the footage itself: studio light in your brand colours, a top, trousers or the background. The face, the movement and the sound stay. The price is shown first, and the original comes back in one press.'), w('ליד הסרטון: "תאורה ובגדים"', 'Beside the video: "Light, clothes"'), { open: 'tool:light', needs: w('חשבון Higgsfield משלך', 'A Higgsfield account of your own') }),
       f('cover', '0.24.0', 'ready', w('קאבר לסרטון', 'A cover for the video'), w('תמונה חדה מהסרטון עם כותרת גדולה, בצבעים ובלוגו שלך, 9:16 או 16:9. יש גם בקשה מוכנה למודל תמונות משלך.', 'A sharp picture from the video with a big title, in your colours and logo, 9:16 or 16:9. There is also a ready request for an image model of your own.'), w('כשהסרטון מוכן: הכפתור "קאבר". אפשר גם לבקש מראש, בחלון של סרטון חדש', 'When the video is ready: the "Cover" button. You can also ask for it up front, in the new video window')),
       f('shape', '0.23.0', 'ready', w('לאורך או לרוחב, מההתחלה', 'Tall or wide, from the start'), w('בוחרים צורה לפני העריכה, או כותבים "9:16" בבקשה. החלפה אחר כך ממלאת את כל המסך סביב מה שחשוב בתמונה.', 'Choose the shape before the edit, or write "9:16" in the request. Changing it later fills the whole frame around what matters in the picture.'), w('בחלון של סרטון חדש ובערוך לי', 'In the new video window and in Edit for me'), { open: 'edit' }),
       f('concepts', '0.8.0', 'setup', w('קונספטים: לערוך את הבא כמו זה', 'Concepts: edit the next one like this'), w('שומר איך נערך סרטון שאהבת, ומחיל את זה על הבא.', 'Keeps how a video you liked was edited, and applies it to the next.'), w('לצד הסרטון: לבקש מה-AI, ואז "קונספטים"', 'Beside the video: Ask the AI, then Concepts'), { open: 'tool:agent', needs: w('מפתח API למודל', 'An API key for a model') }),
@@ -126,6 +128,22 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.25.0',
+    date: '2026-12-30',
+    title: w('סרטון אחד לכל היעדים, תאורה ובגדים, ותפריט בטלפון', 'One video for every place, light and clothes, and a menu on the phone'),
+    added: [
+      w('כמה יעדים יחד: ריל וגם יוטיוב, או כל שילוב אחר. אפשר לבחור לפני העריכה, וגם אחרי שהסרטון מוכן.', 'Several places at once: a Reel and YouTube, or any mix. Choose before the edit, or once the video is ready.'),
+      w('יעד בצורה אחרת מקבל גרסה משלו עם אותה עריכה. שינית משהו? כפתור אחד מעדכן גם את הגרסה השנייה.', 'A place of another shape gets a version of its own with the same edit. Changed something? One button updates the other version too.'),
+      w('תאורה, בגדים ורקע: בינה מלאכותית משנה את הצילום עצמו, דרך חשבון Higgsfield שלך. המקור חוזר בלחיצה.', 'Light, clothes and background: AI changes the footage itself, through your own Higgsfield account. The original comes back in one press.'),
+      w('בטלפון: כפתור תפריט בכל מסך, לדף הבית, למדריך, למה חדש, לספרייה, לעדכון ולאתר YUV.AI.', "On the phone: a menu button on every screen, to home, the guide, what's new, the library, updates and the YUV.AI site."),
+    ],
+    better: [
+      w('בגרסה לרוחב, צילום לאורך שיש בו פנים נשאר שלם במקום להיחתך.', 'In a wide version, a tall shot with a face in it stays whole instead of being cropped.'),
+      w('בטלפון: בחירת יעד בצורה אחרת לא משנה יותר את הסרטון שפתוח.', 'On the phone: choosing a place of another shape no longer changes the video that is open.'),
+    ],
+    fixed: [w('בגרסה לרוחב, השם והכפתור שבסוף הסרטון לא עולים יותר זה על זה.', 'In a wide version, the name and the button at the end no longer land on each other.')],
+  },
   {
     version: '0.24.0',
     date: '2026-12-30',

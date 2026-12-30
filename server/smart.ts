@@ -181,7 +181,7 @@ export async function makeShort(projectId: string, o: { start: number; end: numb
   const end = Math.min(total, Number(o.end));
   if (!(end - start > 1)) throw Object.assign(new Error('The clip must be longer than one second.'), { status: 400 });
   const fresh = newProject(`${src.name} · ${o.title || `${Math.round(start)}s`}`.slice(0, 120), src.width, src.height, src.fps);
-  const copy: Project = { ...structuredClone(src), id: fresh.id, from: src.id, name: fresh.name, rev: 0, createdAt: fresh.createdAt, updatedAt: fresh.updatedAt } as Project;
+  const copy: Project = { ...structuredClone(src), id: fresh.id, from: src.id, twin: undefined, dests: undefined, name: fresh.name, rev: 0, createdAt: fresh.createdAt, updatedAt: fresh.updatedAt } as Project;
   if (end < total) cutRange(copy, end, total + 1);
   if (start > 0) cutRange(copy, 0, start);
   for (const t of copy.tracks) t.clips = t.clips.filter((c) => clipEnd(c) > 0.01);

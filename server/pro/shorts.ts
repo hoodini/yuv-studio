@@ -731,7 +731,7 @@ async function buildClip(src: Project, lines: Line[], tr: Record<string, Word[]>
   // A file name a phone made up says nothing: then the title stands alone.
   const name = (plan.title && src.name && !isAutoName(src.name) && !plan.title.includes(src.name) ? `${src.name.slice(0, 40)} · ${plan.title}` : plan.title || src.name).slice(0, 100);
   const fresh = newProject(name, src.width, src.height, src.fps);
-  const p: Project = { ...structuredClone(src), id: fresh.id, from: src.id, name: fresh.name, rev: 0, createdAt: fresh.createdAt, updatedAt: fresh.updatedAt } as Project;
+  const p: Project = { ...structuredClone(src), id: fresh.id, from: src.id, twin: undefined, dests: undefined, name: fresh.name, rev: 0, createdAt: fresh.createdAt, updatedAt: fresh.updatedAt } as Project;
   const remove: [number, number][] = [];
   let at = 0;
   for (const [a, b] of keep) {

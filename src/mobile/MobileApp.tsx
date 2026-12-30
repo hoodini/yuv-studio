@@ -9,12 +9,12 @@ import { ReadyNote } from '../components/Setup';
 import { Shelf } from '../components/Shelf';
 import { useMe } from '../me';
 import { playback, usePlayhead, usePlaying } from '../playback';
-import { BookOpen, RefreshCw, ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, Download, Film, FolderOpen, Images, Image as ImageIcon, LayoutDashboard, Lightbulb, TrendingUp, Loader2, MessageCircle, Monitor, Maximize, MoreHorizontal, Palette, Pause, Play, RotateCcw, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, Download, Film, FolderOpen, Images, Image as ImageIcon, LayoutDashboard, Lightbulb, TrendingUp, Loader2, MessageCircle, Monitor, Maximize, MoreHorizontal, Palette, Pause, Play, RotateCcw, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
 import { DESTINATIONS, destinationOf, destinationOfPreset } from '../../shared/destinations';
 import { CoverHost, openCover } from '../components/Cover';
 import { destNote } from '../components/DestPick';
-import { GuideDialog } from '../components/Guide';
-import { UpdateDialog, useUpdate } from '../components/UpdateDialog';
+import { openVersions, VersionsHost } from '../components/Versions';
+import { NavButton, NavHost, onPage, openPage } from './Nav';
 import { useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS } from '../../shared/presets';
 import type { Job, Project } from '../../shared/types';
@@ -65,7 +65,6 @@ const S = {
   where: { he: 'לאן הסרטון?', en: 'Where is it going?' },
   more: { he: 'עוד אפשרויות', en: 'More options' },
   another: { he: 'לשמור בצורה אחרת', en: 'Save in another shape' },
-  reshaped: { he: 'הצורה השתנתה. ככה הסרטון ייראה.', en: 'The shape has changed. This is how it will look.' },
   start: { he: 'שמירה לטלפון', en: 'Save to phone' },
   exporting: { he: 'שומר', en: 'Saving' },
   ready: { he: 'הסרטון מוכן', en: 'Your video is ready' },
@@ -223,16 +222,6 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
   /** A file picked from the gallery or shared to the studio: shown first, uploaded only after a tap. */
   const [pending, setPending] = useState<{ file: File; from: 'pick' | 'share' } | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const toDesktop = useDesktop();
-  const [publishing, setPublishing] = useState(false);
-  const [dashboard, setDashboard] = useState(false);
-  const [guide, setGuide] = useState(() => new URLSearchParams(location.search).has('guide'));
-  const [updates, setUpdates] = useState(() => new URLSearchParams(location.search).has('update'));
-  const newer = useUpdate((s) => s.info?.available?.version);
-  useEffect(() => {
-    if (owner) void useUpdate.getState().load();
-  }, [owner]);
-  const [results, setResults] = useState<boolean | 'next'>(() => (new URLSearchParams(location.search).get('results') === 'next' ? 'next' : new URLSearchParams(location.search).has('results')));
   /** A new project being filled from Google Photos (its id), while the picker and downloads run. */
   const [gp, setGp] = useState('');
   const fromGoogle = async () => {
@@ -285,6 +274,7 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
     };
   }, []);
 
+  useEffect(() => onPage((p) => p === 'library' && setLibrary(true)), []);
   useEffect(() => {
     loadUps();
     // A video shared to the studio from the phone's gallery (Android share sheet, see public/sw.js).
@@ -299,15 +289,13 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
   return (
     <div className="m-screen">
       <header className="m-top">
+        <NavButton />
         <div className="m-brand">
           <img src="/brand/mark-128.png" alt="" width={30} height={30} />
           <b>YUV.AI</b>
           <span>STUDIO</span>
         </div>
         <A11yButton className="m-chip" phone />
-        <button className="m-chip" onClick={() => useStore.setState({ lang: he ? 'en' : 'he' })} aria-label="Language">
-          {he ? 'EN' : 'עב'}
-        </button>
       </header>
 
       {error && <ErrorNote error={error} jump />}
@@ -381,22 +369,22 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
               </button>
             )}
             {more && !gp && owner && pro?.PublishCenter && (
-              <button className="m-opt" onClick={() => setPublishing(true)}>
+              <button className="m-opt" onClick={() => openPage('publish')}>
                 <Send size={20} /> {he ? 'לפרסם ברשתות' : 'Publish to social networks'}
               </button>
             )}
             {more && !gp && owner && pro?.Results && (
-              <button className="m-opt" data-track="m.next" onClick={() => setResults('next')}>
+              <button className="m-opt" data-track="m.next" onClick={() => openPage('next')}>
                 <Lightbulb size={20} /> {he ? 'מה להעלות עכשיו' : 'What to post next'}
               </button>
             )}
             {more && !gp && owner && pro?.Results && (
-              <button className="m-opt" data-track="m.results" onClick={() => setResults(true)}>
+              <button className="m-opt" data-track="m.results" onClick={() => openPage('results')}>
                 <TrendingUp size={20} /> {he ? 'איך הסרטונים הצליחו' : 'How the videos did'}
               </button>
             )}
             {more && !gp && owner && pro?.Dashboard && (
-              <button className="m-opt" onClick={() => setDashboard(true)}>
+              <button className="m-opt" onClick={() => openPage('clients')}>
                 <LayoutDashboard size={20} /> {he ? 'לקוחות ועלויות' : 'Customers and costs'}
               </button>
             )}
@@ -409,34 +397,7 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
       </section>
 
       {library && <Library useLabel={he ? 'סרטון חדש מזה' : 'New video from this'} onUpload={(files) => (setLibrary(false), start(files))} onClose={() => (setLibrary(false), loadUps())} onUse={(items) => (setLibrary(false), onNew({ items }))} />}
-      {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
-      {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} onOpen={onOpen} />}
-      {results && pro?.Results && <pro.Results start={results === 'next' ? 'next' : undefined} onClose={() => setResults(false)} onOpen={onOpen} />}
-      {updates && owner && <UpdateDialog onClose={() => setUpdates(false)} />}
-      {guide && (
-        <GuideDialog
-          phone
-          onClose={() => setGuide(false)}
-          open={{
-            update: owner ? () => setUpdates(true) : undefined,
-            publish: owner && pro?.PublishCenter ? () => setPublishing(true) : undefined,
-            results: owner && pro?.Results ? () => setResults(true) : undefined,
-            costs: owner && pro?.Dashboard ? () => setDashboard(true) : undefined,
-          }}
-        />
-      )}
       <footer className="m-foot">
-        <button className="m-link" onClick={() => setGuide(true)}>
-          <BookOpen size={16} /> {he ? 'מדריך ומה חדש' : "Guide and what's new"}
-        </button>
-        {owner && (
-          <button className="m-link" onClick={() => setUpdates(true)}>
-            <RefreshCw size={16} /> {newer ? (he ? `יש גרסה חדשה, ${newer}` : `A new version, ${newer}`) : he ? 'עדכון וגיבוי' : 'Update and backup'}
-          </button>
-        )}
-        <button className="m-link" onClick={toDesktop}>
-          <Monitor size={16} /> {t('fullEditor')}
-        </button>
         <p className="m-hint">{t('install')}</p>
       </footer>
     </div>
@@ -656,7 +617,6 @@ function StylePanel({ project, onMake }: { project: Project; onMake: () => void 
 
 function ExportPanel({ project }: { project: Project }) {
   const { t, he } = useL();
-  const reload = useStore((s) => s.reload);
   const ratio = project.width / project.height;
   // Where it was said to go before the edit; else the first place of its shape.
   const [preset, setPreset] = useState(() => {
@@ -664,27 +624,17 @@ function ExportPanel({ project }: { project: Project }) {
     const fits = (id: string) => Math.abs(EXPORT_PRESETS.find((x) => x.id === id)!.width / EXPORT_PRESETS.find((x) => x.id === id)!.height - ratio) < 0.02;
     return own && fits(own.preset) ? own.preset : DESTINATIONS.find((d) => fits(d.preset))?.preset || (fits('square') ? 'square' : 'reels');
   });
-  const [reshaped, setReshaped] = useState(false);
   const [busy, setBusy] = useState<{ label: string; value: number } | null>(null);
   /** The finished export. On iOS `file` holds the video, already downloaded, so a tap saves it at once. */
   const [done, setDone] = useState<{ url: string; name: string; file?: File } | null>(null);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
-  /** A destination of another shape reshapes the project now (server op "reshape"), so the preview shows the result. */
-  const choose = async (id: string) => {
+  /** A destination of another shape never changes this video: it gets a version of its own (components/Versions.tsx). */
+  const choose = (id: string) => {
+    const p = EXPORT_PRESETS.find((x) => x.id === id)!;
+    if (id !== 'square' && Math.abs(p.width / p.height - ratio) > 0.02) return openVersions();
     setPreset(id);
     setError('');
-    const p = EXPORT_PRESETS.find((x) => x.id === id)!;
-    if (Math.abs(p.width / p.height - project.width / project.height) < 0.02) return;
-    try {
-      await flushSave();
-      // It fills the new shape around what matters in each shot, never a band in the middle.
-      await api.op(project.id, 'reshape', { width: p.width, height: p.height, mode: 'fill' });
-      await reload();
-      setReshaped(true);
-    } catch (e: any) {
-      setError(String(e.message || e));
-    }
   };
   /**
    * Export, then get the video onto the phone without a second "download" step.
@@ -773,13 +723,12 @@ function ExportPanel({ project }: { project: Project }) {
           <h3 className="m-q">{t('where')}</h3>
           <div className="dest-chips" role="radiogroup" aria-label={t('where')}>
             {[...DESTINATIONS.map((d) => [d.preset, he ? d.he : d.en]), ['square', he ? 'ריבוע' : 'Square']].map(([id, label]) => (
-              <button key={id} role="radio" aria-checked={preset === id} onClick={() => void choose(id)}>
+              <button key={id} role="radio" aria-checked={preset === id} onClick={() => choose(id)}>
                 {label}
               </button>
             ))}
           </div>
           <p className="m-hint">{destNote(destinationOfPreset(preset), projectDuration(project), he)}</p>
-          {reshaped && <p className="m-hint">{t('reshaped')}</p>}
           <button className="m-cta" onClick={go} disabled={!projectDuration(project)}>
             <Download size={20} /> {t('start')}
           </button>
@@ -903,6 +852,7 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
         <button className="m-icon" onClick={onBack} aria-label={he ? 'חזרה' : 'Back'}>
           <ArrowLeft size={22} className="flip-rtl" />
         </button>
+        <NavButton />
         <h1 dir={nameDir(niceName(project.name, project.createdAt, he))}>{niceName(project.name, project.createdAt, he)}</h1>
         <button className="m-icon" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-haspopup="menu" aria-label={t('more')}>
           <MoreHorizontal size={22} />
@@ -916,6 +866,9 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
                   <Sparkles size={20} /> {he ? 'עריכה מתקדמת' : 'Advanced edit'}
                 </button>
               )}
+              <button role="menuitem" onClick={openVersions}>
+                <Send size={20} /> {he ? 'לעוד יעדים (ריל, יוטיוב...)' : 'More places (Reel, YouTube...)'}
+              </button>
               <button role="menuitem" onClick={openCover}>
                 <ImageIcon size={20} /> {he ? 'קאבר' : 'Cover'}
               </button>
@@ -966,18 +919,14 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
           ) : (
             <p className="m-hint">{he ? 'לוחצים על הנגן כדי לראות אותו.' : 'Press play to watch it.'}</p>
           )}
-          {!!made.also?.length && made.clips.length < 2 && (
-            <div className="m-nums" role="radiogroup" aria-label={he ? 'צורה' : 'Shape'}>
-              {[made.id, ...made.also].map((id, i) => (
-                <button key={id} role="radio" aria-checked={id === project.id} onClick={() => void onSwitch(id)}>
-                  {(project.width > project.height) === (id === project.id) ? (he ? 'לרוחב' : 'Wide') : he ? 'לאורך' : 'Tall'}
-                </button>
-              ))}
-            </div>
-          )}
           <button className="m-cta" onClick={() => goTab('export')}>
             <Download size={20} /> {t('start')}
           </button>
+          {made.clips.length < 2 && (
+            <button className="m-btn" onClick={openVersions}>
+              <Send size={20} /> {made.also?.length ? (he ? 'לגרסה השנייה, ולכל היעדים' : 'The other version, and all the places') : he ? 'להתאים לעוד יעדים' : 'Fit it to more places'}
+            </button>
+          )}
           <button className="m-btn" onClick={openCover}>
             <ImageIcon size={20} /> {he ? 'קאבר' : 'Cover'}
           </button>
@@ -1093,6 +1042,8 @@ export function MobileApp() {
     <div className="m-app">
       {screen === 'project' && project ? <ProjectScreen onReady={(r) => void done(r).catch((e) => useStore.getState().notify(String(e.message || e)))} hand={hand} setHand={setHand} made={made} setMade={setMade} onNew={setFlow} onBack={back} onSwitch={swap} /> : screen === 'project' ? <div className="m-loading"><Loader2 className="spin" /></div> : <Home key={flow ? 'flow' : 'home'} onNew={setFlow} onOpen={(id) => void open(id)} />}
       <CoverHost />
+      <VersionsHost onSwitch={swap} />
+      <NavHost onHome={() => (setFlow(null), screen === 'project' && back())} onOpen={(id) => void open(id).catch((e) => useStore.getState().notify(String(e.message || e)))} />
       {flow && <NewVideo start={flow} onClose={(working) => (setFlow(null), working && screen === 'project' && back())} onDone={(r) => void done(r).catch((e) => useStore.getState().notify(String(e.message || e)))} />}
       {toast && <div className="m-toast" dir="auto">{toast}</div>}
       {screen === 'project' && project && <AgentFx />}

@@ -1,9 +1,11 @@
 // The simple view's tools: every everyday thing to do to a video, by its everyday name, always on the screen. The name
 // opens its panel beside the video, and the view stays as it is. (Until now the simple view offered the assistant
 // only: cutting, a title, music and a logo were found in the full editor, which most people never opened.)
-import { Bot, Captions, Clapperboard, Film, Mic, Music, Palette, Scissors, SlidersHorizontal, Sparkles, Type } from 'lucide-react';
+import { Bot, Captions, Clapperboard, Film, Mic, Music, Palette, Scissors, Shirt, SlidersHorizontal, Sparkles, Type } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { useT } from '../i18n';
+import { useMe } from '../me';
+import { pro } from '../proSlot';
 import { useStore } from '../store';
 import { Inspector } from './Inspector';
 import { LeftPanel } from './LeftPanel';
@@ -18,13 +20,16 @@ export const TOOLS: { id: string; icon: ComponentType<{ size?: number }>; he: st
   { id: 'voice', icon: Mic, he: 'קריינות', en: 'Narration' },
   { id: 'stock', icon: Clapperboard, he: 'צילומים חינם', en: 'Free footage' },
   { id: 'brand', icon: Palette, he: 'לוגו ומיתוג', en: 'Logo and brand' },
+  { id: 'light', icon: Shirt, he: 'תאורה ובגדים', en: 'Light, clothes' },
   { id: 'smart', icon: Sparkles, he: 'שיפורים', en: 'Auto fixes' },
 ];
 
 export function ToolDock({ tool, onTool }: { tool: string; onTool: (id: string) => void }) {
   const { isHe } = useT();
   const chosen = useStore((s) => s.selection.length === 1);
-  const items = chosen ? [{ id: 'edit', icon: SlidersHorizontal, he: 'מה שנבחר', en: 'Selected' }, ...TOOLS] : TOOLS;
+  const owner = useMe((s) => s.owner);
+  const tools = TOOLS.filter((x) => x.id !== 'light' || (owner && pro?.AiEdit));
+  const items = chosen ? [{ id: 'edit', icon: SlidersHorizontal, he: 'מה שנבחר', en: 'Selected' }, ...tools] : tools;
   const now = tool === 'edit' && !chosen ? 'agent' : tool;
   return (
     <div className="dock">

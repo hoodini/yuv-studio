@@ -3,7 +3,7 @@
 import { splitTitle } from '../../shared/cover';
 import { DESTINATIONS, cleanChoice } from '../../shared/destinations';
 import { coverKit, coverTitle, makeCover, platePath, plates, setCover, usualCover } from './cover';
-import { otherShape, shapeOf } from './variant';
+import { otherShape, setPlaces, shapeOf, versionsOf } from './variant';
 import { shapeFromText } from '../../shared/shape';
 import type express from 'express';
 import fs from 'node:fs';
@@ -13,6 +13,7 @@ import { applyBrand } from '../brands';
 import { DIRS, deleteProject, listProjects, loadProject, mutate, saveProject, startJob } from '../store';
 import { mcpExtensions } from '../mcp';
 import { mountConcepts } from './concepts';
+import { mountAiEdit } from './aiEdit';
 import { mountDepth } from './depth';
 import { mountWordEffect } from './wordEffect';
 import { cleanShortsOptions, lastRun, makeReadyClips, saveRun } from './shorts';
@@ -43,6 +44,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
   mountResults(app, h);
   resultsTools(h.base);
   mountDepth(app, h);
+  mountAiEdit(app, h);
   mountWordEffect(app, h);
   mountUsage(app, h);
 
@@ -123,7 +125,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
     let target = src.id;
     if (src.tracks.some((t) => t.clips.length) && b.inPlace !== true) {
       const fresh = newProject(`${src.name} · ${o.ui === 'en' ? 'auto edit' : 'עריכה אוטומטית'}`.slice(0, 120), src.width, src.height, src.fps);
-      const copy = { ...structuredClone(src), id: fresh.id, from: src.id, name: fresh.name, rev: 0, createdAt: fresh.createdAt, updatedAt: fresh.updatedAt, tracks: [] as any[], markIn: null, markOut: null };
+      const copy = { ...structuredClone(src), id: fresh.id, from: src.id, twin: undefined, dests: undefined, name: fresh.name, rev: 0, createdAt: fresh.createdAt, updatedAt: fresh.updatedAt, tracks: [] as any[], markIn: null, markOut: null };
       saveProject(copy as any);
       target = copy.id;
     }
@@ -152,16 +154,19 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
    * shape too, and a cover for each. None of it can fail the edit: the video is there already.
    */
   const finish = async (ids: string[], b: any, update: (f: number, m?: string) => void) => {
-    const { dest, shapes } = cleanChoice(b);
+    const { dest, dests, shapes } = cleanChoice(b);
     const M = (he: string, en: string) => (b.ui === 'en' ? en : he);
     const also: { projectId: string; shape: string }[] = [];
     const notes: string[] = [];
-    if (dest) for (const id of ids) mutate(id, (d) => void (shapeOf(d) === dest.shape && (d.dest = dest.id)), 'auto');
+    if (dest) for (const id of ids) mutate(id, (d) => {
+      const mine = dests.filter((x) => x.shape === shapeOf(d)).map((x) => x.id);
+      if (mine.length) ((d.dest = mine[0]), (d.dests = mine));
+    }, 'auto');
     if (shapes === 'both') {
       update(0.97, M('מתאים גם לצורה השנייה', 'Fitting the other shape too'));
       for (const id of ids)
         try {
-          also.push(otherShape(id));
+          also.push(await otherShape(id, dests.map((d) => d.id)));
         } catch (e: any) {
           notes.push(M(`הגרסה בצורה השנייה לא נוצרה: ${String(e?.message || e).slice(0, 140)}`, `The other shape was not made: ${String(e?.message || e).slice(0, 140)}`));
         }
@@ -185,6 +190,18 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
     }
     return { also, notes };
   };
+
+  // ----- the same video for other places (server/pro/variant.ts) -----
+  app.get('/api/projects/:id/versions', h.wrap((req) => ({ versions: versionsOf(h.pid(req)) })));
+  app.post('/api/projects/:id/versions', h.wrap(async (req) => ({ versions: await setPlaces(h.pid(req), req.body?.dests) })));
+  /** What was changed here goes to the other shape too, framed anew. What was changed there by hand is replaced. */
+  app.post('/api/projects/:id/versions/refresh', h.wrap(async (req) => {
+    const id = h.pid(req);
+    const other = versionsOf(id)[1];
+    if (!other) throw Object.assign(new Error('This video has one shape only'), { status: 400 });
+    await otherShape(id, [], other.id);
+    return { versions: versionsOf(id) };
+  }));
 
   // ----- covers (server/pro/cover.ts) -----
   app.get('/api/projects/:id/cover', h.wrap(async (req) => {
@@ -318,6 +335,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
         captions: z.boolean().optional(),
         brand: z.boolean().optional().describe('false: no brand on this video (no logo, colours or closing name)'),
         dest: z.enum(DESTINATIONS.map((d) => d.id) as [string, ...string[]]).optional().describe('Where the video goes: sets its shape, its usual and longest length, and the export (file size limit included). ' + DESTINATIONS.map((d) => `${d.id}: ${d.shape}${d.max ? `, up to ${d.max} s` : ''}`).join('; ')),
+        dests: z.array(z.enum(DESTINATIONS.map((d) => d.id) as [string, ...string[]])).optional().describe('Several places at once, the main one first: places of one shape share a video, places of both shapes make two projects. The length is limited by the shortest maximum'),
         length: z.number().optional().describe('Length in seconds (10-900); 0 = as long as the material holds up. Never longer than what can be shown without repeating footage. Default: the usual for dest, else by the material'),
         aspect: z.enum(['9:16', '16:9']).optional().describe('The shape the user asked for. Without it: the shape of dest, or what their words in context say, else 9:16'),
         shapes: z.enum(['9:16', '16:9', 'both']).optional().describe("'both': the finished video in 9:16 and in 16:9, each framed for its shape, as two projects"),
@@ -331,6 +349,9 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
         return r.kind === 'reel' ? { ...r, editorUrl: `${h.base}/?project=${r.projectId}` } : { kind: r.kind, also: r.also, topic: r.run?.topic, notes: r.run?.notes, clips: (r.run?.clips || []).map((c: any) => ({ title: c.title, duration: c.duration, projectId: c.projectId, editorUrl: `${h.base}/?project=${c.projectId}` })) };
       },
     );
+    tool('get_versions', 'The shapes of this video (tall, wide), each a project of its own, and the places each goes to.', { projectId: pid }, ({ projectId }) => api('GET', `/api/projects/${projectId}/versions`));
+    tool('set_destinations', 'Convert a finished video for other places: give ALL the places it goes to. A place of the other shape makes a version framed anew for it (a project of its own, returned here), with the whole edit kept: cuts, captions, titles, music, effects. Nothing is deleted. Then look at the new version with look_at_video, and export each project with the preset of each place.', { projectId: pid, dests: z.array(z.enum(DESTINATIONS.map((d) => d.id) as [string, ...string[]])).min(1) }, ({ projectId, dests }) => api('POST', `/api/projects/${projectId}/versions`, { dests }));
+    tool('refresh_version', 'After changes in this project: make its other shape again from it. Changes made by hand in the other version are replaced, so ask first.', { projectId: pid }, ({ projectId }) => api('POST', `/api/projects/${projectId}/versions/refresh`));
     tool(
       'make_cover',
       "Make a cover (thumbnail) for a video from its own footage: a sharp frame, a big two-line title, the brand's colours and logo, in the shape of the video. It is saved with the project and returned as a file. Without a title one is written from what is said in the video. frame: another frame (0 = the sharpest, 1, 2...). template 'own' uses the owner's cover kit, when there is one.",

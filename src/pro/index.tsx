@@ -9,6 +9,7 @@ export { ConceptsBar } from './Concepts';
 export { TextDepth } from './TextDepth';
 export { DepthTitles } from './DepthTitles';
 export { WordEffect } from './WordEffect';
+export { AiEdit } from './AiEdit';
 export { MediaFilter } from './MediaFilter';
 export { AgentAttach, agentAttachments } from './AgentAttach';
 export { EditForMe } from './EditForMe';

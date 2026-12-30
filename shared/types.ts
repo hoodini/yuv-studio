@@ -29,6 +29,8 @@ export interface Asset {
   addedAt?: string;
   /** Words that land (shared/wordEffect.ts): what it was made of, to change it, and what it replaced, to put it back. */
   words?: WordEffectInfo;
+  /** Footage changed by a video model (server/pro/aiEdit.ts): the file it was made from, where it starts there, and what was asked. */
+  ai?: { from: string; at: number; prompt: string };
 }
 
 export interface WordEffectInfo {
@@ -257,6 +259,10 @@ export interface Project {
   owner?: string;
   /** Where it goes (shared/destinations.ts), chosen before the edit: the export starts from it. */
   dest?: string;
+  /** All the places this shape goes to, when there are several: one file each. */
+  dests?: string[];
+  /** The same video in another shape carries the same mark (server/pro/variant.ts). */
+  twin?: string;
   /** The cover image of each shape, a file of the exports folder. */
   covers?: Partial<Record<'9:16' | '16:9', { url: string; pre: string; main: string; template: string; at?: number }>>;
   /** The project this one was made from (an automatic edit, a short clip): the list shows them as one video. */
