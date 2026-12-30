@@ -2,7 +2,7 @@
 // the work: home and projects, the video being edited, raw media, publishing, costs. It folds to icons with the label
 // under each (never icons alone: unlabelled icons are not found), and remembers that in this browser.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { BarChart3, BookOpen, ChevronDown, Clapperboard, Home, Images, PanelRightClose, PanelRightOpen, Plug, Send, TrendingUp, Users, Wrench } from 'lucide-react';
+import { BarChart3, BookOpen, ChevronDown, Clapperboard, Home, Images, PanelRightClose, PanelRightOpen, Plug, RefreshCw, Send, TrendingUp, Users, Wrench } from 'lucide-react';
 import { A11yButton } from './A11yPanel';
 import { useT } from '../i18n';
 import { useLayout } from '../layout';
@@ -38,6 +38,8 @@ export function Sidebar({
   onConnect,
   onAbout,
   onGuide,
+  onUpdate,
+  update,
   news,
 }: {
   view: View;
@@ -58,6 +60,10 @@ export function Sidebar({
   onConnect?: () => void;
   onAbout: () => void;
   onGuide: () => void;
+  /** New versions and save points of the studio itself. Absent for a customer. */
+  onUpdate?: () => void;
+  /** A newer version that can be installed. */
+  update?: string;
   /** A version whose news was not read yet. */
   news?: boolean;
 }) {
@@ -102,6 +108,7 @@ export function Sidebar({
       {onCosts && <Item id="costs" icon={<BarChart3 size={22} />} label={L('עלויות ושימוש', 'Costs and usage')} onClick={onCosts} current={screen === 'costs'} />}
       <div className="side-gap" />
       <Item id="guide" icon={<BookOpen size={22} />} label={L('מדריך ומה חדש', "Guide and what's new")} onClick={onGuide} current={screen === 'guide'} fresh={news ? L('יש חדש', 'Something new') : undefined} />
+      {onUpdate && <Item id="update" icon={<RefreshCw size={22} />} label={L('עדכון וגיבוי', 'Update and backup')} onClick={onUpdate} current={screen === 'update'} fresh={update ? L(`יש גרסה חדשה, ${update}`, `A new version, ${update}`) : undefined} />}
       {onConnect && (
         // For developers and for agents: out of the way of everyone else.
         <div ref={group} className="side-more">

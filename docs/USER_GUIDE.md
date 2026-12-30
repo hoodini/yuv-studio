@@ -274,6 +274,20 @@ The big microphone beside the play button opens the recorder. **My pace** moves 
 
 When a service refuses a key, the message names the service and has a button to the page where its keys are made. If the studio runs with an Infisical machine identity (`INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` and `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` in its environment), the connect window also has **Find a key in my Infisical vault**. It looks for keys by name, asks each service whether its key works, and connects the one you approve. The key's value stays in the studio's memory: it is not written to a file and not sent to the browser. Give the identity read access only to what the studio needs.
 
+## Update and backup
+
+Side menu, **Update and backup**; on the phone, the link at the bottom of the screen. A dot in the menu says there is a new version.
+
+- **What will change**: every version newer than yours, in plain words, before you decide.
+- **Update now**: a save is made, the new version is installed, and the studio comes back by itself, usually in under a minute (longer when parts have to be downloaded). Projects, settings, keys and media are not part of what is replaced. If the new version does not start, the studio returns to yours and says so.
+- **Save now**: a save point, like in a game, with a name if you like. It holds the version of the studio and every project, brand kit, template and font. Video files are not copied, so a save is small; a video you delete yourself is not in it.
+- **Go back here**: the version of that save. Tick **Also return the projects** to have them as they were then; projects made since stay. Where you are now is saved first, so going back can be undone too.
+- **Automatic**: a save once a day when something changed (on), a daily look for a new version (on; it only asks GitHub), and installing new versions by itself (off). It installs only after 20 minutes in which nobody worked and nothing was being made.
+
+The last 14 automatic saves and the last 10 made before an update are kept; the ones you made stay until you delete them. All of it is in `data/saves`.
+
+The button needs the studio to have been started with `npm start`. If you changed the studio's own code, your changes are kept: an update that touches the same files waits and names them.
+
 ## Known limits
 
 - A layout fits each video inside its slot whole; there is no cropping of a clip yet, so a 9:16 video in a half-frame slot gets bars at its sides.

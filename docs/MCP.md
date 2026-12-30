@@ -407,6 +407,10 @@ An agent should look before it edits and again after every visual change. The pi
 
 | Tool | What it does |
 |---|---|
+| `check_for_update` | Is there a newer studio, what changed in it, and the save points |
+| `save_studio_state` | A save point: the version and every project as they are now |
+| `update_studio` | Install the newest version (a save first; the connection drops while it restarts) |
+| `restore_studio_state` | Go back to a save point, with the projects when asked |
 | `get_task` | Read a task the user sent from the studio: the request, the project, where they were in it, and how to work |
 | `finish_task` | Say what was done (or why not). The user sees it next to the video, with a button to review the changes |
 | `send_to_studio` | The way back: files or links an agent made become a project on the timeline, in one step, with a link that opens it |

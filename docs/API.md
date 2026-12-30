@@ -217,3 +217,19 @@ Exports run one at a time; several at once wait in a queue. Each file is named a
 - `GET /api/ready`: `{ ai, transcription, checking, voice }`, what is connected.
 - `GET /api/members`, `POST /api/members` `{ name, email?, brandId? }` (returns the code once), `POST /api/members/:id/renew`, `DELETE /api/members/:id`, `PUT /api/projects/:id/owner` `{ member: id | null }`: the owner only.
 - A customer reaches the routes listed in `server/who.ts`, and only for their own projects (404 for any other).
+
+## Updates and save points
+
+The owner only.
+
+| Method | Path | Body | What it does |
+|---|---|---|---|
+| GET | `/api/update` | | `version`, `available` (`version`, `notes`, `blocked?`, `files?`), `settings`, `ready` (it can restart itself), `last` (how the last one went), `saves` |
+| POST | `/api/update/check` | | Ask GitHub now; answers like the one above |
+| POST | `/api/update/install` | | Save, download and install. The studio goes down and comes back; meanwhile `/api/health` answers 503 with `{ updating: true, phase }`. 409 when something is being made, or changed files are in the way |
+| PUT | `/api/update/settings` | `check?`, `autoUpdate?`, `autoSave?` | What happens by itself |
+| POST | `/api/update/saves` | `label?` | Make a save point |
+| POST | `/api/update/saves/:id/restore` | `projects?: true` | Go back to its version, and to its projects when asked. Where you are is saved first |
+| DELETE | `/api/update/saves/:id` | | Delete a save point |
+
+`/api/health` also gives `started`, the time this run began: when it changes, the studio restarted.

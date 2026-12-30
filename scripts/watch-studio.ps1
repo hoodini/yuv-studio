@@ -23,6 +23,9 @@ if (Up) {
   catch { Say "listening but not answering: $($_.Exception.Message)" }
   exit 0
 }
+# An update takes the studio down for a while and brings it back itself (scripts/updater.mjs).
+$updating = Join-Path $data 'update\update.log'
+if ((Test-Path $updating) -and (Get-Item $updating).LastWriteTime -gt (Get-Date).AddMinutes(-3)) { exit 0 }
 Start-Sleep -Seconds $ConfirmSeconds
 if (Up) { exit 0 }
 

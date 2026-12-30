@@ -244,6 +244,12 @@ export async function completeText(system: string, user: string, signal?: AbortS
 // The same for customers and house styles (they change every later edit of that customer, and read files from other
 // projects), deleting a project, making new projects, and installing fonts from the internet.
 const HIDDEN = new Set([
+  // The studio itself: its version and its saves are for the person (or an agent of theirs outside), never for a chat
+  // that reads captions and file names.
+  'check_for_update',
+  'save_studio_state',
+  'update_studio',
+  'restore_studio_state',
   'list_projects',
   'create_project',
   'list_templates',

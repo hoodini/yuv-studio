@@ -241,6 +241,8 @@ export function connectEvents() {
     const s = useStore.getState();
     if (d.id === s.project?.id && d.origin !== clientId) void s.reload();
   });
+  // The studio goes down for a moment to update: every open page says so and comes back by itself (UpdateBanner.tsx).
+  es.addEventListener('updating', () => window.dispatchEvent(new Event('studio:updating')));
   es.addEventListener('activity', (e) => {
     const a: Activity = JSON.parse((e as MessageEvent).data);
     if (a.projectId === useStore.getState().project?.id) agentFx.onActivity(a);

@@ -45,6 +45,25 @@ export function addAgentTools({ tool, api, waitJob, pid, base, remote }: Helpers
     { pictures: true },
   );
 
+  // The studio itself: a new version, and save points to go back to (server/update.ts). Installing restarts the studio.
+  tool('check_for_update', 'Is there a newer version of the studio, what changed in it, and which save points exist. Tell the user what is new before installing.', {}, async () => {
+    const u = await api('POST', '/api/update/check');
+    return { version: u.version, available: u.available, error: u.error, settings: u.settings, lastInstall: u.last, saves: u.saves };
+  });
+  tool('save_studio_state', "Make a save point of the studio: its version, and every project and brand kit as they are now. Media files are not copied and never change. Use it before a big change the user may want to take back.", { label: z.string().max(80).optional().describe('A few words to recognise it by') }, (a) => api('POST', '/api/update/saves', { label: a.label }));
+  tool(
+    'update_studio',
+    'Install the newest version of the studio. A save point is made first; projects and media stay as they are; if the new version does not start, the studio returns to this one by itself. The studio restarts, so this connection drops for up to a few minutes: call check_for_update afterwards to see how it went. Only when the user asked for it.',
+    { confirm: z.literal(true).describe('true only after the user asked to update') },
+    () => api('POST', '/api/update/install'),
+  );
+  tool(
+    'restore_studio_state',
+    'Go back to a save point: the version of the studio that ran then. With projects: true also every project and brand kit as they were then (changes made since are lost from them, but are kept in the save point this makes first); projects made since stay. The studio restarts. Only when the user asked for it.',
+    { saveId: z.string().regex(/^b_\d+$/).describe('From check_for_update'), projects: z.boolean().optional().describe('Also return the projects. Default false'), confirm: z.literal(true).describe('true only after the user asked for it') },
+    (a) => api('POST', `/api/update/saves/${a.saveId}/restore`, { projects: a.projects === true }),
+  );
+
   const taskId = z.string().regex(/^t_[a-f0-9]{16}$/, 'A task id looks like t_0123456789abcdef');
   tool('get_task', 'Read a task the user sent from the studio (their request, the project, where they were in it) and how to work on it. Call it first when a message names a task id.', { taskId }, async (a) => {
     const t = await api('POST', `/api/handoffs/${a.taskId}/start`);

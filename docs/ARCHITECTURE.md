@@ -342,6 +342,8 @@ Step 12 applies to every import, including uploads and import by path: `probe` r
 
 The server listens on `127.0.0.1` only. To reach it from elsewhere, a Cloudflare Tunnel on the same PC forwards one public host name to `http://localhost:5177`. That host name must be listed in `STUDIO_ALLOWED_HOSTS`, and requests arriving through the tunnel are treated as remote (section 3), so they need `STUDIO_TOKEN`. Cloudflare Access can be added in front as an optional second lock.
 
+`npm start` is `scripts/studio.mjs`: it runs the server and waits beside it. When the server exits with 75 it installs what `data/update/plan.json` asks for (`scripts/updater.mjs`), starts it again, and returns to the version before if it does not answer; any other exit ends both. Looking for versions, downloads and save points are in `server/update.ts`.
+
 A Task Scheduler task runs `scripts/start-studio.vbs` at logon. The script runs `npm start` with no window and writes output to `data/studio.log`. A second task runs `scripts/watch-studio.vbs` every 2 minutes and starts the first one again when nothing listens on the port (`docs/REMOTE.md`, section 4).
 
 ```mermaid

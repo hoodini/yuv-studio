@@ -103,6 +103,7 @@ export const FEATURES: FeatureGroup[] = [
       f('library', '0.17.0', 'ready', w('ספריית המדיה', 'Media library'), w('כל קובץ שהעליתם נשמר כאן, גם אחרי שמוחקים פרויקט. בוחרים אותו לסרטון חדש או מוסיפים לפרויקט, בלי להעלות שוב.', 'Every file you uploaded stays here, also after a project is deleted. Pick it for a new video or add it to a project, with no second upload.'), w('תפריט הצד ומסך הבית: ספריית המדיה', 'Side menu and home screen: Media library'), { open: 'home' }),
       f('phone', '0.5.0', 'ready', w('בטלפון', 'On the phone'), w('מעלים סרטון או בוחרים מהספרייה, בוחרים כתוביות או עריכה מתקדמת, ושומרים.', 'Upload a video or pick one from the library, choose captions or an advanced edit, and save.'), w('פותחים את כתובת הסטודיו בטלפון', "Open the studio's address on a phone"), { needs: w('המחשב של הסטודיו צריך להיות דלוק', "The studio's computer has to be on") }),
       f('look', '0.11.0', 'ready', w('התאמה אישית ונגישות', 'Personalise and accessibility'), w('צבעים, גודל טקסט, גופן, שפה, ניגודיות ופחות תנועה.', 'Colours, text size, font, language, contrast and less motion.'), w('תפריט הצד: התאמה אישית', 'Side menu: Personalise')),
+      f('update', '0.20.0', 'ready', w('עדכון וגיבוי', 'Update and backup'), w('מה חדש בגרסה הבאה, התקנה בלחיצה, ונקודות שמירה שאפשר לחזור אליהן. אפשר גם אוטומטי.', 'What is new in the next version, one click to install it, and save points to go back to. It can also be automatic.'), w('תפריט הצד: עדכון וגיבוי', 'Side menu: Update and backup'), { open: 'update' }),
       f('guide', '0.11.0', 'ready', w('מדריך ומה חדש', "Guide and what's new"), w('המסך הזה: כל מה שיש, איפה זה, ומה השתנה בכל גרסה.', 'This screen: everything there is, where it is, and what changed in each version.'), w('תפריט הצד: מדריך ומה חדש', "Side menu: Guide and what's new")),
     ],
   },
@@ -120,6 +121,17 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.20.0',
+    date: '2026-12-30',
+    title: w('הסטודיו מתעדכן בלחיצה, ואפשר לחזור אחורה', 'The studio updates in one click, and you can go back'),
+    added: [
+      w('כפתור עדכון: רואים מה השתנה בגרסה החדשה, ומתקינים בלחיצה אחת. הפרויקטים והסרטונים נשארים כמו שהם.', 'An update button: see what changed in the new version and install it in one click. Projects and videos stay as they are.'),
+      w('נקודות שמירה, כמו במשחק: שומרים את המצב מתי שרוצים וחוזרים אליו.', 'Save points, like in a game: save where you are whenever you want, and go back to it.'),
+      w('גיבוי אוטומטי פעם ביום ולפני כל עדכון. מי שרוצה מפעיל גם עדכון אוטומטי, שרץ רק כשלא עובדים.', 'An automatic save once a day and before every update. Updates can be automatic too, if you turn it on, and only run while nobody is working.'),
+    ],
+    better: [w('גרסה חדשה שלא עולה מוחזרת לבד לגרסה הקודמת.', 'A new version that does not start is taken back to the one before by itself.')],
+  },
   {
     version: '0.19.0',
     date: '2026-12-30',

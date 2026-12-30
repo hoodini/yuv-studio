@@ -19,6 +19,7 @@ import { listTemplates, projectFromTemplate, removeTemplate, saveTemplate } from
 import { addBrandBumper, applyBrand, createBrand, getBrand, listBrands, listStarters, logoPath, projectFromStarter, removeBrand, removeBrandLogo, resolveBrandId, setBrandLogo, updateBrand } from './brands';
 import { exportProject } from './export';
 import { forgetTasks, mountHandoff } from './handoff';
+import { mountUpdate, noteWork } from './update';
 import { lookAtAsset, lookAtProject } from './look';
 import { mountUploads } from './uploads';
 import { mountLibrary } from './library';
@@ -429,10 +430,14 @@ const BUILD = (() => {
     return 'none';
   }
 })();
-app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'yuv-studio', build: BUILD }));
+/** Tells a page waiting for an update that this is not the studio it left. */
+const STARTED = Date.now();
+app.get('/api/health', (_req, res) => void res.json({ ok: true, name: 'yuv-studio', build: BUILD, started: STARTED }));
 app.get('/api/presets', (_req, res) => void res.json({ captions: CAPTION_PRESETS, titles: TITLE_PRESETS, transitions: TRANSITIONS, fx: FX_PRESETS, sfx: SFX }));
 // Everything after the body is read runs as the person who asked.
 app.use((req, _res, next) => actAs((req as any).member ?? null, next));
+app.use(noteWork);
+mountUpdate(app, wrap, DEV);
 app.get('/api/projects', wrap(() => listProjects()));
 /** Who this browser is, for the screens to show only what works for them. */
 app.get('/api/me', wrap((req) => ({ owner: !currentMember(), name: currentMember()?.name || '', remote: !!(req as any).remote, signedIn: validSession(sessionCookie(req)) })));
@@ -1207,12 +1212,15 @@ app.get('/api/events', (req, res) => {
   bus.on('project', onProject);
   bus.on('job', onJob);
   bus.on('activity', onActivity);
+  const onUpdating = (u: any) => send('updating', u);
+  bus.on('updating', onUpdating);
   const ping = setInterval(() => res.write(': ping\n\n'), 20000);
   req.on('close', () => {
     clearInterval(ping);
     bus.off('project', onProject);
     bus.off('job', onJob);
     bus.off('activity', onActivity);
+    bus.off('updating', onUpdating);
   });
 });
 

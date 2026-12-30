@@ -1,0 +1,719 @@
+[
+ {
+  "version": "0.20.0",
+  "date": "2026-12-30",
+  "title": {
+   "he": "הסטודיו מתעדכן בלחיצה, ואפשר לחזור אחורה",
+   "en": "The studio updates in one click, and you can go back"
+  },
+  "added": [
+   {
+    "he": "כפתור עדכון: רואים מה השתנה בגרסה החדשה, ומתקינים בלחיצה אחת. הפרויקטים והסרטונים נשארים כמו שהם.",
+    "en": "An update button: see what changed in the new version and install it in one click. Projects and videos stay as they are."
+   },
+   {
+    "he": "נקודות שמירה, כמו במשחק: שומרים את המצב מתי שרוצים וחוזרים אליו.",
+    "en": "Save points, like in a game: save where you are whenever you want, and go back to it."
+   },
+   {
+    "he": "גיבוי אוטומטי פעם ביום ולפני כל עדכון. מי שרוצה מפעיל גם עדכון אוטומטי, שרץ רק כשלא עובדים.",
+    "en": "An automatic save once a day and before every update. Updates can be automatic too, if you turn it on, and only run while nobody is working."
+   }
+  ],
+  "better": [
+   {
+    "he": "גרסה חדשה שלא עולה מוחזרת לבד לגרסה הקודמת.",
+    "en": "A new version that does not start is taken back to the one before by itself."
+   }
+  ]
+ },
+ {
+  "version": "0.19.0",
+  "date": "2026-12-30",
+  "title": {
+   "he": "מושכים קצה, והשניות שנחתכו חוזרות",
+   "en": "Pull an edge and the cut seconds are back"
+  },
+  "added": [
+   {
+    "he": "מושכים קצה של קטע ימינה או שמאלה, והחלק שנחתך חוזר מהקובץ המקורי. כל השאר נדחף באותה שורה, עם הכתוביות והאפקטים. עובד גם בתחילת הקטע הראשון.",
+    "en": "Pull either edge of a clip and what was cut comes back from the original file. Everything else is pushed on the same layer, with captions and effects. It works at the start of the first clip too."
+   },
+   {
+    "he": "אחרי הסרת שתיקות, הקצה נתפס בדיוק בנקודה שבה כל מה שהוסר חזר.",
+    "en": "After removing silences the edge catches exactly where all that was removed is back."
+   },
+   {
+    "he": "Shift ולחיצה בוחרים ברצף, Ctrl ולחיצה מוסיפים או מורידים אחד.",
+    "en": "Shift and a click pick a whole run; Ctrl and a click add or take out one."
+   },
+   {
+    "he": "מסגרת בחירה בעכבר: גוררים ממקום ריק, או עם Shift מכל מקום, גם מעל קטע. ברשימת הכתוביות גוררים לאורך השעות.",
+    "en": "A selection box with the mouse: drag from an empty place, or with Shift from anywhere, also over a clip. In the captions list, drag along the times."
+   }
+  ],
+  "better": [
+   {
+    "he": "בזמן המשיכה רואים את התמונה שבקצה וכמה שניות נוספו או ירדו.",
+    "en": "While you pull you see the picture at the edge and how many seconds were added or taken off."
+   },
+   {
+    "he": "גם לקטע קצר מאוד יש ידיות אחרי שלוחצים עליו.",
+    "en": "A very short clip has handles too, once you click it."
+   },
+   {
+    "he": "קיצור של קטע סוגר את הרווח כש\"סגירת רווחים\" פעיל.",
+    "en": "Shortening a clip closes the gap when Close gaps is on."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "קטע שהונח על שכבה נוספת גרם לכתוביות לא לזוז עם הסרטון.",
+    "en": "A clip put on another layer kept the captions from moving with the video."
+   },
+   {
+    "he": "גרירה ימינה ליד הקצה השמאלי גללה את ציר הזמן שמאלה.",
+    "en": "Dragging right near the left edge rolled the timeline left."
+   }
+  ]
+ },
+ {
+  "version": "0.18.0",
+  "date": "2026-12-30",
+  "title": {
+   "he": "ציר זמן שעובד כמו שמצפים",
+   "en": "A timeline that works the way you expect"
+  },
+  "added": [
+   {
+    "he": "Ctrl+C, Ctrl+X ו-Ctrl+V: מעתיקים או גוזרים קטע, הולכים לכל מקום ומדביקים. הכתוביות, הצלילים והכותרות שעליו עוברים איתו.",
+    "en": "Ctrl+C, Ctrl+X and Ctrl+V: copy or cut a clip, go anywhere and paste. The captions, sounds and titles on it come along."
+   },
+   {
+    "he": "בוחרים כמה קטעים או כתוביות עם Ctrl או Shift ולחיצה, או בציור מסגרת על מקום ריק.",
+    "en": "Pick several clips or captions with Ctrl or Shift and a click, or by drawing a box on an empty place."
+   },
+   {
+    "he": "בקליק ימני: להעתיק, לגזור, להדביק ולמחוק.",
+    "en": "Right click: copy, cut, paste and delete."
+   },
+   {
+    "he": "בהקלטת קריינות המילים מתקדמות עם הקול שלך ומחכות כשאתה שותק. אפשר להאיץ, להאט ולעבור שורה.",
+    "en": "When you record a narration the words move with your voice and wait when you are silent. You can speed up, slow down and skip a line."
+   },
+   {
+    "he": "מפתח מתוך כספת Infisical: הסטודיו מוצא, בודק שהוא עובד, ומחבר רק אחרי אישור.",
+    "en": "A key from an Infisical vault: the studio finds it, checks that it works, and connects it only after you approve."
+   }
+  ],
+  "better": [
+   {
+    "he": "ציר הזמן נגלל לבד כשגוררים לקצה, והקטעים האחרים זזים הצידה כבר בזמן הגרירה.",
+    "en": "The timeline scrolls by itself when you drag to its edge, and the other clips move aside while you drag."
+   },
+   {
+    "he": "כפתור המיקרופון והכפתור שמתחיל הקלטה גדולים יותר, עם הסבר לפני הפעם הראשונה.",
+    "en": "The microphone and the button that starts recording are bigger, with an explanation before the first time."
+   },
+   {
+    "he": "כשמפתח לא עובד כתוב של איזה שירות הוא, עם כפתור לדף שבו יוצרים חדש.",
+    "en": "When a key does not work you are told whose it is, with a button to the page where a new one is made."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "הודעה קצרה למטה חסמה לחיצות על ציר הזמן.",
+    "en": "A short message at the bottom blocked clicks on the timeline."
+   },
+   {
+    "he": "הקלטה ארוכה מהסרטון נקטעה.",
+    "en": "A recording longer than the video was cut off."
+   }
+  ]
+ },
+ {
+  "version": "0.17.0",
+  "date": "2026-12-30",
+  "title": {
+   "he": "מעלים, בוחרים, מקבלים סרטון",
+   "en": "Upload, choose, get the video"
+  },
+  "added": [
+   {
+    "he": "מסך אחד לסרטון חדש: מעלים, בוחרים \"תמלול וכתוביות\" או \"עריכה מתקדמת\", ומקבלים סרטון מוכן. אותו מסך בטלפון ובמחשב, בלי הסטודיו ברקע.",
+    "en": "One screen for a new video: upload, choose \"Captions\" or \"Advanced edit\", and get the finished video. The same on a phone and a computer, with no studio behind it."
+   },
+   {
+    "he": "בעריכה מתקדמת יש מתג לכל דבר: הסרת שתיקות, קיצור לעיקר, סרטוני רקע, מוזיקה, אפקטים, קריינות וכמה סרטונים קצרים.",
+    "en": "The advanced edit has a switch for each thing: silences, cutting to the essence, B-roll, music, effects, narration and several short videos."
+   },
+   {
+    "he": "ספריית מדיה: כל קובץ שהעליתם נשמר ואפשר להשתמש בו שוב, גם אחרי שהפרויקט נמחק.",
+    "en": "A media library: every file you uploaded stays and can be used again, also after its project is deleted."
+   },
+   {
+    "he": "מי שהגדיר מותג רואה אותו מסומן ויכול להוריד. מי שמנהל כמה מותגים בוחר של מי הסרטון. בלי מותג השאלה לא מופיעה.",
+    "en": "Whoever set up a brand sees it ticked and can take it off. Whoever runs several chooses whose video it is. With no brand the question does not appear."
+   },
+   {
+    "he": "אפשר לבחור מה לעשות כבר בזמן ההעלאה. העבודה מתחילה לבד כשהיא מסתיימת.",
+    "en": "You can choose while the video uploads. The work starts by itself when it ends."
+   }
+  ],
+  "better": [
+   {
+    "he": "בכתוביות, מילים שנשמעו לא נכון מתוקנות לפי ההקשר, כשמחובר AI.",
+    "en": "In captions, misheard words are put right from the context when an AI is connected."
+   },
+   {
+    "he": "מסך הבית במחשב: להעלות סרטון או לבחור מהספרייה. סרטון מרעיון ופרויקט ריק נמצאים מתחת.",
+    "en": "The home screen on a computer: upload a video or pick from the library. A video from an idea and an empty project are below."
+   },
+   {
+    "he": "בטלפון הכפתורים ומה שכתוב בהם באמצע, הנגן באותו גובה בכל מסך, והכפתור הראשי נשאר במקום.",
+    "en": "On a phone the buttons and their labels are centred, the player keeps one height on every screen, and the main button stays in place."
+   },
+   {
+    "he": "טלפון מתקפל שפתוח מקבל גם הוא את המסך הפשוט.",
+    "en": "A folding phone that is open gets the simple screen too."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "עריכה נוספת של סרטון שכבר נערך נשמרת לידו ולא במקומו.",
+    "en": "Another edit of a video that was already edited is kept beside it and not in its place."
+   },
+   {
+    "he": "מחיקת פרויקט מחקה לפעמים את הדרך היחידה להשתמש שוב בקובץ שלו.",
+    "en": "Deleting a project sometimes removed the only way to use its file again."
+   }
+  ]
+ },
+ {
+  "version": "0.16.0",
+  "date": "2026-12-29",
+  "title": {
+   "he": "רק כתוביות, ובלי להעלות שוב",
+   "en": "Only captions, and no second upload"
+  },
+  "added": [
+   {
+    "he": "\"רק להוסיף כתוביות\" היא הבחירה הראשונה אחרי העלאה, בטלפון ובמחשב.",
+    "en": "\"Only add captions\" is the first choice after an upload, on the phone and on the computer."
+   },
+   {
+    "he": "סרטון שכבר עלה נבחר מרשימה ונערך שוב, בלי להעלות אותו שוב.",
+    "en": "A video that already came up is picked from a list and edited again, with no second upload."
+   },
+   {
+    "he": "העלאה שנקטעה ממשיכה מאותו מקום כשבוחרים את הסרטון שוב.",
+    "en": "An upload that was cut off carries on from the same place when the video is picked again."
+   },
+   {
+    "he": "בעריכה של סרטון שמדברים בו בוחרים אם להציג תמונות בזמן הדיבור: בלי, שהסטודיו ימצא, או תמונות וסרטונים משלך.",
+    "en": "When a talk is edited you choose whether pictures show while you talk: none, ones the studio finds, or your own."
+   },
+   {
+    "he": "בסרטון מהרבה צילומים בוחרים אם להוסיף קריינות.",
+    "en": "For a video made from many clips you choose whether it gets a narration."
+   },
+   {
+    "he": "כשהסרטון מוכן כתוב מה אפשר לתקן: מילה, מראה הכתוביות, בקשה במילים שלך, או עריכה מההתחלה.",
+    "en": "When the video is ready it says what can be fixed: a word, the look of the captions, a request in your words, or another edit from the start."
+   }
+  ],
+  "better": [
+   {
+    "he": "סרטון של שלוש דקות יכול להפוך לסרטון ערוך אחד, ולא רק לכמה קצרים.",
+    "en": "A three-minute video can become one edited video, and not only several short ones."
+   },
+   {
+    "he": "בכתוביות, מילים כמו צ׳יטה ומספרים כמו 1.75 לא נחתכים לשניים.",
+    "en": "In captions, words such as \"it's\" and numbers such as 1.75 are no longer split in two."
+   },
+   {
+    "he": "אם לא נמצאו תמונות מתאימות, זה כתוב.",
+    "en": "When no fitting pictures were found, it says so."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "עריכה של סרטון אחד שמדברים בו לא מחליפה יותר את הקול שלך בטקסט.",
+    "en": "Editing one video in which you talk no longer replaces your voice with text."
+   },
+   {
+    "he": "טלפון שנפתח פעם אחת בעורך המלא נשאר בו. עכשיו הוא תמיד חוזר למסך הפשוט.",
+    "en": "A phone that once opened the full editor stayed in it. Now it always comes back to the simple screen."
+   },
+   {
+    "he": "בסרטון מהרבה צילומים, תמונות מסוג JPG לא נראו לעריכה האוטומטית. עכשיו היא רואה אותן.",
+    "en": "In a video made from many clips, JPG photos went unseen by the automatic edit. Now it sees them."
+   },
+   {
+    "he": "עריכה שהסתיימה כשהטלפון היה כבוי הוצגה לפעמים ככישלון.",
+    "en": "An edit that finished while the phone was asleep was sometimes shown as failed."
+   }
+  ]
+ },
+ {
+  "version": "0.15.0",
+  "date": "2026-12-29",
+  "title": {
+   "he": "ציר הזמן: מזיזים כמה דברים יחד",
+   "en": "The timeline: move several things together"
+  },
+  "added": [
+   {
+    "he": "כמה קליפים זזים יחד, גם משכבות שונות, והמרחקים ביניהם נשמרים. Shift ולחיצה מוסיפים לבחירה או מורידים ממנה.",
+    "en": "Several clips move together, on any layers, and keep the distances between them. Shift+click adds to the selection or takes away."
+   },
+   {
+    "he": "כמה נקודות תנועה זזות או נמחקות יחד, באותו קליפ או בכמה קליפים.",
+    "en": "Several keyframes move or are deleted together, on one clip or many."
+   },
+   {
+    "he": "רווח שריק בכל השכבות מסומן, וכפתור מעליו סוגר אותו בכל השכבות יחד.",
+    "en": "A gap that is empty on every layer is marked, and a button above it closes it on all of them."
+   },
+   {
+    "he": "שלושה כלים חדשים לסוכני AI, לאותן פעולות.",
+    "en": "Three new tools for AI agents, for the same actions."
+   }
+  ],
+  "better": [
+   {
+    "he": "אפשר למשוך את ציר הזמן כמעט עד הסרגל העליון. הסרטון קטן בהתאם.",
+    "en": "The timeline can be pulled up almost to the top bar. The video gets smaller to make room."
+   }
+  ]
+ },
+ {
+  "version": "0.14.0",
+  "date": "2026-12-28",
+  "title": {
+   "he": "בטלפון: מעלים, בוחרים, מקבלים",
+   "en": "On the phone: upload, choose, done"
+  },
+  "added": [
+   {
+    "he": "אחרי ההעלאה יש שאלה אחת: לערוך לי את הסרטון, או רק להוסיף כתוביות.",
+    "en": "After an upload there is one question: edit it for me, or only add captions."
+   },
+   {
+    "he": "מסך \"הסרטון מוכן\", עם כפתור שמירה אחד.",
+    "en": "A \"your video is ready\" screen, with one save button."
+   },
+   {
+    "he": "אפשר לצאת באמצע עריכה ולחזור: הסרטון מסומן \"בעריכה\" ברשימה.",
+    "en": "You can leave during an edit and come back: the list marks the video as being edited."
+   }
+  ],
+  "better": [
+   {
+    "he": "המילים בטלפון ובחלון \"ערוך לי\" נכתבו מחדש בעברית פשוטה.",
+    "en": "The words on the phone and in \"Edit for me\" were rewritten in plain language."
+   },
+   {
+    "he": "\"ערוך לי\" אומר מה יקרה ומתחיל בלחיצה. כל השאר מחכה תחת \"לשנות משהו לפני שמתחילים\".",
+    "en": "\"Edit for me\" says what will happen and starts with one press. The rest waits under \"Change something before starting\"."
+   },
+   {
+    "he": "סרטון עם שם של מצלמה מוצג לפי היום והשעה.",
+    "en": "A video with a camera-made name is shown by its day and hour."
+   },
+   {
+    "he": "שלוש צורות שמירה ברורות: לאורך, לרוחב, ריבוע.",
+    "en": "Three clear shapes to save in: tall, wide, square."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "סרטון קצר יכול היה להיכשל כשהדיבור נקטע באמצע. עכשיו הוא תמיד נערך.",
+    "en": "A short video could fail when the speech stopped in the middle. Now it is always edited."
+   },
+   {
+    "he": "לקוח שנבחר ב\"ערוך לי\" הוצג בלבן על לבן.",
+    "en": "The chosen customer in \"Edit for me\" was white on white."
+   },
+   {
+    "he": "סרטון שצולם לרוחב נערך לאורך בלי לשאול.",
+    "en": "A video filmed sideways was edited tall without asking."
+   }
+  ]
+ },
+ {
+  "version": "0.13.1",
+  "date": "2026-12-28",
+  "title": {
+   "he": "עוצמת קול נכונה בכל שמירה",
+   "en": "The right loudness in every export"
+  },
+  "added": [],
+  "better": [
+   {
+    "he": "כל סרטון נשמר בעוצמת הקול המקובלת ברשתות. סרטון שקט מתחזק, סרטון חזק מדי נחלש.",
+    "en": "Every video is saved at the loudness the networks play at. A quiet one goes up, one that is too loud goes down."
+   },
+   {
+    "he": "היחס בין הדיבור, המוזיקה והאפקטים נשאר בדיוק כמו שקבעתם.",
+    "en": "The balance between speech, music and effects stays exactly as you set it."
+   }
+  ]
+ },
+ {
+  "version": "0.13.0",
+  "date": "2026-12-28",
+  "title": {
+   "he": "סרטון סקירה אמיתי, מרעיון אחד",
+   "en": "A real review video, from one idea"
+  },
+  "added": [
+   {
+    "he": "כותבים רעיון, והסטודיו קורא את האתרים הרשמיים וביקורות, ובונה סקירה מלאה עם קריינות.",
+    "en": "Write an idea: the studio reads the official sites and reviews, and builds a full review with narration."
+   },
+   {
+    "he": "כרטיסי השוואה על המסך: מחיר, משקל, מי מנצח. כל מספר נלקח מהמקור שלו.",
+    "en": "Comparison cards on screen: price, weight, who wins. Every number is taken from its source."
+   },
+   {
+    "he": "קריין מוכן נכנס לבד כשהקול שלך לא זמין.",
+    "en": "A stock narrator steps in when your own voice is not available."
+   }
+  ],
+  "better": [
+   {
+    "he": "כשאין מספיק חומר, הסטודיו עוצר ומסביר במקום להוציא סרטון קצר וריק.",
+    "en": "With too little material, the studio stops and explains instead of making a short, empty video."
+   },
+   {
+    "he": "מסך כהה ותפריט רחב הם ברירת המחדל.",
+    "en": "A dark screen and a wide menu are the default."
+   },
+   {
+    "he": "\"מתקדם\" נפתח ליד התפריט ולא מזיז אותו, וכפתורים לא נעלמים כשמרחפים עליהם.",
+    "en": "\"Advanced\" opens beside the menu without moving it, and buttons no longer vanish under the pointer."
+   }
+  ]
+ },
+ {
+  "version": "0.12.1",
+  "date": "2026-12-28",
+  "title": {
+   "he": "בעלות ורישיונות, מסודר ובדוק",
+   "en": "Ownership and licenses, in order and checked"
+  },
+  "added": [
+   {
+    "he": "מסמך שמסביר מי הבעלים של הקוד ומה מותר למכור.",
+    "en": "A document that says who owns the code and what may be sold."
+   },
+   {
+    "he": "אפשר לכבות את הסרת הרקע במוצר סגור, כי המודל שלה לא מתאים לו.",
+    "en": "Background removal can be turned off for a closed product, which its model does not allow."
+   }
+  ],
+  "better": [
+   {
+    "he": "קול באיכות מלאה בשמירה הוא עכשיו תיבת סימון פשוטה.",
+    "en": "Full-quality sound when saving is now a simple checkbox."
+   }
+  ]
+ },
+ {
+  "version": "0.12.0",
+  "date": "2026-12-28",
+  "title": {
+   "he": "שליטה עדינה יותר, מרעיונות של הקהילה",
+   "en": "Finer control, from ideas of the community"
+  },
+  "added": [
+   {
+    "he": "מהירות מדויקת: כותבים כל אחוז מ-10 עד 800, ליד כפתורי המהירות.",
+    "en": "Exact speed: type any percentage from 10 to 800, next to the speed buttons."
+   },
+   {
+    "he": "הארכת קליפ בציר הזמן עם Shift: הקליפים שאחריו זזים איתו במקום לחסום.",
+    "en": "Hold Shift while making a clip longer in the timeline: the clips after it move along instead of blocking it."
+   },
+   {
+    "he": "אורך נפרד לאנימציית הכניסה ולאנימציית היציאה של כותרות וכתוביות.",
+    "en": "Separate lengths for the entrance and the exit animation of titles and captions."
+   },
+   {
+    "he": "שמירה עם קול באיכות מלאה, לארכיון או להמשך עריכה.",
+    "en": "Save with full-quality sound, for an archive or further editing."
+   }
+  ],
+  "better": [
+   {
+    "he": "הקול בקובץ השמור עשיר יותר באיכות הגבוהה.",
+    "en": "Richer sound in the saved file at high quality."
+   },
+   {
+    "he": "עמעום הקול והמעבר של הקליפ נשארים באותו אורך. לחיצה כפולה על הידית מחברת אותם מחדש.",
+    "en": "A clip's sound fade and its transition stay the same length. Double-click the handle to link them again."
+   }
+  ]
+ },
+ {
+  "version": "0.11.0",
+  "date": "2026-12-28",
+  "title": {
+   "he": "תוצאות, מילים נוחתות, ועורך שמוצאים בו הכול",
+   "en": "Results, words that land, and an editor you can find your way in"
+  },
+  "added": [
+   {
+    "he": "מסך תוצאות: מה קרה לכל סרטון אחרי שפורסם, ומה עבד אצלך.",
+    "en": "Results: what happened to every video after it was published, and what worked for you."
+   },
+   {
+    "he": "מילים נוחתות: בכפתור, וגם לבד בעריכה האוטומטית.",
+    "en": "Words that land: with a button, and by itself in the automatic edit."
+   },
+   {
+    "he": "עריכה אוטומטית דרך GitHub Copilot או Codex, בלי מפתח API.",
+    "en": "Automatic edits through GitHub Copilot or Codex, with no API key."
+   },
+   {
+    "he": "שליחת סרטון לסוכן אחר וחזרה, וסוכנים שרואים את התמונה.",
+    "en": "Sending a video to another agent and back, and agents that see the picture."
+   },
+   {
+    "he": "כניסה פרטית לכל לקוח, שמראה רק את הסרטונים שלו.",
+    "en": "A private entrance for each customer, showing only their videos."
+   },
+   {
+    "he": "התאמה אישית: צבעים, גודל טקסט, גופן ושפה.",
+    "en": "Personalise: colours, text size, font and language."
+   },
+   {
+    "he": "מדריך ומה חדש: המסך הזה.",
+    "en": "Guide and what's new: this screen."
+   }
+  ],
+  "better": [
+   {
+    "he": "כל הכלים היומיומיים לצד הסרטון, בשמות פשוטים: לחתוך, כתוביות, כותרת, מוזיקה.",
+    "en": "Every everyday tool beside the video, by a plain name: cut, captions, title, music."
+   },
+   {
+    "he": "סרטון גדול יותר, ואפשר לגרור כל חלק במסך לגודל שנוח.",
+    "en": "A larger video, and every part of the screen can be pulled to size."
+   },
+   {
+    "he": "שגיאות במילים פשוטות, עם כפתור שמתקן.",
+    "en": "Errors in plain words, with a button that fixes them."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "הבזקים שחורים בין חיתוכים.",
+    "en": "Black flashes at cuts."
+   },
+   {
+    "he": "שמירה שנתקעה באותו אחוז: מזוהה ומתחילה מחדש לבד.",
+    "en": "An export stuck at the same percent: noticed and run again by itself."
+   },
+   {
+    "he": "סרטון מהרבה קליפים לא מערבב יותר חומר שלא קשור לסיפור.",
+    "en": "A story from many clips no longer mixes in footage that is not part of it."
+   },
+   {
+    "he": "כותרות בלי סימני ניקוד.",
+    "en": "Titles without vowel marks."
+   },
+   {
+    "he": "הסטודיו חוזר לעבוד לבד אם נפל.",
+    "en": "The studio starts again by itself if it goes down."
+   }
+  ]
+ },
+ {
+  "version": "0.10.0",
+  "date": "2026-12-21",
+  "title": {
+   "he": "לקוחות, סיפור עם הוק, והכול חינם במחשב שלך",
+   "en": "Customers, a story with a hook, and everything free on your computer"
+  },
+  "added": [
+   {
+    "he": "לקוחות: פעם אחת מגדירים לוגו, צבעים, כתוביות ושקף סיום, וכל סרטון יוצא כך.",
+    "en": "Customers: set a logo, colours, captions and an end slide once, and every video comes out that way."
+   },
+   {
+    "he": "איורים בתנועה שמראים את מה שנאמר.",
+    "en": "Moving drawings that show what is said."
+   },
+   {
+    "he": "פתיחה במשפט החזק ביותר, וכרטיס \"תשובה לשאלה\".",
+    "en": "Opening on the strongest line, and a \"reply to a question\" card."
+   },
+   {
+    "he": "הגהה של התמלול לפני הכתוביות.",
+    "en": "Proofreading of the transcript before the captions."
+   },
+   {
+    "he": "מדידת שימוש אנונימית, רק אחרי הסכמה, על השרת שלך.",
+    "en": "Anonymous usage measurement, only after a yes, on your own server."
+   }
+  ],
+  "better": [
+   {
+    "he": "כל מה שרץ במחשב שלך חינמי ופתוח, גם העריכה האוטומטית.",
+    "en": "Everything that runs on your computer is free and open, automatic edits included."
+   },
+   {
+    "he": "כל יכולת בסטודיו זמינה גם לסוכני AI.",
+    "en": "Every feature of the studio is open to AI agents too."
+   },
+   {
+    "he": "פנים במרכז, חיתוכים חלקים ומוזיקה שקטה יותר.",
+    "en": "The face in the centre, smooth cuts and quieter music."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "העורך המלא והחלונות מתאימים לטלפון.",
+    "en": "The full editor and the windows fit a phone."
+   }
+  ]
+ },
+ {
+  "version": "0.9.0",
+  "date": "2026-12-20",
+  "title": {
+   "he": "מסך בית ותצוגה פשוטה",
+   "en": "A home screen and a simple view"
+  },
+  "added": [
+   {
+    "he": "מסך בית ותפריט צד לפי סדר העבודה.",
+    "en": "A home screen and a side menu in the order of the work."
+   },
+   {
+    "he": "תצוגה פשוטה: הסרטון, הסצנות שלו והעוזר לידו.",
+    "en": "A simple view: the video, its scenes, and the assistant beside it."
+   },
+   {
+    "he": "ארבעת השלבים למעלה: להעלות, לערוך, לצפות ולתקן, לשמור ולשתף.",
+    "en": "Four steps at the top: upload, edit, watch and fix, save and share."
+   },
+   {
+    "he": "הגדרות נגישות.",
+    "en": "Accessibility settings."
+   },
+   {
+    "he": "כתוביות מקובץ מוכן (srt, vtt).",
+    "en": "Captions from a subtitle file (srt, vtt)."
+   }
+  ],
+  "fixed": [
+   {
+    "he": "מילים באנגלית בתוך כתוביות בעברית נכתבות בכיוון הנכון.",
+    "en": "English words inside Hebrew captions run in the right direction."
+   },
+   {
+    "he": "מילים שהתמלול המציא יורדות.",
+    "en": "Words the transcription invented are dropped."
+   }
+  ]
+ },
+ {
+  "version": "0.8.0",
+  "date": "2026-12-17",
+  "title": {
+   "he": "הסטודיו עורך ומפרסם",
+   "en": "The studio edits and publishes"
+  },
+  "added": [
+   {
+    "he": "ערוך לי: כפתור אחד שהופך צילומים לסרטון מוכן, בטעם שלך.",
+    "en": "Edit for me: one button that turns footage into a finished video, in your taste."
+   },
+   {
+    "he": "קליפים קצרים מהרצאה, מוכנים לפרסום.",
+    "en": "Short clips from a talk, ready to post."
+   },
+   {
+    "he": "סרטון מרעיון בלבד, עם צילומים רשמיים.",
+    "en": "A video from an idea alone, with official footage."
+   },
+   {
+    "he": "מרכז פרסום לאינסטגרם, יוטיוב ו-X, ובוט טלגרם.",
+    "en": "A publishing center for Instagram, YouTube and X, and a Telegram bot."
+   },
+   {
+    "he": "הקלטת קריינות עם טלפרומפטר.",
+    "en": "Recording a narration with a teleprompter."
+   },
+   {
+    "he": "כותרות מאחורי הדובר, קונספטים, Google Photos וחותמת עם שם החשבון.",
+    "en": "Titles behind the speaker, concepts, Google Photos and a mark with your handle."
+   },
+   {
+    "he": "מסך עלויות לכל פרויקט.",
+    "en": "Costs of each project."
+   }
+  ],
+  "better": [
+   {
+    "he": "תמלול מהיר בהרבה: 31 דקות ב-53 שניות.",
+    "en": "Much faster transcription: 31 minutes in 53 seconds."
+   },
+   {
+    "he": "סרטון רחב במסגרת אנכית מקבל רקע מטושטש במקום פסים שחורים.",
+    "en": "A wide video in a tall frame gets a blurred background, not black bars."
+   },
+   {
+    "he": "העלאה מהטלפון מהירה יותר, וחלון שמירה שלא קופא.",
+    "en": "Faster uploads from the phone, and an export window that never freezes."
+   }
+  ]
+ },
+ {
+  "version": "0.7.0",
+  "date": "2026-11-23",
+  "title": {
+   "he": "קוד פתוח, שיפורים אוטומטיים ומיתוג",
+   "en": "Open source, auto fixes and brand kits"
+  },
+  "added": [
+   {
+    "he": "הסטודיו יצא כקוד פתוח.",
+    "en": "The studio became open source."
+   },
+   {
+    "he": "עריכה דרך הטקסט, הסרת \"אה\" ו\"אממ\", ניקוי קול ומעקב אחרי הפנים.",
+    "en": "Edit by text, remove \"um\", clean the voice and follow the face."
+   },
+   {
+    "he": "הסרת רקע בלי מסך ירוק, וטקסט מאחורי הדובר.",
+    "en": "Background removal with no green screen, and text behind the speaker."
+   },
+   {
+    "he": "ערכות מותג ותבניות מוכנות.",
+    "en": "Brand kits and ready templates."
+   },
+   {
+    "he": "לצייר לסוכן על התמונה, הודעות קוליות וכללים קבועים.",
+    "en": "Draw on the picture for the agent, voice notes and standing rules."
+   }
+  ]
+ },
+ {
+  "version": "0.6.0",
+  "date": "2026-11-22",
+  "title": {
+   "he": "רואים את ה-AI עורך",
+   "en": "Watch the AI edit"
+  },
+  "added": [
+   {
+    "he": "סמן וזוהר שמראים מה הסוכן משנה, עוצמת קול על התמונה, והעלאות עם אחוזים.",
+    "en": "A cursor and a glow that show what the agent changes, volume on the picture, and uploads with a percent."
+   }
+  ]
+ }
+]

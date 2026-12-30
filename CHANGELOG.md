@@ -1,5 +1,16 @@
 # What's new
 
+## 0.20.0 · 2026-12-30
+
+Updates and save points, from inside the studio.
+
+- **Update and backup** (side menu, and the bottom of the phone screen): is there a newer version, what changed in it, and one button that installs it. Works for a git clone and for a downloaded ZIP.
+- **Save points**: by hand with a name, once a day when something changed, and before every update. Going back returns the version that ran then; returning the projects too is a choice. Media files are never copied or touched, and a save shares unchanged files with the one before.
+- **Automatic updates**, off by default: only after 20 minutes with no work and nothing being made.
+- `npm start` now runs `scripts/studio.mjs`, which stays outside the studio so it can replace it. A version that does not build or start is taken back to the one before.
+- Files changed on this computer are never run over: the update waits and names them.
+- Four MCP tools: `check_for_update`, `save_studio_state`, `update_studio`, `restore_studio_state` (122 in all). For the owner only; a customer cannot reach any of it.
+
 ## 0.19.0 · 30 December 2026
 
 **Pull an edge and the cut seconds are back**

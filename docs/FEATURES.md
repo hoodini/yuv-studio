@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.19.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.20.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -61,6 +61,7 @@ As of version 0.19.0. The same guide, with a button that opens each thing, is in
 | **Media library** | Every file you uploaded stays here, also after a project is deleted. Pick it for a new video or add it to a project, with no second upload. | Side menu and home screen: Media library | Works | 0.17.0 |
 | **On the phone** | Upload a video or pick one from the library, choose captions or an advanced edit, and save. | Open the studio's address on a phone | Works. Note: The studio's computer has to be on | 0.5.0 |
 | **Personalise and accessibility** | Colours, text size, font, language, contrast and less motion. | Side menu: Personalise | Works | 0.11.0 |
+| **Update and backup** | What is new in the next version, one click to install it, and save points to go back to. It can also be automatic. | Side menu: Update and backup | Works | 0.20.0 |
 | **Guide and what's new** | This screen: everything there is, where it is, and what changed in each version. | Side menu: Guide and what's new | Works | 0.11.0 |
 
 ## Not built yet

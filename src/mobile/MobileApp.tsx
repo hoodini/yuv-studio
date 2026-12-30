@@ -8,8 +8,9 @@ import { ErrorNote } from '../components/ErrorNote';
 import { ReadyNote } from '../components/Setup';
 import { useMe } from '../me';
 import { playback, usePlayhead } from '../playback';
-import { BookOpen, ArrowLeft, Captions, Check, ChevronDown, Download, Film, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, MessageCircle, Monitor, MoreHorizontal, Palette, RectangleHorizontal, RectangleVertical, RotateCcw, Scissors, Send, Share2, Sparkles, Square, Upload, X } from 'lucide-react';
+import { BookOpen, RefreshCw, ArrowLeft, Captions, Check, ChevronDown, Download, Film, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, MessageCircle, Monitor, MoreHorizontal, Palette, RectangleHorizontal, RectangleVertical, RotateCcw, Scissors, Send, Share2, Sparkles, Square, Upload, X } from 'lucide-react';
 import { GuideDialog } from '../components/Guide';
+import { UpdateDialog, useUpdate } from '../components/UpdateDialog';
 import { useEffect, useRef, useState } from 'react';
 import { CAPTION_LANGS, CAPTION_PRESETS, EXPORT_PRESETS } from '../../shared/presets';
 import type { Job, Project } from '../../shared/types';
@@ -230,6 +231,11 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
   const [publishing, setPublishing] = useState(false);
   const [dashboard, setDashboard] = useState(false);
   const [guide, setGuide] = useState(() => new URLSearchParams(location.search).has('guide'));
+  const [updates, setUpdates] = useState(() => new URLSearchParams(location.search).has('update'));
+  const newer = useUpdate((s) => s.info?.available?.version);
+  useEffect(() => {
+    if (owner) void useUpdate.getState().load();
+  }, [owner]);
   const [results, setResults] = useState(() => new URLSearchParams(location.search).has('results'));
   /** A new project being filled from Google Photos (its id), while the picker and downloads run. */
   const [gp, setGp] = useState('');
@@ -427,11 +433,13 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
       {publishing && pro?.PublishCenter && <pro.PublishCenter onClose={() => setPublishing(false)} />}
       {dashboard && pro?.Dashboard && <pro.Dashboard onClose={() => setDashboard(false)} onOpen={onOpen} />}
       {results && pro?.Results && <pro.Results onClose={() => setResults(false)} onOpen={onOpen} />}
+      {updates && owner && <UpdateDialog onClose={() => setUpdates(false)} />}
       {guide && (
         <GuideDialog
           phone
           onClose={() => setGuide(false)}
           open={{
+            update: owner ? () => setUpdates(true) : undefined,
             publish: owner && pro?.PublishCenter ? () => setPublishing(true) : undefined,
             results: owner && pro?.Results ? () => setResults(true) : undefined,
             costs: owner && pro?.Dashboard ? () => setDashboard(true) : undefined,
@@ -442,6 +450,11 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
         <button className="m-link" onClick={() => setGuide(true)}>
           <BookOpen size={16} /> {he ? 'מדריך ומה חדש' : "Guide and what's new"}
         </button>
+        {owner && (
+          <button className="m-link" onClick={() => setUpdates(true)}>
+            <RefreshCw size={16} /> {newer ? (he ? `יש גרסה חדשה, ${newer}` : `A new version, ${newer}`) : he ? 'עדכון וגיבוי' : 'Update and backup'}
+          </button>
+        )}
         <button className="m-link" onClick={toDesktop}>
           <Monitor size={16} /> {t('fullEditor')}
         </button>

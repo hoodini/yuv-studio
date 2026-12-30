@@ -20,6 +20,7 @@ import { MembersDialog } from './components/Members';
 import { PostLinks } from './components/PostLinks';
 import { UploadResume } from './components/UploadResume';
 import { useMe } from './me';
+import { UpdateDialog, useUpdate } from './components/UpdateDialog';
 import { Sidebar, type View } from './components/Sidebar';
 import { ScenesStrip } from './components/Scenes';
 import { Steps } from './components/Steps';
@@ -390,6 +391,12 @@ export function App() {
   const [showAbout, setShowAbout] = useState(false);
   // ?guide=1: a link straight to the guide.
   const [guide, setGuide] = useState(() => new URLSearchParams(location.search).has('guide'));
+  // ?update=1: a link straight to updates and save points.
+  const [updates, setUpdates] = useState(() => new URLSearchParams(location.search).has('update'));
+  const newer = useUpdate((s) => s.info?.available?.version);
+  useEffect(() => {
+    if (owner) void useUpdate.getState().load();
+  }, [owner]);
   const [dragging, setDragging] = useState(false);
   /** The tool open beside the video in the simple view. */
   const [side, setSideState] = useState(() => localStorage.getItem('studio.tool') || 'agent');
@@ -516,7 +523,7 @@ export function App() {
       onMini={(v) => (setSideMini(v), localStorage.setItem('studio.side.2', v ? 'mini' : 'wide'))}
       onHome={() => go('home')}
       onEditor={() => go('editor')}
-      screen={library ? 'library' : guide ? 'guide' : publishing ? 'publish' : results ? 'results' : dashboard === 'clients' || customers ? 'clients' : dashboard ? 'costs' : ''}
+      screen={library ? 'library' : updates ? 'update' : guide ? 'guide' : publishing ? 'publish' : results ? 'results' : dashboard === 'clients' || customers ? 'clients' : dashboard ? 'costs' : ''}
       onLibrary={() => setLibrary(true)}
       onClients={owner ? () => (pro?.Dashboard ? setDashboard('clients') : setCustomers(true)) : undefined}
       onPublish={owner && pro?.PublishCenter ? () => setPublishing(true) : undefined}
@@ -525,6 +532,8 @@ export function App() {
       onConnect={owner ? () => setShowApi(true) : undefined}
       onAbout={() => setShowAbout(true)}
       onGuide={() => setGuide(true)}
+      onUpdate={owner ? () => setUpdates(true) : undefined}
+      update={newer}
       news={unseenNews()}
     />
     {view === 'home' && <Home canAutoEdit={!!pro?.EditForMe} currentId={project.id} onOpen={(id) => void openProject(id)} onPrompt={fromPrompt} onFiles={(files) => setFlow({ files })} onLibrary={() => setLibrary(true)} onBlank={() => void fresh('', '16:9')} onDeleted={(id) => void leave(id)} notice={notice} key={flow ? 'flow' : 'home'} />}
@@ -662,6 +671,7 @@ export function App() {
         onClose={() => setGuide(false)}
         open={{
           home: () => go('home'),
+          update: owner ? () => setUpdates(true) : undefined,
           edit: pro?.EditForMe ? () => (go('editor'), editThis()) : undefined,
           library: () => setLibrary(true),
           full: () => (go('editor'), setSimple(false)),
@@ -675,6 +685,7 @@ export function App() {
         }}
       />
     )}
+    {updates && owner && <UpdateDialog onClose={() => setUpdates(false)} />}
     {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
     {toast && (
       <div className="toast" role="status">

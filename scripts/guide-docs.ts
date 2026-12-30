@@ -25,5 +25,5 @@ const notes = () => {
   }
   return `<div dir="rtl">\n\n${out.join('\n')}\n</div>\n`;
 };
-export const DOCS: Record<string, () => string> = { 'docs/FEATURES.md': () => features('en'), 'docs/FEATURES.he.md': () => features('he'), 'docs/RELEASE_NOTES.he.md': notes };
+export const DOCS: Record<string, () => string> = { 'docs/FEATURES.md': () => features('en'), 'docs/FEATURES.he.md': () => features('he'), 'docs/RELEASE_NOTES.he.md': notes, 'docs/releases.json': () => JSON.stringify(RELEASES, null, 1) + '\n' };
 if (process.argv[1]?.includes('guide-docs')) for (const [f, make] of Object.entries(DOCS)) fs.writeFileSync(f, make()), console.log('wrote', f);

@@ -12,6 +12,35 @@ export const unseenNews = () => localStorage.getItem(SEEN) !== VERSION;
 
 const plain = (s: string) => s.toLowerCase().replace(/["'״׳]/g, '');
 
+/** What changed in one version. Also what a new one will bring, before it is installed (UpdateDialog.tsx). */
+export function ReleaseNotes({ r }: { r: Release }) {
+  const { isHe } = useT();
+  const L = (he: string, en: string) => (isHe ? he : en);
+  const say = (x: { he: string; en: string }) => (isHe ? x.he : x.en);
+  const part = (title: string, list?: Release['added']) =>
+    !!list?.length && (
+      <>
+        <h5>{title}</h5>
+        <ul>
+          {list.map((x) => (
+            <li key={x.en}>{say(x)}</li>
+          ))}
+        </ul>
+      </>
+    );
+  return (
+    <section className="guide-release">
+      <h3>{say(r.title)}</h3>
+      <p className="hint">
+        {L(`גרסה ${r.version}`, `Version ${r.version}`)} · {new Date(`${r.date}T12:00:00`).toLocaleDateString(isHe ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+      </p>
+      {part(L('חדש', 'New'), r.added)}
+      {part(L('השתפר', 'Better'), r.better)}
+      {part(L('תוקן', 'Fixed'), r.fixed)}
+    </section>
+  );
+}
+
 export function GuideDialog({ onClose, open = {}, phone }: { onClose: () => void; /** On the phone's own screens the directions still speak of the computer's. */ phone?: boolean; /** What this person can open from here, by the feature's target. */ open?: Record<string, (() => void) | undefined> }) {
   const { t, isHe } = useT();
   const L = (he: string, en: string) => (isHe ? he : en);
@@ -31,19 +60,7 @@ export function GuideDialog({ onClose, open = {}, phone }: { onClose: () => void
   const words = plain(q).split(/\s+/).filter(Boolean);
   const hit = (x: Feature) => words.every((k) => plain([x.name, x.what, x.where].map(say).join(' ')).includes(k));
   const groups = FEATURES.map((g) => ({ ...g, items: g.items.filter(hit) })).filter((g) => g.items.length);
-  const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(isHe ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const Arrow = isHe ? ArrowLeft : ArrowRight;
-  const part = (title: string, list?: Release['added']) =>
-    !!list?.length && (
-      <>
-        <h5>{title}</h5>
-        <ul>
-          {list.map((x) => (
-            <li key={x.en}>{say(x)}</li>
-          ))}
-        </ul>
-      </>
-    );
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog wide guidebook" role="dialog" aria-modal="true" aria-label={L('מדריך ומה חדש', "Guide and what's new")}>
@@ -97,17 +114,7 @@ export function GuideDialog({ onClose, open = {}, phone }: { onClose: () => void
             ))}
           </>
         ) : (
-          RELEASES.map((r) => (
-            <section key={r.version} className="guide-release">
-              <h3>{say(r.title)}</h3>
-              <p className="hint">
-                {L(`גרסה ${r.version}`, `Version ${r.version}`)} · {day(r.date)}
-              </p>
-              {part(L('חדש', 'New'), r.added)}
-              {part(L('השתפר', 'Better'), r.better)}
-              {part(L('תוקן', 'Fixed'), r.fixed)}
-            </section>
-          ))
+          RELEASES.map((r) => <ReleaseNotes key={r.version} r={r} />)
         )}
       </div>
     </div>

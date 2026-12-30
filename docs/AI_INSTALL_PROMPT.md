@@ -118,4 +118,4 @@ Make English captions for my Hebrew video "Talk" in YUV.AI Studio, keep the Hebr
 and export a 9:16 version.
 ```
 
-To update later, run git pull in the studio folder (or download the new zip) and paste the same prompt: it keeps your projects and settings.
+To update later, open **Update and backup** in the side menu (on the phone: at the bottom of the screen) and press **Update now**. A save is made first, and your projects and settings stay. A version from before 0.20.0 has no such button: this one time, run git pull in the studio folder (or download the new zip over it) and paste the same prompt.

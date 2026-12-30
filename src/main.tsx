@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { MobileApp } from './mobile/MobileApp';
-import { UpdateBanner } from './UpdateBanner';
+import { UpdateBanner, Updating } from './UpdateBanner';
 import { applyA11y, loadA11y } from './a11y';
 import { Setup } from './components/Setup';
 import { applyLook, loadLook } from './look';
@@ -53,6 +53,7 @@ createRoot(document.getElementById('root')!).render(
     {!mobile && PHONE && <BackToPhone />}
     <Setup />
     <UpdateBanner />
+    <Updating />
     <ConsentBanner />
     <RateEdit />
   </>,

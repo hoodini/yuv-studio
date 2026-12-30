@@ -79,6 +79,9 @@ try {
   ok('each sees only theirs', (await names(d)) === 'Dana 1' && (await names(n)) === 'Noam 1', [await names(d), await names(n)]);
   ok('the owner sees all', (await names(owner)) === 'Dana 1,Noam 1,secret of the owner', await names(owner));
 
+  for (const [m, u] of [['GET', '/api/update'], ['POST', '/api/update/install'], ['POST', '/api/update/saves'], ['POST', '/api/update/saves/b_1/restore'], ['PUT', '/api/update/settings']])
+    ok(`a customer cannot reach ${m} ${u}`, [403, 404].includes((await call(m, u, { cookie: d, body: m === 'GET' ? undefined : {} })).status));
+
   // an upload through the pieces: the body is a stream, where the context is easily lost
   const file = fs.readFileSync(video);
   const up = (await call('POST', `/api/projects/${dp.id}/uploads`, { cookie: d, body: { name: 'a.mp4', size: file.length } })).body;
