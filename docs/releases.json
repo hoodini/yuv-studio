@@ -1,5 +1,41 @@
 [
  {
+  "version": "0.21.0",
+  "date": "2026-12-30",
+  "title": {
+   "he": "כל סרטון הוא כרטיס אחד",
+   "en": "Each video is one card"
+  },
+  "added": [
+   {
+    "he": "כל מה שנעשה מאותו צילום נמצא בכרטיס אחד: המקור, העריכות והסרטונים הקצרים. גם העלאה חוזרת של אותו סרטון נכנסת אליו. זה חל גם על הפרויקטים הישנים.",
+    "en": "All that was made from the same footage is in one card: the original, the edits and the short clips. Sending the same video up again goes into it too. Older projects are included."
+   },
+   {
+    "he": "סינון לפי לקוח ולפי תאריך, ותגית לקוח על כל סרטון.",
+    "en": "Filters by customer and by date, and a customer on each video."
+   },
+   {
+    "he": "בתפריט של כל כרטיס: לאחד עם סרטון אחר, לשנות שם ולהסתיר. בתוך הכרטיס אפשר להוציא גרסה לכרטיס נפרד. שום פרויקט לא משתנה ולא נמחק.",
+    "en": "In the menu of each card: join with another video, rename and hide. Inside it, a version can get its own card. No project is changed or deleted."
+   }
+  ],
+  "better": [
+   {
+    "he": "התמונה בכרטיס היא מהצילום עצמו, ולא סרטון רקע, לוגו או שקף סיום.",
+    "en": "The picture on a card is from the footage itself, not a B-roll clip, a logo or an end slide."
+   },
+   {
+    "he": "פרויקט ריק שנשאר מהעלאה שלא הושלמה לא מופיע ברשימה אחרי שעה.",
+    "en": "An empty project left by an upload that did not finish leaves the list after an hour."
+   },
+   {
+    "he": "התפריט ליד שם הפרויקט מראה את הגרסאות של הסרטון הפתוח, ואחריהן סרטונים אחרים.",
+    "en": "The menu beside the project name shows the versions of the open video, then other videos."
+   }
+  ]
+ },
+ {
   "version": "0.20.1",
   "date": "2026-12-30",
   "title": {

@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.20.1. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.21.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -57,7 +57,7 @@ As of version 0.20.1. The same guide, with a button that opens each thing, is in
 | What | What it does | Where | State | Since |
 |---|---|---|---|---|
 | **Customers** | Each customer has a logo, colours, captions and an end slide, and a private entrance that shows only their videos. | Side menu: Customers | Works. Note: Entering from outside needs an internet address for the studio | 0.10.0 |
-| **All projects** | The home screen: start a video, search and open one. | Side menu: All projects | Works | 0.9.0 |
+| **All projects** | Each video is one card, with every version made from it inside. Filter by customer and date, join, take apart, rename and hide. | Side menu: All projects | Works | 0.9.0 |
 | **Media library** | Every file you uploaded stays here, also after a project is deleted. Pick it for a new video or add it to a project, with no second upload. | Side menu and home screen: Media library | Works | 0.17.0 |
 | **On the phone** | Upload a video or pick one from the library, choose captions or an advanced edit, and save. | Open the studio's address on a phone | Works. Note: The studio's computer has to be on | 0.5.0 |
 | **Personalise and accessibility** | Colours, text size, font, language, contrast and less motion. | Side menu: Personalise | Works | 0.11.0 |

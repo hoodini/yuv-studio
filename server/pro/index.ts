@@ -116,7 +116,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
     let target = src.id;
     if (src.tracks.some((t) => t.clips.length) && b.inPlace !== true) {
       const fresh = newProject(`${src.name} · ${o.ui === 'en' ? 'auto edit' : 'עריכה אוטומטית'}`.slice(0, 120), src.width, src.height, src.fps);
-      const copy = { ...structuredClone(src), id: fresh.id, name: fresh.name, rev: 0, createdAt: fresh.createdAt, updatedAt: fresh.updatedAt, tracks: [] as any[], markIn: null, markOut: null };
+      const copy = { ...structuredClone(src), id: fresh.id, from: src.id, name: fresh.name, rev: 0, createdAt: fresh.createdAt, updatedAt: fresh.updatedAt, tracks: [] as any[], markIn: null, markOut: null };
       saveProject(copy as any);
       target = copy.id;
     }

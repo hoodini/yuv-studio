@@ -23,6 +23,7 @@ import { mountUpdate, noteWork } from './update';
 import { lookAtAsset, lookAtProject } from './look';
 import { mountUploads } from './uploads';
 import { mountLibrary } from './library';
+import { mountShelf } from './shelf';
 import { downloadMedia } from './fetchUrl';
 import { assetCache, buildThumbs, getPeaks, importAsset, mediaExt, thumbTime, run, FFMPEG } from './media';
 import { createMcp } from './mcp';
@@ -596,6 +597,7 @@ app.post('/share', (_req, res) => res.redirect(303, '/?m=1'));
 // Chunked, resumable uploads (phones, and anything over Cloudflare's 100 MB request limit).
 mountUploads(app, wrap, importAsset, origin);
 mountLibrary(app, wrap);
+mountShelf(app, wrap);
 restoreJobs();
 app.post(
   '/api/projects/:id/assets/import',

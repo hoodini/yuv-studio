@@ -99,7 +99,7 @@ export const FEATURES: FeatureGroup[] = [
     name: w('לקוחות והסטודיו עצמו', 'Customers and the studio itself'),
     items: [
       f('clients', '0.10.0', 'ready', w('לקוחות', 'Customers'), w('לכל לקוח לוגו, צבעים, כתוביות ושקף סיום, וגם כניסה פרטית שמראה רק את הסרטונים שלו.', 'Each customer has a logo, colours, captions and an end slide, and a private entrance that shows only their videos.'), w('תפריט הצד: לקוחות', 'Side menu: Customers'), { open: 'clients', needs: w('כניסה מבחוץ צריכה כתובת אינטרנט לסטודיו', 'Entering from outside needs an internet address for the studio') }),
-      f('projects', '0.9.0', 'ready', w('כל הפרויקטים', 'All projects'), w('מסך הבית: להעלות סרטון, לחפש ולפתוח קיים.', 'The home screen: start a video, search and open one.'), w('תפריט הצד: כל הפרויקטים', 'Side menu: All projects'), { open: 'home' }),
+      f('projects', '0.9.0', 'ready', w('כל הפרויקטים', 'All projects'), w('כל סרטון הוא כרטיס אחד, וכל הגרסאות שנעשו ממנו בתוכו. מסננים לפי לקוח ותאריך, מאחדים, מפרידים, משנים שם ומסתירים.', 'Each video is one card, with every version made from it inside. Filter by customer and date, join, take apart, rename and hide.'), w('תפריט הצד: כל הפרויקטים', 'Side menu: All projects'), { open: 'home' }),
       f('library', '0.17.0', 'ready', w('ספריית המדיה', 'Media library'), w('כל קובץ שהעליתם נשמר כאן, גם אחרי שמוחקים פרויקט. בוחרים אותו לסרטון חדש או מוסיפים לפרויקט, בלי להעלות שוב.', 'Every file you uploaded stays here, also after a project is deleted. Pick it for a new video or add it to a project, with no second upload.'), w('תפריט הצד ומסך הבית: ספריית המדיה', 'Side menu and home screen: Media library'), { open: 'home' }),
       f('phone', '0.5.0', 'ready', w('בטלפון', 'On the phone'), w('מעלים סרטון או בוחרים מהספרייה, בוחרים כתוביות או עריכה מתקדמת, ושומרים.', 'Upload a video or pick one from the library, choose captions or an advanced edit, and save.'), w('פותחים את כתובת הסטודיו בטלפון', "Open the studio's address on a phone"), { needs: w('המחשב של הסטודיו צריך להיות דלוק', "The studio's computer has to be on") }),
       f('look', '0.11.0', 'ready', w('התאמה אישית ונגישות', 'Personalise and accessibility'), w('צבעים, גודל טקסט, גופן, שפה, ניגודיות ופחות תנועה.', 'Colours, text size, font, language, contrast and less motion.'), w('תפריט הצד: התאמה אישית', 'Side menu: Personalise')),
@@ -121,6 +121,21 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.21.0',
+    date: '2026-12-30',
+    title: w('כל סרטון הוא כרטיס אחד', 'Each video is one card'),
+    added: [
+      w('כל מה שנעשה מאותו צילום נמצא בכרטיס אחד: המקור, העריכות והסרטונים הקצרים. גם העלאה חוזרת של אותו סרטון נכנסת אליו. זה חל גם על הפרויקטים הישנים.', 'All that was made from the same footage is in one card: the original, the edits and the short clips. Sending the same video up again goes into it too. Older projects are included.'),
+      w('סינון לפי לקוח ולפי תאריך, ותגית לקוח על כל סרטון.', 'Filters by customer and by date, and a customer on each video.'),
+      w('בתפריט של כל כרטיס: לאחד עם סרטון אחר, לשנות שם ולהסתיר. בתוך הכרטיס אפשר להוציא גרסה לכרטיס נפרד. שום פרויקט לא משתנה ולא נמחק.', 'In the menu of each card: join with another video, rename and hide. Inside it, a version can get its own card. No project is changed or deleted.'),
+    ],
+    better: [
+      w('התמונה בכרטיס היא מהצילום עצמו, ולא סרטון רקע, לוגו או שקף סיום.', 'The picture on a card is from the footage itself, not a B-roll clip, a logo or an end slide.'),
+      w('פרויקט ריק שנשאר מהעלאה שלא הושלמה לא מופיע ברשימה אחרי שעה.', 'An empty project left by an upload that did not finish leaves the list after an hour.'),
+      w('התפריט ליד שם הפרויקט מראה את הגרסאות של הסרטון הפתוח, ואחריהן סרטונים אחרים.', 'The menu beside the project name shows the versions of the open video, then other videos.'),
+    ],
+  },
   {
     version: '0.20.1',
     date: '2026-12-30',

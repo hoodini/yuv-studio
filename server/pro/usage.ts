@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { projectDuration } from '../../shared/types';
 import { mcpExtensions } from '../mcp';
+import { costs } from '../shelf';
 import { DATA, bus, jobScope, listProjects, loadProject } from '../store';
 
 // ---------- prices ----------
@@ -413,6 +414,7 @@ export function mountUsage(app: express.Express, h: { wrap: Wrap; pid: (req: exp
       return { projectId: id, from: s.from, to: s.to, totals: s.totals, runs: s.runs, days: s.days, unpriced: s.unpriced };
     }),
   );
+  costs.of = () => new Map(summarize(readUsage(), { maxRuns: 0 }).projects.map((p) => [p.projectId, p.cost]));
   /** Every project for the dashboard's grid: its shape, length, media, a picture, and what it has cost so far. */
   app.get(
     '/api/pro/dashboard',

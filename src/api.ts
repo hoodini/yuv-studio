@@ -57,8 +57,42 @@ async function req<T>(method: string, url: string, body?: any): Promise<T> {
   return data as T;
 }
 
+/** One project, as a version of a video. */
+export interface ShelfVersion {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  clips: number;
+  width: number;
+  height: number;
+  duration: number;
+  owner?: string;
+  cost: number | null;
+  thumb: string | null;
+  kind: 'source' | 'short' | 'edit' | 'empty';
+  hidden: boolean;
+}
+export interface ShelfVideo {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  /** The brand kit it was made for, or ''. */
+  client: string;
+  hidden: boolean;
+  versions: ShelfVersion[];
+}
+export interface ShelfData {
+  videos: ShelfVideo[];
+  clients: { id: string; name: string }[];
+}
+
 export const api = {
   importCaptions: (id: string, text: string, replace = false) => req<{ captions: number; imported: number }>('POST', `/api/projects/${id}/captions/import`, { text, replace }),
+  /** The projects as videos, with what was made from each inside (server/shelf.ts). */
+  shelf: () => req<ShelfData>('GET', '/api/shelf'),
+  shelve: (what: 'join' | 'split' | 'hide' | 'name' | 'client', ids: string[], more: Record<string, unknown> = {}) => req<{ ok: true }>('POST', `/api/shelf/${what}`, { ids, ...more }),
   projects: () => req<{ id: string; name: string; createdAt?: string; updatedAt: string; clips: number }[]>('GET', '/api/projects'),
   create: (name: string, opts: { width?: number; height?: number; layout?: string; templateId?: string; starterId?: string; brandId?: string; lang?: string } = {}) => req<Project>('POST', '/api/projects', { name, ...opts }),
   templates: () => req<any[]>('GET', '/api/templates'),

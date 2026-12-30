@@ -31,6 +31,8 @@ const OPEN: [RegExp, string[]][] = [
   [/^\/api\/(activity|voice-note|a\/e|a\/forget)$/, ['POST']],
   [/^\/api\/projects$/, ['GET', 'POST']],
   [/^\/api\/projects\/[\w-]+(\/.*)?$/, ['GET', 'POST', 'PUT', 'DELETE']],
+  [/^\/api\/shelf$/, ['GET']],
+  [/^\/api\/shelf\/(join|split|hide|name)$/, ['POST']],
   [/^\/api\/library$/, ['GET']],
   [/^\/api\/library\/[\w-]+\/thumb$/, ['GET']],
   [/^\/api\/library\/[\w-]+$/, ['DELETE']],

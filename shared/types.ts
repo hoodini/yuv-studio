@@ -253,6 +253,8 @@ export interface Project {
   sizeLocked?: boolean;
   /** The customer it belongs to (server/members.ts); absent = the studio's owner. Set by the server only. */
   owner?: string;
+  /** The project this one was made from (an automatic edit, a short clip): the list shows them as one video. */
+  from?: string;
   rev: number;
   createdAt: string;
   updatedAt: string;

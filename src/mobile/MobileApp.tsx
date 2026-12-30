@@ -6,6 +6,7 @@ import { guardLeave } from '../actions';
 import { A11yButton } from '../components/A11yPanel';
 import { ErrorNote } from '../components/ErrorNote';
 import { ReadyNote } from '../components/Setup';
+import { Shelf } from '../components/Shelf';
 import { useMe } from '../me';
 import { playback, usePlayhead } from '../playback';
 import { BookOpen, RefreshCw, ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, ChevronLast, Download, Film, FolderOpen, Images, LayoutDashboard, TrendingUp, Loader2, MessageCircle, Monitor, MoreHorizontal, Palette, RectangleHorizontal, RectangleVertical, RotateCcw, Scissors, Send, Share2, Sparkles, Square, Upload, X } from 'lucide-react';
@@ -220,7 +221,6 @@ function PickedFile({ file, ask, onUpload, onOther, onCancel }: { file: File; as
 
 function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: FlowStart) => void }) {
   const { t, he, lang } = useL();
-  const [list, setList] = useState<{ id: string; name: string; createdAt?: string; updatedAt: string; clips: number }[] | null>(null);
   const [error, setError] = useState('');
   const owner = useMe((s) => s.owner);
   const [more, setMore] = useState(false);
@@ -271,19 +271,15 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
   };
 
   const start = (files: File[]) => onNew({ files });
-  /** Automatic edits that are running, by the project they were started on: the list says so, and learns when they end. */
+  /** Automatic edits that are running, by the project they were started on: the list says so (Shelf.tsx), and is read again when they end. */
   const [editing, setEditing] = useState<Record<string, number>>({});
   useEffect(() => {
     let off = false;
-    let had = false;
     const look = async () => {
       const js = document.hidden ? null : await fetch('/api/jobs').then((r) => (r.ok ? (r.json() as Promise<Job[]>) : null)).catch(() => null);
       if (off || !js) return;
       const now = Object.fromEntries(js.filter((j) => (j.auto || j.kind === 'captions') && j.status === 'running').map((j) => [j.auto || j.projectId, j.progress]));
       setEditing(now);
-      const any = Object.keys(now).length > 0;
-      if (had && !any) void api.projects().then((l) => !off && setList(l)).catch(() => {});
-      had = any;
     };
     void look();
     const timer = setInterval(look, 5000);
@@ -294,7 +290,6 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
   }, []);
 
   useEffect(() => {
-    void api.projects().then(setList).catch((e) => setError(String(e.message)));
     loadUps();
     // A video shared to the studio from the phone's gallery (Android share sheet, see public/sw.js).
     // It waits for a tap: a file that arrives from outside is never uploaded without the user saying so.
@@ -409,24 +404,7 @@ function Home({ onOpen, onNew }: { onOpen: (id: string) => void; onNew: (s: Flow
       </section>
 
       <section className="m-section">
-        <h2 className="m-kicker">{t('recent')}</h2>
-        {list === null ? (
-          <Loader2 className="spin" />
-        ) : list.length ? (
-          <div className="m-list">
-            {list.slice(0, 30).map((p) => (
-              <button key={p.id} className="m-row" onClick={() => onOpen(p.id)}>
-                {p.id in editing ? <Loader2 size={20} className="spin" /> : <Film size={20} aria-hidden="true" />}
-                <span>
-                  <b dir={nameDir(p.name)}>{niceName(p.name, p.createdAt || p.updatedAt, he)}</b>
-                  <small>{p.id in editing ? `${he ? 'בעבודה' : 'Working'} · ${Math.round(editing[p.id] * 100)}%` : new Date(p.updatedAt).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US', { day: 'numeric', month: 'long' })}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="m-hint">{t('none')}</p>
-        )}
+        <Shelf working={editing} onOpen={onOpen} title={<h2 className="m-kicker">{t('recent')}</h2>} />
       </section>
 
       {library && <Library useLabel={he ? 'סרטון חדש מזה' : 'New video from this'} onUpload={(files) => (setLibrary(false), start(files))} onClose={() => (setLibrary(false), loadUps())} onUse={(items) => (setLibrary(false), onNew({ items }))} />}

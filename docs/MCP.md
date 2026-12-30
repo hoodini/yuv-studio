@@ -259,7 +259,9 @@ A client that takes an address: give it `http://127.0.0.1:5177/mcp` (streamable 
 
 | Tool | What it does |
 |---|---|
-| `list_projects` | List the projects |
+| `list_projects` | List the projects, one by one |
+| `list_videos` | Each video once, with every version made from the same footage inside; by words, customer or date |
+| `organize_videos` | Put that list in order: join, split, hide, show, name, customer. No project is changed |
 | `create_project` | Create a project, optionally with a frame size, a `layout` (`single`, `stack`, `side`, `pip`), a ready-made `starterId` (`youtube`, `reel`, `podcast`, `tutorial`, `feed`) or a saved `templateId`, and a `brandId` (or `"default"`); returns its id and the editor link |
 | `list_templates` | The ready-made starters and the saved templates (canvas, layers, layout, titles, logo) |
 | `save_template` | Save a project as a template, without its video, audio or captions |

@@ -77,7 +77,32 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
       }
     });
 
-  tool('list_projects', 'List the projects in the studio.', {}, () => api('GET', '/api/projects'));
+  tool('list_projects', 'List the projects in the studio, one by one. For a person looking for a video use list_videos: it has each video once.', {}, () => api('GET', '/api/projects'));
+  tool(
+    'list_videos',
+    'The projects as the user sees them: each video once, with every version made from the same footage inside (the original, edits, short clips), the customer it is for, and dates. Newest first. Use it to find a video, its latest version, or all that was made for one customer.',
+    { query: z.string().optional().describe('Words in a name'), client: z.string().optional().describe("A customer (brand kit) by name or id; 'none' for videos with no customer"), since: z.string().optional().describe('ISO date: changed on it or after it'), hidden: z.boolean().optional().describe('Also what is hidden from the list') },
+    async ({ query, client, since, hidden }) => {
+      const { videos, clients } = (await api('GET', '/api/shelf')) as any;
+      const name = (id: string) => clients.find((c: any) => c.id === id)?.name || null;
+      const q = query?.toLowerCase();
+      return videos
+        .map((v: any) => ({ ...v, versions: v.versions.filter((x: any) => hidden || !x.hidden) }))
+        .filter((v: any) => v.versions.length && (!client || (client === 'none' ? !v.client : v.client === client || name(v.client)?.toLowerCase() === client.toLowerCase())) && (!since || v.updatedAt >= since) && (!q || [v.name, ...v.versions.map((x: any) => x.name)].some((n: string) => n.toLowerCase().includes(q))))
+        .map((v: any) => ({ name: v.name, customer: name(v.client), updatedAt: v.updatedAt, ...(v.hidden ? { hidden: true } : {}), versions: v.versions.map((x: any) => ({ projectId: x.id, name: x.name, kind: x.kind, duration: Math.round(x.duration), updatedAt: x.updatedAt, ...(x.hidden ? { hidden: true } : {}) })) }));
+    },
+  );
+  tool(
+    'organize_videos',
+    'Put the list of videos in order. join: these projects belong with the video of withProjectId. split: these stand alone. hide / show: off the list or back on it. name: what the video is called in the list. customer: whose video it is. Only the list changes: no project is edited, moved or deleted. For hide, name and customer give every version of the video (list_videos).',
+    { action: z.enum(['join', 'split', 'hide', 'show', 'name', 'customer']), projectIds: z.array(pid).min(1), withProjectId: pid.optional(), name: z.string().optional(), client: z.string().optional().describe("Brand kit id or name; '' for no customer") },
+    async ({ action, projectIds, withProjectId, name, client }) => {
+      let who = client ?? '';
+      if (action === 'customer' && who) who = ((await api('GET', '/api/shelf')) as any).clients.find((c: any) => c.id === who || c.name.toLowerCase() === who.toLowerCase())?.id || who;
+      const [what, more] = ({ join: ['join', { with: withProjectId }], split: ['split', {}], hide: ['hide', { hide: true }], show: ['hide', { hide: false }], name: ['name', { name: name ?? '' }], customer: ['client', { client: who }] } as const)[action as 'join'];
+      return api('POST', `/api/shelf/${what}`, { ids: projectIds, ...more });
+    },
+  );
   tool(
     'create_project',
     `Create a project. The first video added sets the frame size and frame rate unless you set them here (1920x1080 for 16:9, 1080x1920 for 9:16, 1080x1350 for 4:5, 1080x1080 square). layout arranges the video layers from the start: ${LAYOUTS.map((l) => `${l.id} (${l.label.toLowerCase()})`).join(', ')}. starterId starts from a ready-made starter (${STARTERS.map((s) => `${s.id}: ${s.label.toLowerCase()}`).join(', ')}): canvas, caption look and placeholder titles in place. templateId starts from a saved template (list_templates). brandId puts a brand kit on it (list_brands; "default" for the default kit).`,

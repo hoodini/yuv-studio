@@ -1,5 +1,19 @@
 # What's new
 
+## 0.21.0 · 2026-12-30
+
+**Each video is one card**
+
+- **The project list as videos** (`server/shelf.ts`, `src/components/Shelf.tsx`), the same on a computer and on a phone. Projects made from the same footage are one card with its versions inside: the same file sent up again, an automatic edit, a short clip. A shared opening or logo film does not join two videos.
+- **Filters** by customer (brand kit) and by date, and search in the names of all versions.
+- **By hand:** join with another video, give a version its own card, rename, set the customer, hide. All of it is kept in `data/shelf.json`; no project file is changed.
+- **The picture** is a moment of the footage itself (`GET /api/projects/:id/poster`), not B-roll, a logo or an end slide.
+- An empty project that is more than an hour old is off the list, behind "hidden projects".
+- The menu beside the project's name shows the versions of the open video, then other videos.
+- A project made from another one remembers it (`from`).
+- **For agents:** `list_videos` and `organize_videos` (124 MCP tools). `GET /api/shelf`, `POST /api/shelf/join|split|hide|name|client`.
+- `npm run test:shelf`.
+
 ## 0.20.1 · 2026-12-30
 
 - To the start and to the end of the video in one press: the two buttons were hidden when the bar under the video was narrower than 1040 px, in windows up to 1500 px, and in the simple view. They are now always shown, beside the frame buttons, and the phone has them on both sides of its bar.

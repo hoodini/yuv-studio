@@ -5,8 +5,9 @@ import { setProjectSettings } from '../shared/ops';
 import { EXPORT_PRESETS } from '../shared/presets';
 import { projectDuration } from '../shared/types';
 import { actions, installShortcuts } from './actions';
+import { nameDir, niceName } from '../shared/names';
 import { installDialogs } from './dialogs';
-import { type Uploaded, api } from './api';
+import { type ShelfVideo, type Uploaded, api } from './api';
 import { AboutDialog } from './components/About';
 import { GuideDialog, unseenNews } from './components/Guide';
 import { AgentFx } from './components/AgentFx';
@@ -45,7 +46,7 @@ function ProjectMenu() {
   const { open, edit, checkpoint } = useStore.getState();
   const { t, isHe } = useT();
   const [show, setShow] = useState(false);
-  const [list, setList] = useState<{ id: string; name: string; clips: number }[]>([]);
+  const [videos, setVideos] = useState<ShelfVideo[]>([]);
   const [newOpen, setNewOpen] = useState(false);
   const [reelOpen, setReelOpen] = useState(false);
   const [shortsOpen, setShortsOpen] = useState(false);
@@ -53,7 +54,7 @@ function ProjectMenu() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!show) return;
-    void api.projects().then(setList);
+    void api.shelf().then((d) => setVideos(d.videos), () => {});
     const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setShow(false);
     window.addEventListener('pointerdown', close);
     return () => window.removeEventListener('pointerdown', close);
@@ -70,6 +71,15 @@ function ProjectMenu() {
     await open(rest[0]?.id || (await api.create(t('newProject'))).id);
     setShow(false);
   };
+  // The list has each video once (server/shelf.ts); all of them, with filters, are on the home screen.
+  const mine = videos.find((v) => v.versions.some((x) => x.id === project.id))?.versions.filter((x) => !x.hidden || x.id === project.id) || [];
+  const others = videos.filter((v) => !v.hidden && !v.versions.some((x) => x.id === project.id)).slice(0, 15);
+  const item = (id: string, name: string, at: string) => (
+    <button key={id} className={`menu-item${id === project.id ? ' active' : ''}`} onClick={async () => (await flushSave(), await open(id), setShow(false))}>
+      <span dir={nameDir(name)}>{niceName(name, at, isHe)}</span>
+      {id === project.id && <Check size={15} />}
+    </button>
+  );
   return (
     <div className="project-menu" ref={ref}>
       <input className="project-name" dir="auto" value={project.name} onFocus={checkpoint} onChange={(e) => edit((d) => setProjectSettings(d, { name: e.target.value }), true)} aria-label={t('name')} />
@@ -97,12 +107,10 @@ function ProjectMenu() {
             </button>
           )}
           <div className="menu-list">
-            {list.map((p) => (
-              <button key={p.id} className={`menu-item${p.id === project.id ? ' active' : ''}`} onClick={async () => (await flushSave(), await open(p.id), setShow(false))}>
-                <span dir="auto">{p.name}</span>
-                {p.id === project.id && <Check size={15} />}
-              </button>
-            ))}
+            {mine.length > 1 && <small className="menu-kicker">{isHe ? 'גרסאות של הסרטון הזה' : 'Versions of this video'}</small>}
+            {mine.length > 1 && mine.map((p) => item(p.id, p.name, p.createdAt))}
+            {others.length > 0 && <small className="menu-kicker">{isHe ? 'סרטונים אחרים' : 'Other videos'}</small>}
+            {others.map((v) => item((v.versions.find((x) => !x.hidden) || v.versions[0]).id, v.name, v.createdAt))}
           </div>
           <button className="menu-item danger" onClick={remove}>
             <Trash2 size={15} /> {t('deleteProject')}

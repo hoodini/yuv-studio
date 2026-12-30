@@ -251,6 +251,8 @@ const HIDDEN = new Set([
   'update_studio',
   'restore_studio_state',
   'list_projects',
+  'list_videos',
+  'organize_videos',
   'create_project',
   'list_templates',
   'save_template',
