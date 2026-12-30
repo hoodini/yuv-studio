@@ -16,6 +16,10 @@
    {
     "he": "הכפתורים לתחילת הסרטון ולסופו נעלמו ברוב גדלי החלון ובתצוגה הפשוטה. עכשיו הם תמיד ליד כפתור הניגון, וציר הזמן קופץ איתם. במקלדת: Home ו-End.",
     "en": "The buttons to the start and the end were hidden at most window sizes and in the simple view. They are now always beside play, and the timeline goes with them. On the keyboard: Home and End."
+   },
+   {
+    "he": "חבילות חיצוניות שהתגלו בהן פרצות אבטחה עודכנו.",
+    "en": "Outside packages with known security holes were updated."
    }
   ]
  },

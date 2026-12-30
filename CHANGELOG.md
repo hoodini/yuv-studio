@@ -4,6 +4,7 @@
 
 - To the start and to the end of the video in one press: the two buttons were hidden when the bar under the video was narrower than 1040 px, in windows up to 1500 px, and in the simple view. They are now always shown, beside the frame buttons, and the phone has them on both sides of its bar.
 - `Home`, `End` and the buttons take the timeline along.
+- Three outside packages (`cross-spawn`, `ws`, `hono`) moved to versions without the security holes published for them. `npm install` brings them.
 
 ## 0.20.0 · 2026-12-30
 

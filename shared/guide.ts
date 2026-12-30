@@ -126,7 +126,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-30',
     title: w('לתחילת הסרטון ולסופו בלחיצה אחת', 'To the start or the end in one press'),
     added: [w('בטלפון: כפתורים לתחילת הסרטון ולסופו, משני צידי הפס.', 'On the phone: buttons to the start and the end of the video, on both sides of the bar.')],
-    fixed: [w('הכפתורים לתחילת הסרטון ולסופו נעלמו ברוב גדלי החלון ובתצוגה הפשוטה. עכשיו הם תמיד ליד כפתור הניגון, וציר הזמן קופץ איתם. במקלדת: Home ו-End.', 'The buttons to the start and the end were hidden at most window sizes and in the simple view. They are now always beside play, and the timeline goes with them. On the keyboard: Home and End.')],
+    fixed: [w('הכפתורים לתחילת הסרטון ולסופו נעלמו ברוב גדלי החלון ובתצוגה הפשוטה. עכשיו הם תמיד ליד כפתור הניגון, וציר הזמן קופץ איתם. במקלדת: Home ו-End.', 'The buttons to the start and the end were hidden at most window sizes and in the simple view. They are now always beside play, and the timeline goes with them. On the keyboard: Home and End.'), w('חבילות חיצוניות שהתגלו בהן פרצות אבטחה עודכנו.', 'Outside packages with known security holes were updated.')],
   },
   {
     version: '0.20.0',
