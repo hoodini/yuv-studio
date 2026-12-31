@@ -1,4 +1,4 @@
-// Subtitle files in (SRT and WebVTT), captions on the timeline out. Run: npm run test:subs
+// Subtitle files in (SRT, WebVTT and YouTube's SBV), captions on the timeline out. Run: npm run test:subs
 import { importCaptions, newProject, parseSubtitles, toSrt } from '../shared/ops';
 
 let bad = 0;
@@ -19,6 +19,16 @@ const b = parseSubtitles(vtt);
 check(b.length === 2, 'vtt: header, note, style and a broken cue skipped', b.length);
 check(b[0].start === 1 && b[0].end === 2.5 && b[0].text === 'Hello there', 'vtt: no hours, cue id, settings, voice and class tags', b[0]);
 check(b[1].start === 3600, 'vtt: hours', b[1].start);
+// YouTube Studio's download: one-digit hours, a comma between the times, no numbers, cues that overlap.
+const sbv = '\uFEFF0:00:00.599,0:00:04.160\r\nשלום לכולם, היום נלמד\r\nשורה שנייה\r\n\r\n0:00:03.100,0:00:06.000\r\nבשעה 0:00:01.000,0:00:02.000 התחלנו\r\n\r\n1:02:03.040,1:02:05.000\r\nfirst[br]second\r\n\r\n0:00:09.000,0:00:08.000\r\nbroken\r\n';
+const y = parseSubtitles(sbv);
+check(y.length === 3, 'sbv: three cues, a broken one skipped', y);
+check(y[0].start === 0.599 && y[0].end === 4.16 && y[0].text === 'שלום לכולם, היום נלמד\nשורה שנייה', 'sbv: times, Hebrew, two lines', y[0]);
+check(y[1].text === 'בשעה 0:00:01.000,0:00:02.000 התחלנו', 'sbv: times inside the speech stay text', y[1]);
+check(y[2].start === 3723.04 && y[2].text === 'first\nsecond', 'sbv: hours, [br] is a new line', y[2]);
+const yp = newProject('youtube', 1920, 1080, 30);
+const yt = importCaptions(yp, y);
+check(yt.clips.length === 3 && Math.abs(yt.clips[0].start + yt.clips[0].duration - 3.1) < 0.05, 'sbv: on the timeline, overlap trimmed', yt.clips[0]);
 check(parseSubtitles('just some text\nwith no times').length === 0, 'not a subtitle file: nothing');
 
 const p = newProject('test', 1080, 1920, 30);

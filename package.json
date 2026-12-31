@@ -1,6 +1,6 @@
 {
   "name": "yuv-studio",
-  "version": "0.26.0",
+  "version": "0.26.1",
   "private": true,
   "type": "module",
   "description": "YUV.AI Studio - browser video editor with REST API and MCP server",

@@ -42,7 +42,7 @@ export function guardLeave() {
 }
 
 /** A subtitle file, by its name: SubRip or WebVTT. */
-export const isSubtitleFile = (f: File) => /\.(srt|vtt)$/i.test(f.name);
+export const isSubtitleFile = (f: File) => /\.(srt|vtt|sbv)$/i.test(f.name);
 
 /** What was copied. It outlives the project it came from: a title or a caption can be pasted in another one. */
 let copied: Fragment | null = null;
@@ -280,7 +280,7 @@ export const actions = {
       notify(String(e.message || e));
     }
   },
-  /** Subtitle files (.srt, .vtt): each becomes captions on the video at the file's own times. */
+  /** Subtitle files (.srt, .vtt, .sbv): each becomes captions on the video at the file's own times. */
   async importSubtitles(files: File[]) {
     const { project, notify, reload } = S();
     if (!project || !files.length) return;

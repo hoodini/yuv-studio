@@ -1,5 +1,12 @@
 # What's new
 
+## 0.26.1 · 2026-12-31
+
+**Captions from YouTube**
+
+- **SBV subtitle files** (`parseSubtitles` in `shared/ops.ts`), the format YouTube Studio downloads: accepted by the upload button, by dropping the file on the window alone or with the video, by `POST /api/projects/:id/captions/import` and by the MCP tool `import_captions`. Before, only SRT and WebVTT were read and an SBV file was turned away. Asked for by a user.
+- `npm run test:subs` covers it.
+
 ## 0.26.0 · 2026-12-31
 
 **Real footage for a finished video, and channels that inspire**

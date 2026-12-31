@@ -366,7 +366,7 @@ Needs a Cartesia key, see [VOICE.md](VOICE.md).
 | `remove_asset` | Remove a file from the media list |
 | `delete_project` | Delete a project for good; needs `confirm: true` after the user agreed |
 | `list_fonts`, `add_google_font` | The installed fonts; install one from Google Fonts |
-| `import_captions` | Put an existing `.srt` / `.vtt` on the video |
+| `import_captions` | Put an existing `.srt` / `.vtt` / `.sbv` (YouTube) on the video |
 
 ### Automatic edits
 

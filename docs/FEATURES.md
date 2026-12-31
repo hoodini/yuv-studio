@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.26.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.26.1. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -26,7 +26,7 @@ As of version 0.26.0. The same guide, with a button that opens each thing, is in
 | What | What it does | Where | State | Since |
 |---|---|---|---|---|
 | **Cut** | Remove the beginning, the end, a part from the middle, or all the silences. | Beside the video: Cut | Works | 0.11.0 |
-| **Captions** | Transcription in Hebrew and English, nine looks, fixing words, translation, and subtitle files. | Beside the video: Captions | Works. Note: Translation needs an AI model | 0.1.0 |
+| **Captions** | Transcription in Hebrew and English, nine looks, fixing words, translation, and uploading a subtitle file: SRT, VTT, or SBV from YouTube. | Beside the video: Captions | Works. Note: Translation needs an AI model | 0.1.0 |
 | **Titles and fonts** | Ready title looks, any Google font, and your own font files. | Beside the video: Title | Works | 0.1.0 |
 | **Music and sound effects** | A song from the computer, free music, and short effects. | Beside the video: Music | Works | 0.11.0 |
 | **My files** | Upload video, photos and songs from the computer, a link or Google Photos. | Beside the video: My files | Works. Note: Google Photos needs a one-time connection | 0.1.0 |

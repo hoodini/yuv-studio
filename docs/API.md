@@ -101,6 +101,7 @@ curl -X POST http://127.0.0.1:5177/api/projects/<id>/ops -H "content-type: appli
 | `POST /api/projects/:id/assets/import-url` | Also takes `overlay: true` (add as an overlay) and `source: { name, url, license, credit }` (kept with the asset) |
 | `GET /api/caption-languages` | The languages captions can be translated into |
 | `GET /api/projects/:id/captions` | `[{ id, start, end, text }]` |
+| `POST /api/projects/:id/captions/import` | `{ text, replace? }`: the content of an `.srt`, `.vtt` or `.sbv` (YouTube) file becomes captions |
 | `GET /api/projects/:id/captions.srt` | Subtitle file |
 | `POST /api/projects/:id/timeline-transcript` | `{ language, engine? }`. Job result: lines with timeline times |
 | `POST /api/projects/:id/transcribe` | `{ assetId, language, engine?, force? }`. Job result: word timings of one source file |

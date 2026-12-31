@@ -1235,25 +1235,30 @@ export interface Cue {
 }
 
 /**
- * Read a subtitle file: SubRip (.srt) or WebVTT (.vtt). Forgiving on purpose, because files come from many tools:
+ * Read a subtitle file: SubRip (.srt), WebVTT (.vtt) or YouTube's SubViewer (.sbv, "0:00:01.200,0:00:04.000" with no
+ * arrow and no numbers, "[br]" for a new line). Forgiving on purpose, because files come from many tools:
  * a byte-order mark, Windows line ends, a comma or a dot before the milliseconds, times without hours (VTT),
  * missing cue numbers, VTT headers, notes, regions and cue settings, and tags such as <i>, <b>, <c.yellow> or
  * {\an8} are all handled. Cues come back in time order; an empty or broken cue is skipped.
  */
 export function parseSubtitles(src: string): Cue[] {
   const time = /(?:(\d{1,3}):)?(\d{1,2}):(\d{1,2})[.,](\d{1,3})/;
-  const line = new RegExp(`${time.source}\\s*-->\\s*${time.source}`);
+  const arrow = new RegExp(`${time.source}\\s*-->\\s*${time.source}`);
+  // The whole row, so that a spoken line that mentions two times is not taken for one.
+  const sbv = new RegExp(`^\\s*${time.source}\\s*,\\s*${time.source}\\s*$`);
+  const times = (r: string) => arrow.exec(r) || sbv.exec(r);
   const sec = (h: string | undefined, m: string, s: string, ms: string) => Number(h || 0) * 3600 + Number(m) * 60 + Number(s) + Number(ms.padEnd(3, '0')) / 1000;
   const cues: Cue[] = [];
   for (const block of src.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split(/\n{2,}/)) {
     const rows = block.split('\n');
-    const at = rows.findIndex((r) => line.test(r));
+    const at = rows.findIndex((r) => times(r));
     if (at < 0) continue;
-    const m = line.exec(rows[at])!;
+    const m = times(rows[at])!;
     const start = sec(m[1], m[2], m[3], m[4]);
     const end = sec(m[5], m[6], m[7], m[8]);
     const text = rows
       .slice(at + 1)
+      .flatMap((r) => r.split(/\[br\]/i))
       .map((r) => r.replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '').trim())
       .filter(Boolean)
       .join('\n');
@@ -1268,7 +1273,7 @@ export function parseSubtitles(src: string): Cue[] {
  * takes the default caption look (the brand's when the project has one).
  */
 export function importCaptions(p: Project, cues: Cue[], o: { replace?: boolean; trackId?: string; preset?: string } = {}): Track {
-  if (!cues.length) throw new Error('No subtitles were found in the file. It should be an .srt or .vtt subtitle file.');
+  if (!cues.length) throw new Error('No subtitles were found in the file. It should be an .srt, .vtt or .sbv subtitle file.');
   let track = o.trackId ? needTrack(p, o.trackId) : p.tracks.find((t) => t.kind === 'caption');
   if (!track) track = addTrack(p, 'caption');
   if (track.kind !== 'caption') throw new Error('That is not a caption layer.');

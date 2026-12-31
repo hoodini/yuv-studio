@@ -601,7 +601,7 @@ export function Stage() {
               <input
                 type="file"
                 multiple
-                accept="video/*,image/*,audio/*,.srt,.vtt"
+                accept="video/*,image/*,audio/*,.srt,.vtt,.sbv"
                 className="visually-hidden"
                 onChange={(e) => {
                   const files = [...(e.target.files || [])];

@@ -1,5 +1,19 @@
 [
  {
+  "version": "0.26.1",
+  "date": "2026-12-31",
+  "title": {
+   "he": "כתוביות מיוטיוב",
+   "en": "Captions from YouTube"
+  },
+  "added": [
+   {
+    "he": "קובץ כתוביות SBV, כמו שמורידים מיוטיוב, עולה לסרטון בזמנים שבקובץ. בכפתור, בגרירה לחלון, או דרך סוכן.",
+    "en": "An SBV subtitle file, as downloaded from YouTube, goes on the video at the times in the file: with the button, by dropping it on the window, or through an agent."
+   }
+  ]
+ },
+ {
   "version": "0.26.0",
   "date": "2026-12-31",
   "title": {

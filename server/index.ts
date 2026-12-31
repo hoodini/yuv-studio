@@ -797,7 +797,7 @@ app.post(
 app.get('/api/caption-languages', (_req, res) => void res.json(Object.entries(CAPTION_LANGS).map(([id, l]) => ({ id, ...l }))));
 
 app.get('/api/projects/:id/captions', wrap((req) => listCaptions(loadProject(pid(req)))));
-/** Captions from a subtitle file (.srt or .vtt): the file's text in, each line at its own time on the caption layer. */
+/** Captions from a subtitle file (.srt, .vtt or .sbv): the file's text in, each line at its own time on the caption layer. */
 app.post(
   '/api/projects/:id/captions/import',
   wrap((req) => {
@@ -807,7 +807,7 @@ app.post(
     if (!text.trim()) throw Object.assign(new Error('Send the text of the subtitle file as "text".'), { status: 400 });
     if (text.length > 4_000_000) throw Object.assign(new Error('The subtitle file is too large (over 4 MB).'), { status: 413 });
     const cues = parseSubtitles(text);
-    if (!cues.length) throw Object.assign(new Error('No subtitles were found. The file should be an .srt or .vtt subtitle file.'), { status: 400 });
+    if (!cues.length) throw Object.assign(new Error('No subtitles were found. The file should be an .srt, .vtt or .sbv subtitle file.'), { status: 400 });
     const track = mutate(p.id, (draft) => importCaptions(draft, cues, { replace: b.replace === true, trackId: b.trackId ? String(b.trackId) : undefined, preset: b.preset ? String(b.preset) : undefined }), origin(req));
     return { trackId: track.id, captions: track.clips.length, imported: cues.length, from: cues[0].start, to: cues[cues.length - 1].end, preview: cues.slice(0, 3).map((c) => c.text) };
   }),

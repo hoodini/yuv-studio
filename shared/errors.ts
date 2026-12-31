@@ -39,7 +39,7 @@ const RULES: Rule[] = [
   [/video is not here any more/i, 'הסרטון הזה כבר לא שמור בסטודיו. מעלים אותו שוב.', 'That video is no longer in the studio. Upload it again.'],
   [/upload is gone|upload is not complete|unknown upload|bad offset/i, 'ההעלאה נקטעה. בוחרים את הקובץ שוב, והיא תמשיך.', 'The upload was cut off. Choose the file again to carry on.'],
   [/seconds long; a (clip|short) needs/i, 'הסרטון קצר מדי לקליפים. מתאים יותר לעשות ממנו סרטון אחד.', 'The video is too short for clips. Make one video of it instead.'],
-  [/no subtitles were found/i, 'לא נמצאו כתוביות בקובץ. צריך קובץ SRT או VTT.', 'No subtitles were found in the file. It should be an SRT or VTT file.'],
+  [/no subtitles were found/i, 'לא נמצאו כתוביות בקובץ. צריך קובץ SRT, VTT או SBV.', 'No subtitles were found in the file. It should be an SRT, VTT or SBV file.'],
   // ---- the timeline ----
   [/timeline is empty|nothing to export|no video on the timeline/i, 'עוד אין סרטון. קודם מוסיפים צילום.', 'There is no video yet. Add some footage first.'],
   [/no caption track|no captions to|generate captions first/i, 'קודם יוצרים כתוביות.', 'Make captions first.'],

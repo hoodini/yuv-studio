@@ -65,7 +65,7 @@ export const FEATURES: FeatureGroup[] = [
     name: w('עורכים ביד', 'Editing by hand'),
     items: [
       f('cut', '0.11.0', 'ready', w('לחתוך', 'Cut'), w('להוריד התחלה, סוף, קטע מהאמצע או את כל השתיקות.', 'Remove the beginning, the end, a part from the middle, or all the silences.'), w('לצד הסרטון: לחתוך', 'Beside the video: Cut'), { open: 'tool:cut' }),
-      f('captions', '0.1.0', 'ready', w('כתוביות', 'Captions'), w('תמלול בעברית ובאנגלית, תשעה סגנונות, תיקון מילים, תרגום, והעלאה של קובץ כתוביות.', 'Transcription in Hebrew and English, nine looks, fixing words, translation, and subtitle files.'), w('לצד הסרטון: כתוביות', 'Beside the video: Captions'), { open: 'tool:captions', needs: w('תרגום צריך מודל AI', 'Translation needs an AI model') }),
+      f('captions', '0.1.0', 'ready', w('כתוביות', 'Captions'), w('תמלול בעברית ובאנגלית, תשעה סגנונות, תיקון מילים, תרגום, והעלאה של קובץ כתוביות: SRT, VTT, או SBV מיוטיוב.', 'Transcription in Hebrew and English, nine looks, fixing words, translation, and uploading a subtitle file: SRT, VTT, or SBV from YouTube.'), w('לצד הסרטון: כתוביות', 'Beside the video: Captions'), { open: 'tool:captions', needs: w('תרגום צריך מודל AI', 'Translation needs an AI model') }),
       f('titles', '0.1.0', 'ready', w('כותרות וגופנים', 'Titles and fonts'), w('סגנונות כותרת מוכנים, כל גופן של Google, והעלאת גופן משלך.', 'Ready title looks, any Google font, and your own font files.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
       f('music', '0.11.0', 'ready', w('מוזיקה ואפקטים קוליים', 'Music and sound effects'), w('שיר מהמחשב, מוזיקה חינם, ואפקטים קצרים.', 'A song from the computer, free music, and short effects.'), w('לצד הסרטון: מוזיקה', 'Beside the video: Music'), { open: 'tool:sounds' }),
       f('media', '0.1.0', 'ready', w('הקבצים שלי', 'My files'), w('העלאת וידאו, תמונות ושירים, מהמחשב, מקישור או מ-Google Photos.', 'Upload video, photos and songs from the computer, a link or Google Photos.'), w('לצד הסרטון: הקבצים שלי', 'Beside the video: My files'), { open: 'tool:media', needs: w('Google Photos צריך חיבור חד-פעמי', 'Google Photos needs a one-time connection') }),
@@ -130,6 +130,12 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.26.1',
+    date: '2026-12-31',
+    title: w('כתוביות מיוטיוב', 'Captions from YouTube'),
+    added: [w('קובץ כתוביות SBV, כמו שמורידים מיוטיוב, עולה לסרטון בזמנים שבקובץ. בכפתור, בגרירה לחלון, או דרך סוכן.', 'An SBV subtitle file, as downloaded from YouTube, goes on the video at the times in the file: with the button, by dropping it on the window, or through an agent.')],
+  },
   {
     version: '0.26.0',
     date: '2026-12-31',

@@ -68,6 +68,7 @@ The model must return word timestamps. A model that returns only text will not w
 - **Split** a caption: put the playhead inside it on the timeline and press `S`.
 - **Timing:** drag a caption or its edges on the timeline.
 - **SRT** downloads the captions as a subtitle file.
+- **File** (or dropping it on the window) puts an existing subtitle file on the video: `.srt`, `.vtt`, or the `.sbv` that YouTube Studio downloads.
 
 Generating captions again replaces everything on the caption track, including manual fixes. The studio asks before doing that.
 

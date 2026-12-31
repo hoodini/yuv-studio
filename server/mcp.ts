@@ -423,8 +423,8 @@ export function createMcp(base: string, token = '', source: 'agent' | 'mcp' = 'm
   tool('add_caption', 'Add a caption by hand at a timeline time.', { projectId: pid, start: z.number(), text: z.string(), duration: z.number().optional() }, ({ projectId, ...rest }) => op(projectId, 'add_caption', rest));
   tool(
     'import_captions',
-    'Put subtitles from a subtitle file on the video: pass the text of an .srt or .vtt file and each line goes on the caption layer at its own time, in the current caption style. Use it when the user already has a subtitle file instead of generating captions from the speech. replace=true clears the existing captions first.',
-    { projectId: pid, text: z.string().describe('The whole content of the .srt or .vtt file'), replace: z.boolean().optional() },
+    'Put subtitles from a subtitle file on the video: pass the text of an .srt, .vtt or .sbv (YouTube) file and each line goes on the caption layer at its own time, in the current caption style. Use it when the user already has a subtitle file instead of generating captions from the speech. replace=true clears the existing captions first.',
+    { projectId: pid, text: z.string().describe('The whole content of the .srt, .vtt or .sbv file'), replace: z.boolean().optional() },
     ({ projectId, ...rest }) => api('POST', `/api/projects/${projectId}/captions/import`, rest),
   );
   tool('merge_captions', 'Join a caption with the one after it.', { projectId: pid, clipId: z.string() }, ({ projectId, ...rest }) => op(projectId, 'merge_captions', rest));
