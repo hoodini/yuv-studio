@@ -3,6 +3,7 @@ import { useStore } from './store';
 const he: Record<string, string> = {
   media: 'הקבצים שלי',
   text: 'כותרות',
+  anims: 'אנימציות',
   captions: 'כתוביות',
   sounds: 'מוזיקה וצלילים',
   voice: 'קריינות',
@@ -187,6 +188,7 @@ const he: Record<string, string> = {
 const en: Record<string, string> = {
   media: 'My files',
   text: 'Titles',
+  anims: 'Animations',
   captions: 'Captions',
   sounds: 'Music and sounds',
   voice: 'Narration',

@@ -23,6 +23,8 @@ export interface Taste {
   fx: 'full' | 'light' | 'off';
   /** Words that land (server/pro/landing.ts) on the strongest build-up of a video, when it has one. */
   landing: boolean;
+  /** Ready animations (server/pro/animPick.ts) where a number, a list or a comparison is said. */
+  anims: boolean;
   /** The default brand kit's logo on every edit. */
   logo: boolean;
   /** Short rules the creator gave about their edits, read by every planner (newest last). */
@@ -44,6 +46,7 @@ export const DEFAULT_TASTE: Taste = {
   music: 'compose',
   fx: 'full',
   landing: true,
+  anims: true,
   logo: true,
   notes: [
     'The hook hits people in the gut: a pattern interrupt, a real feeling (missing out, being left behind, disbelief, money, status), a true number, one line on why it hurts, and an open loop closed near the end. Never open by announcing a topic ("X announced Y", "I was at Z").',
@@ -84,6 +87,7 @@ export function cleanTaste(b: any): Taste {
     music: pick(b?.music, ['compose', 'beat', 'none'] as const, DEFAULT_TASTE.music),
     fx: pick(b?.fx, ['full', 'light', 'off'] as const, DEFAULT_TASTE.fx),
     landing: b?.landing !== false,
+    anims: b?.anims !== false,
     logo: b?.logo !== false,
     notes: (Array.isArray(b?.notes) ? b.notes : DEFAULT_TASTE.notes).map((x: any) => str(x, 400)).filter(Boolean).slice(-40),
     pronounce: (Array.isArray(b?.pronounce) ? b.pronounce : DEFAULT_TASTE.pronounce)

@@ -93,6 +93,8 @@ curl -X POST http://127.0.0.1:5177/api/projects/<id>/ops -H "content-type: appli
 | `GET /api/stock/status` | Stock sources, what each has, and whether its key is set (never the key) |
 | `GET /api/stock/search` | `?source=commons\|nasa\|openverse\|pexels\|pixabay&kind=video\|image\|audio&q=&page=` -> `{ items: [{ url, thumb, preview, width, height, duration, license, credit, pageUrl, creator }] }` |
 | `GET/POST/DELETE /api/projects/:id/pro/upgrade` | Real footage for a finished video: what was found / find it `{ wish?, drawings? }` (a job) / take it out |
+| `POST /api/projects/:id/pro/anim` | A ready animation: `{ kind, ...its words, start?, seconds?, color?, place?, sounds?, replace? }` (a job). Kinds and fields: [PRO.md](PRO.md) |
+| `DELETE /api/projects/:id/pro/anim/:clipId` | Takes it out, with its sounds |
 | `POST /api/projects/:id/pro/upgrade/apply` | `{ ids? }` puts the chosen moments in, all when left out |
 | `GET /api/pro/results/inspire` | Channels that inspire, what is taking off, and the ideas; `/flag` gives the one for the home screen |
 | `POST /api/pro/results/inspire/channels` | `{ link, note? }`; `PUT` and `DELETE .../channels/:id` |

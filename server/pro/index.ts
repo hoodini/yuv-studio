@@ -17,6 +17,7 @@ import { mountAiEdit } from './aiEdit';
 import { mountUpgrade } from './upgrade';
 import { mountDepth } from './depth';
 import { mountWordEffect } from './wordEffect';
+import { mountAnim } from './anim';
 import { cleanShortsOptions, lastRun, makeReadyClips, saveRun } from './shorts';
 import { mountGooglePhotos } from './gphotos';
 import { mountPublish } from './publish/routes';
@@ -38,7 +39,7 @@ import { mountUsage, withUsage } from './usage';
 type Wrap = (fn: (req: express.Request, res: express.Response) => any) => express.RequestHandler;
 
 export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.Request) => string; base: string; token: string }) {
-  app.get('/api/pro', h.wrap(() => ({ features: ['reel', 'gphotos', 'shorts', 'concepts', 'publish', 'depth', 'words'] })));
+  app.get('/api/pro', h.wrap(() => ({ features: ['reel', 'gphotos', 'shorts', 'concepts', 'publish', 'depth', 'words', 'anims'] })));
   mountGooglePhotos(app, h);
   mountConcepts(app, h);
   mountPublish(app, h);
@@ -48,6 +49,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
   mountAiEdit(app, h);
   mountUpgrade(app, h);
   mountWordEffect(app, h);
+  mountAnim(app, h);
   mountUsage(app, h);
 
   // ----- clips ready to post (server/pro/shorts.ts) -----
@@ -397,7 +399,7 @@ export function mount(app: express.Express, h: { wrap: Wrap; pid: (req: express.
     tool(
       'set_taste',
       "Change the creator's taste for automatic edits. Only the fields given change: creator (name), follow (end with 'follow NAME'), narration ('mine' cloned voice, 'record', 'none'), tempo (1-1.4), music ('compose', 'beat', 'none'), fx ('full', 'light', 'off'), landing (words that land on the strongest moment, when there is one), logo, notes (the full list of standing rules, to edit or remove one), pronounce (words the narration must say differently: {word, say} or {word, why} to keep it on screen only). Use add_taste_note to add a single rule.",
-      { creator: z.string().optional(), follow: z.boolean().optional(), narration: z.enum(['mine', 'record', 'none']).optional(), tempo: z.number().optional(), music: z.enum(['compose', 'beat', 'none']).optional(), fx: z.enum(['full', 'light', 'off']).optional(), landing: z.boolean().optional(), logo: z.boolean().optional(), notes: z.array(z.string()).optional(), pronounce: z.array(z.object({ word: z.string(), say: z.string().optional(), why: z.string().optional() })).optional() },
+      { creator: z.string().optional(), follow: z.boolean().optional(), narration: z.enum(['mine', 'record', 'none']).optional(), tempo: z.number().optional(), music: z.enum(['compose', 'beat', 'none']).optional(), fx: z.enum(['full', 'light', 'off']).optional(), landing: z.boolean().optional(), anims: z.boolean().optional().describe('Ready animations where a number, a list or a comparison is said'), logo: z.boolean().optional(), notes: z.array(z.string()).optional(), pronounce: z.array(z.object({ word: z.string(), say: z.string().optional(), why: z.string().optional() })).optional() },
       async (patch) => api('PUT', '/api/pro/taste', { ...(await api('GET', '/api/pro/taste')), ...patch }),
     );
     tool('get_taste', "The creator's taste for automatic edits: name, narration, pace, music, effects, logo, their standing notes and the pronunciation list.", {}, () => api('GET', '/api/pro/taste'));

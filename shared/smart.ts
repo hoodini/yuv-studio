@@ -122,6 +122,9 @@ export function cutRanges(p: Project, ranges: [number, number][]) {
 export interface FaceSample {
   t: number;
   u: number | null;
+  /** The centre's height in the picture, and the face's own height, as fractions of the picture. */
+  v?: number | null;
+  s?: number | null;
 }
 
 /**

@@ -64,7 +64,7 @@ function save() {
 
 /** Sent by a person: not a sound effect, a drawing, fetched footage or anything else the studio made. */
 export const theirs = (a: Asset) =>
-  !a.broll && !a.source && !a.alpha && !a.words && !a.path.startsWith(DIRS.sfx) && !/^(VO|SFX|FX|Music|Credit|Logo|Card|B-roll|Brand card) · |^broll[-_]|^Voice over |^cover\b|^End slide$/i.test(a.name);
+  !a.broll && !a.source && !a.alpha && !a.words && !a.anim && !a.path.startsWith(DIRS.sfx) && !/^(VO|SFX|FX|Music|Credit|Logo|Card|B-roll|Brand card) · |^broll[-_]|^Voice over |^cover\b|^End slide$/i.test(a.name);
 
 /** Take in what the projects hold now. */
 function sync() {

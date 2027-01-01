@@ -1,0 +1,148 @@
+/* Ready animations (Anims.tsx). Neon Studio v5; rows, colours and the list are shared with wordeffect.css. */
+.anm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.anm .hint,
+.anm h4 {
+  margin: 0;
+}
+.anm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.anm-choice {
+  display: grid;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  border-radius: 14px;
+  background: var(--panel-2);
+  color: var(--ink);
+  font-size: calc(16px * var(--ts, 1));
+  text-align: center;
+}
+.anm-choice:hover,
+.anm-choice:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--cyan);
+}
+.anm-choice > span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 11;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #6f7787, #a9afba);
+}
+.anm-choice canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+.anm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: calc(17px * var(--ts, 1));
+}
+.anm-stage {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #6f7787, #a9afba);
+}
+.anm-stage canvas {
+  max-width: 100%;
+  max-height: 210px;
+}
+.anm-stage.sample canvas {
+  opacity: 0.55;
+}
+.anm-stage small {
+  color: #0e0e14;
+  font-weight: 700;
+  font-size: calc(14px * var(--ts, 1));
+}
+.anm-field {
+  display: grid;
+  gap: 5px;
+  font-size: calc(15px * var(--ts, 1));
+}
+.anm .text-input {
+  width: 100%;
+  min-width: 0;
+}
+.anm-rows {
+  display: grid;
+  gap: 7px;
+}
+.anm-rows > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.anm-rows > div > input:nth-child(2) {
+  flex: 0 0 32%;
+  width: 32%;
+}
+.anm-side {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--panel-2);
+}
+.anm-win {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--well);
+  color: var(--ink-2);
+  font-size: calc(15px * var(--ts, 1));
+}
+.anm-win[aria-pressed='true'] {
+  background: var(--pill);
+  color: var(--pill-ink);
+  font-weight: 700;
+}
+.anm-secs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: calc(15px * var(--ts, 1));
+}
+.anm-secs input {
+  flex: 1;
+  min-width: 0;
+}
+.anm-secs b {
+  min-width: 3.4em;
+  text-align: end;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .anm .mini {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+.anm .wfx-colors {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.anm-head .pill {
+  white-space: nowrap;
+}
+.anm textarea.text-input {
+  border-radius: 18px;
+}

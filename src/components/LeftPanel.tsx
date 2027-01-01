@@ -1,4 +1,4 @@
-import { AudioLines, Bot, Captions, Clapperboard, Film, FolderOpen, Image as ImageIcon, Images, Layers, Mic, Music, Palette, Play, Plus, Sparkles, Trash2, Type, Upload } from 'lucide-react';
+import { AudioLines, Bot, Captions, Clapperboard, Film, FolderOpen, Image as ImageIcon, Images, Layers, Mic, Music, Palette, Play, Plus, Shapes, Sparkles, Trash2, Type, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { brandTitleStyle } from '../../shared/brand';
@@ -68,7 +68,7 @@ function MediaTab() {
     setBusy(false);
   };
   // Newest first: what was just uploaded is on top (the project keeps them in the order they came in).
-  const assets = project.assets.filter((a) => !a.name.startsWith('SFX · ') && !a.words).reverse();
+  const assets = project.assets.filter((a) => !a.name.startsWith('SFX · ') && !a.words && !a.anim).reverse();
   return (
     <div className="tab-body">
       <button className="drop" onClick={() => input.current?.click()} disabled={busy}>
@@ -259,11 +259,16 @@ function SoundsTab() {
   );
 }
 
+function AnimsTab() {
+  return <div className="tab-body">{pro?.Anims && <pro.Anims />}</div>;
+}
+
 const TABS = [
   // In the order the work goes: what I have, words on it, sound, more footage, then the look and the automatic tools.
   { id: 'media', icon: Film, C: MediaTab },
   { id: 'captions', icon: Captions, C: CaptionsTab },
   { id: 'text', icon: Type, C: TextTab },
+  ...(pro?.Anims ? [{ id: 'anims', icon: Shapes, C: AnimsTab }] : []),
   { id: 'sounds', icon: Music, C: SoundsTab },
   { id: 'voice', icon: Mic, C: VoiceTab },
   { id: 'stock', icon: Clapperboard, C: StockTab },

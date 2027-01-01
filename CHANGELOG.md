@@ -1,5 +1,17 @@
 # What's new
 
+## 0.27.0 · 2027-01-01
+
+**Ready animations**
+
+- **Six animations** (`shared/anim.ts`, `server/pro/anim.ts`, `src/pro/Anims.tsx`): a number that counts, a growing bar chart, two things side by side, a ticked list, name and role, and a quote written word by word. Choose one, write the words, watch it move in the panel, and add it at the playhead. Hebrew runs right to left. Words, colour, place and time can be changed later, and the animation stays where you dragged it. Free: drawn on your computer, with no AI model and no outside library.
+- **It looks before it lands:** faces, captions, titles, logos and other animations at that moment are avoided. When there is no free place at all, it takes the one that covers least.
+- **In the automatic edit** (`server/pro/animPick.ts`): one animation, two in a long video, when a number, a list or a comparison is said. Code checks the choice against the transcript: a number that was not said is never shown, and a list is ticked when each line is said. Turn it off in the preferences (`anims`).
+- **Phone:** in the three dots above a video.
+- **For agents:** `add_animation`, `remove_animation`; `POST /api/projects/:id/pro/anim`.
+- Fixed: an AI answer with something after its JSON no longer loses the words that land or the animation (`firstJson`).
+- `npm run test:anim`.
+
 ## 0.26.1 · 2026-12-31
 
 **Captions from YouTube**

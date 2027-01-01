@@ -10,6 +10,13 @@ export function makeCaptions() {
   openTool('captions');
   window.dispatchEvent(new Event('studio:make-captions'));
 }
+/** The animation to open for changing, taken once by the animations tool. */
+export const animStart = { edit: null as string | null };
+export function editAnim(clipId: string) {
+  animStart.edit = clipId;
+  openTool('anims');
+  window.dispatchEvent(new Event('studio:edit-anim'));
+}
 export function openTool(id: string, kind?: StockKind) {
   if (kind) stockStart.kind = kind;
   window.dispatchEvent(new CustomEvent('studio:tool', { detail: id }));

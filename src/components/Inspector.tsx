@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Clip, TextStyle, Track, Transform, Transition } from '../../shared/types';
 import { FONT_WEIGHTS } from '../fonts';
 import { useT } from '../i18n';
+import { editAnim } from '../tools';
 import { playback, usePlayhead } from '../playback';
 import { useFonts } from '../customFonts';
 import { getSelected, useStore } from '../store';
@@ -326,6 +327,11 @@ function ClipInspector({ clip, track }: { clip: Clip; track: Track }) {
             ))}
           </div>
         </Section>
+      )}
+      {asset?.anim && (
+        <button className="pill wide strong" onClick={() => editAnim(clip.id)}>
+          {isHe ? 'לשנות את האנימציה' : 'Change the animation'}
+        </button>
       )}
       {asset?.source && <SourceNote source={asset.source} />}
       {clip.type !== 'audio' && <MotionFields clip={clip} project={project} />}

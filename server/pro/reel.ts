@@ -26,6 +26,7 @@ import { narrate, narratorReady } from './narrator';
 import { numbersIn, type Research, research } from './research';
 import { MUSIC_BPM, makeMusic, musicKey } from './music';
 import { addLandings, findLandings } from './landing';
+import { addAnims, findAnims } from './animPick';
 import { makeSticker } from './stickers';
 import { getTaste, sayable, tasteRules } from './taste';
 import { checkNarration as hearNarration, checkTimeline, qaNotes, type LineCheck } from './qa';
@@ -1737,11 +1738,14 @@ export async function buildReel(projectId: string, o: ReelOptions, update: Updat
   if (o.logo !== false) await brandWatermark(projectId, 'reel').catch((e) => console.error('[reel logo]', e?.message || e));
   // Words that land on the story's strongest build-up (server/pro/landing.ts), clear of the hook, the end card and any
   // title. Not while the narration still waits to be recorded: its words have no times yet.
-  if (o.fx !== false && getTaste().landing && !recordMode) {
+  const taste = getTaste();
+  if (o.fx !== false && (taste.landing || taste.anims) && !recordMode) {
     const p = loadProject(projectId);
     const end = projectDuration(p);
     const busy: [number, number][] = [[0, HOOK + 0.5], [end - 3, end + 1], ...cardSpans, ...p.tracks.filter((x) => x.kind === 'text').flatMap((x) => x.clips.map((c) => [c.start, clipEnd(c)] as [number, number]))];
-    await addLandings(projectId, await findLandings(p, { calm: false, busy }), 'reel');
+    const [landings, anims] = await Promise.all([taste.landing ? findLandings(p, { calm: false, busy }) : [], taste.anims ? findAnims(p, { calm: false, busy }) : []]);
+    await addLandings(projectId, landings, 'reel');
+    await addAnims(projectId, anims.filter((x) => !landings.some((l) => x.from < l.to + 0.3 && x.from + x.seconds > l.from - 0.3)), 'reel');
   }
   // The check of the finished timeline (nothing past the picture, no holes), and the takes the check replaced go away.
   const tl = checkTimeline(projectId, 'reel');

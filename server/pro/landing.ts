@@ -8,6 +8,22 @@ import { completeText } from '../agent';
 import { loadProject } from '../store';
 import { addWordEffect } from './wordEffect';
 
+/** The first whole JSON object in an answer: a model sometimes adds a second one, or a sentence with a brace. */
+export function firstJson(a: string): any {
+  const from = a.indexOf('{');
+  let depth = 0;
+  let quoted = false;
+  for (let i = from; from >= 0 && i < a.length; i++) {
+    if (quoted) {
+      if (a[i] === '\\') i++;
+      else if (a[i] === '"') quoted = false;
+    } else if (a[i] === '"') quoted = true;
+    else if (a[i] === '{') depth++;
+    else if (a[i] === '}' && !--depth) return JSON.parse(a.slice(from, i + 1));
+  }
+  throw new Error('no JSON in the answer');
+}
+
 export interface Landing {
   words: SpokenWord[];
   /** What it takes on the timeline, seconds: nothing else belongs on the screen then. */
@@ -90,7 +106,7 @@ export async function findLandings(p: Project, o: { calm: boolean; busy?: [numbe
     .join('\n');
   try {
     const a = await completeText(system, text, undefined, { effort: 'medium' });
-    return cleanLandings(JSON.parse(a.slice(a.indexOf('{'), a.lastIndexOf('}') + 1)), said, { busy: o.busy, max, calm: o.calm });
+    return cleanLandings(firstJson(a), said, { busy: o.busy, max, calm: o.calm });
   } catch (e: any) {
     console.error('[landing]', e?.message || e);
     return [];

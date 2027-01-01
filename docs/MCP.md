@@ -284,6 +284,8 @@ A client that takes an address: give it `http://127.0.0.1:5177/mcp` (streamable 
 | `set_watermark` | A logo from an image in the project on every frame: corner, size, opacity, margin; `remove` takes it off |
 | `add_text` | A title or text layer from a style preset |
 | `add_sfx` | A built-in sound effect at a time |
+| `add_animation` | A counting number, a chart, a comparison, a ticked list, a name or a quote, drawn over the video; `replace` changes one |
+| `remove_animation` | Takes an animation out, with its sounds |
 | `find_real_footage` | A finished video: find real footage for the lines that speak of a real thing |
 | `place_real_footage` | Put the found footage in, all or by id, or take it out |
 | `search_stock` | Search free stock: real films and photos (Wikimedia Commons, NASA, no key), videos and overlays (Pexels, Pixabay, free key), photos and audio (Openverse, no key); returns licence and credit |

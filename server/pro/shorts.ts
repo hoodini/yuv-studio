@@ -42,6 +42,7 @@ import { stockPictures, type Picture } from './pictures';
 import { describeOwn } from './reel';
 import { addOutroSlide } from './house';
 import { addLandings, findLandings } from './landing';
+import { addAnims, findAnims } from './animPick';
 import { getLook } from './look';
 import { storyCut } from './story';
 import { makeCommentCard, makeMotion, motionIdeas } from './motion';
@@ -1013,8 +1014,12 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
   const fastPace = o.pace !== 'calm';
   const labelling = fx !== 'off' ? beatLabels(clipLines, { calm, lang, ...(fastPace ? { max: Math.round(clipLines.length / 2.5) } : {}) }) : Promise.resolve([]);
   labelling.catch(() => {});
+  const picking = fx !== 'off' && taste.anims ? findAnims(loadProject(projectId), { calm, busy: [[0, 6.5], ...sources, [after - 3.2, after + 30]] }) : Promise.resolve([]);
   const landings = fx !== 'off' && taste.landing ? await findLandings(loadProject(projectId), { calm, busy: [[0, 6.5], ...sources, [after - (followName ? 2.7 : 0), after + 30]] }) : [];
   for (const l of landings) busy.push([l.from, l.to]);
+  // A number, a list or a comparison that is said (server/pro/animPick.ts): only what the speaker really says.
+  const anims = fx !== 'off' && taste.anims ? (await picking).filter((x) => freeAt(x.from, x.seconds, 0.3)) : [];
+  for (const x of anims) busy.push([x.from, x.from + x.seconds]);
   // Pictures under the lines that name what they show (server/pro/cutaways.ts). The ones the person asked for or
   // brought are placed first; the rest take the time the graphics leave free.
   const cuts: { at: number; assetId: string; kind: 'clip' | 'logo'; dur: number; from: number }[] = [];
@@ -1210,6 +1215,7 @@ async function finishWithTaste(projectId: string, plan: ClipPlan, lines: Line[],
       if (d.watermark) d.watermark = { ...d.watermark, corner: look.logo!.corner, size: look.logo!.size, opacity: look.logo!.opacity, ...(look.logo!.margin != null ? { margin: look.logo!.margin } : {}) };
     }, 'shorts');
   await addLandings(projectId, landings, 'shorts');
+  await addAnims(projectId, anims, 'shorts');
   for (const c of cuts) pics?.used.add(c.assetId);
 }
 

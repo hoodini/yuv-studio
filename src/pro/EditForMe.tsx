@@ -26,6 +26,7 @@ interface Taste {
   music: 'compose' | 'beat' | 'none';
   fx: 'full' | 'light' | 'off';
   landing?: boolean;
+  anims?: boolean;
   logo: boolean;
   notes: string[];
   pronounce: { word: string; say: string; why?: string }[];
@@ -551,6 +552,9 @@ export function TasteEditor({ taste, onSaved, onCancel }: { taste: Taste; onSave
       </div>
       <label className="efm-check">
         <input type="checkbox" checked={t.landing !== false} disabled={t.fx === 'off'} onChange={(e) => set({ landing: e.target.checked })} /> {L('מילים גדולות שנוחתות על המסך ברגע הכי חזק', 'Words that land, on the strongest moment, when there is one')}
+      </label>
+      <label className="efm-check">
+        <input type="checkbox" checked={t.anims !== false} disabled={t.fx === 'off'} onChange={(e) => set({ anims: e.target.checked })} /> {L('אנימציה כשנאמרים מספר, רשימה או השוואה', 'An animation when a number, a list or a comparison is said')}
       </label>
       <div className="efm-field">
         <span>{L('בקשות קבועות, לכל סרטון', 'My rules (every edit reads them)')}</span>

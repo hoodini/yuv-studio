@@ -29,6 +29,8 @@ export interface Asset {
   addedAt?: string;
   /** Words that land (shared/wordEffect.ts): what it was made of, to change it, and what it replaced, to put it back. */
   words?: WordEffectInfo;
+  /** A ready animation (shared/anim.ts): what it says, to open it again and change it. */
+  anim?: import('./anim').AnimInfo;
   /** Footage changed by a video model (server/pro/aiEdit.ts): the file it was made from, where it starts there, and what was asked. */
   ai?: { from: string; at: number; prompt: string };
 }

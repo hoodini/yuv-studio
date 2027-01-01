@@ -1,5 +1,35 @@
 [
  {
+  "version": "0.27.0",
+  "date": "2027-01-01",
+  "title": {
+   "he": "אנימציות מוכנות",
+   "en": "Ready animations"
+  },
+  "added": [
+   {
+    "he": "שש אנימציות לצד הסרטון: מספר שרץ, גרף שגדל, השוואה בין שניים, רשימה עם ✓, שם ותפקיד, וציטוט שנכתב מילה אחרי מילה.",
+    "en": "Six animations beside the video: a number that counts, a growing chart, two things side by side, a ticked list, name and role, and a quote written word by word."
+   },
+   {
+    "he": "כותבים את המילים ורואים את האנימציה זזה לפני שמוסיפים. אפשר לשנות את המילים, הצבע והזמן גם אחר כך.",
+    "en": "Write the words and see the animation move before adding it. The words, the colour and the time can be changed later."
+   },
+   {
+    "he": "האנימציה מחפשת בעצמה מקום שלא מסתיר פנים, כתוביות או לוגו.",
+    "en": "The animation finds a place by itself that covers no face, captions or logo."
+   },
+   {
+    "he": "העריכה האוטומטית מוסיפה אנימציה כשנאמרים מספר, רשימה או השוואה. רק מה שבאמת נאמר מופיע על המסך, ואפשר לכבות את זה בהעדפות.",
+    "en": "The automatic edit adds an animation when a number, a list or a comparison is said. Only what was really said is shown, and it can be turned off in the preferences."
+   },
+   {
+    "he": "בטלפון: שלוש הנקודות מעל הסרטון, ואז אנימציות.",
+    "en": "On the phone: the three dots above the video, then Animations."
+   }
+  ]
+ },
+ {
   "version": "0.26.1",
   "date": "2026-12-31",
   "title": {

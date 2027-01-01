@@ -56,7 +56,8 @@ export function fontFaces() {
   const faces: [string, number, string, string?][] = [
     ['Assistant', 800, 'assistant/files/assistant-hebrew-800-normal.woff2'],
     ['Assistant', 800, 'assistant/files/assistant-latin-800-normal.woff2'],
-    ['Assistant', 700, 'assistant/files/assistant-hebrew-700-normal.woff2'],
+    ['Assistant', 700, 'assistant/files/assistant-hebrew-700-normal.woff2', HE],
+    ['Assistant', 700, 'assistant/files/assistant-latin-700-normal.woff2', LATIN],
     ['Karantina', 700, 'karantina/files/karantina-hebrew-700-normal.woff2', HE],
     ['Karantina', 700, 'karantina/files/karantina-latin-700-normal.woff2', LATIN],
     ['Anton', 400, 'anton/files/anton-latin-400-normal.woff2'],
@@ -162,7 +163,7 @@ export async function drawFrames(code: string, P: Palette, dur: number, W = MOTI
     await page.setContent(`<html><head><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${fontFaces()}</style></head><body style="margin:0;background:transparent"><canvas id="c" width="${Math.round(W)}" height="${Math.round(H)}"></canvas></body></html>`);
     await page.evaluate(async () => {
       await (document as any).fonts.load('800 40px Assistant');
-      await (document as any).fonts.load('700 40px Assistant');
+      await (document as any).fonts.load('700 40px Assistant', 'אב Ab');
       await (document as any).fonts.load('700 40px Karantina', 'אב 12');
       await (document as any).fonts.load('400 40px Anton');
     });

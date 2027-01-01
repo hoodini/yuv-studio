@@ -65,6 +65,7 @@ export const FEATURES: FeatureGroup[] = [
     name: w('עורכים ביד', 'Editing by hand'),
     items: [
       f('cut', '0.11.0', 'ready', w('לחתוך', 'Cut'), w('להוריד התחלה, סוף, קטע מהאמצע או את כל השתיקות.', 'Remove the beginning, the end, a part from the middle, or all the silences.'), w('לצד הסרטון: לחתוך', 'Beside the video: Cut'), { open: 'tool:cut' }),
+      f('anims', '0.27.0', 'ready', w('אנימציות מוכנות', 'Ready animations'), w('שש אנימציות: מספר שרץ, גרף שגדל, השוואה, רשימה עם ✓, שם ותפקיד, וציטוט. בוחרים, כותבים את המילים, רואים אותה זזה ומוסיפים. אפשר לשנות את המילים גם אחר כך. היא נכנסת איפה שלא מסתירים פנים או כתוביות, והעריכה האוטומטית מוסיפה אחת כשנאמרים מספר, רשימה או השוואה.', 'Six animations: a number that counts, a growing chart, side by side, a ticked list, name and role, and a quote. Choose one, write the words, see it move, and add it. The words can be changed later. It goes where it covers no face and no captions, and the automatic edit adds one when a number, a list or a comparison is said.'), w('לצד הסרטון: אנימציות', 'Beside the video: Animations'), { open: 'tool:anims' }),
       f('captions', '0.1.0', 'ready', w('כתוביות', 'Captions'), w('תמלול בעברית ובאנגלית, תשעה סגנונות, תיקון מילים, תרגום, והעלאה של קובץ כתוביות: SRT, VTT, או SBV מיוטיוב.', 'Transcription in Hebrew and English, nine looks, fixing words, translation, and uploading a subtitle file: SRT, VTT, or SBV from YouTube.'), w('לצד הסרטון: כתוביות', 'Beside the video: Captions'), { open: 'tool:captions', needs: w('תרגום צריך מודל AI', 'Translation needs an AI model') }),
       f('titles', '0.1.0', 'ready', w('כותרות וגופנים', 'Titles and fonts'), w('סגנונות כותרת מוכנים, כל גופן של Google, והעלאת גופן משלך.', 'Ready title looks, any Google font, and your own font files.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
       f('music', '0.11.0', 'ready', w('מוזיקה ואפקטים קוליים', 'Music and sound effects'), w('שיר מהמחשב, מוזיקה חינם, ואפקטים קצרים.', 'A song from the computer, free music, and short effects.'), w('לצד הסרטון: מוזיקה', 'Beside the video: Music'), { open: 'tool:sounds' }),
@@ -130,6 +131,18 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.27.0',
+    date: '2027-01-01',
+    title: w('אנימציות מוכנות', 'Ready animations'),
+    added: [
+      w('שש אנימציות לצד הסרטון: מספר שרץ, גרף שגדל, השוואה בין שניים, רשימה עם ✓, שם ותפקיד, וציטוט שנכתב מילה אחרי מילה.', 'Six animations beside the video: a number that counts, a growing chart, two things side by side, a ticked list, name and role, and a quote written word by word.'),
+      w('כותבים את המילים ורואים את האנימציה זזה לפני שמוסיפים. אפשר לשנות את המילים, הצבע והזמן גם אחר כך.', 'Write the words and see the animation move before adding it. The words, the colour and the time can be changed later.'),
+      w('האנימציה מחפשת בעצמה מקום שלא מסתיר פנים, כתוביות או לוגו.', 'The animation finds a place by itself that covers no face, captions or logo.'),
+      w('העריכה האוטומטית מוסיפה אנימציה כשנאמרים מספר, רשימה או השוואה. רק מה שבאמת נאמר מופיע על המסך, ואפשר לכבות את זה בהעדפות.', 'The automatic edit adds an animation when a number, a list or a comparison is said. Only what was really said is shown, and it can be turned off in the preferences.'),
+      w('בטלפון: שלוש הנקודות מעל הסרטון, ואז אנימציות.', 'On the phone: the three dots above the video, then Animations.'),
+    ],
+  },
   {
     version: '0.26.1',
     date: '2026-12-31',

@@ -72,7 +72,7 @@ export async function detectFaces(asset: Asset, from: number, to: number, update
     throw e;
   });
   const line = stdout.toString().trim().split('\n').pop() || '{}';
-  return (JSON.parse(line).samples || []).map(([t, u]: [number, number | null]) => ({ t, u }));
+  return (JSON.parse(line).samples || []).map(([t, u, v, s]: (number | null)[]) => ({ t, u, v, s }));
 }
 
 /**

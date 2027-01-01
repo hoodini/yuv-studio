@@ -250,6 +250,16 @@ The words a speaker builds up to land one by one in metal when they are said, me
 - **In the automatic edits (`server/pro/landing.ts`):** one text call reads the captions word by word and points, by number, at a build-up that ends in a point. The code then checks it: score 9 or more, 2-6 items (3 or more in a calm talk, where a pair is often a quotation), within 9 s, mostly shown, no bare "not", no repeated word, nothing over the hook, sources, graphics or end card. One per video, two over 75 s, often none. Chosen before the graphics (they keep clear of it), drawn last (the logo is in place). A failure leaves the edit without it. `taste.landing: false` turns it off; so does `fx: 'off'`. In a story from many clips it needs spoken narration or soundbites with captions. Test: `npm run test:landing`.
 - **API:** `POST /api/projects/:id/pro/words-effect {words: [{text, t0?, t1?}] | [text], after?, color?, place?, hideCaptions?, sounds?, replace?}` returns a job (`{clipId, start, end, words, captionsReplaced}`); without times the words are found in the captions. `DELETE /api/projects/:id/pro/words-effect/:clipId`. MCP: `add_word_effect`, `remove_word_effect`. Test: `npm run test:words`.
 
+### Ready animations (`shared/anim.ts`, `server/pro/anim.ts`, `src/pro/Anims.tsx`)
+
+Six templates: `counter`, `bars`, `versus`, `checklist`, `name`, `quote`. Free, no AI model, no outside library.
+
+- **One drawing for both,** as in words that land: `drawAnim(ctx, t, dur, spec, colors, W, H)` is a pure function of time and must stay self-contained. The panel plays it live; the server draws it in the sealed page and encodes a WebM with alpha (`data/media/anim-<hash>.webm`, reused for the same input). Change `VERSION` in `server/pro/anim.ts` when the drawing changes. `cleanAnim` is the only way in: it checks and trims every field.
+- **Place (`layAnim`):** tries places and sizes and takes the cheapest by what it would cover: faces (`detectFaces`, only ones that stay about where they are), captions, titles, logos and other animations. Without Python and OpenCV no faces are known.
+- **Changing one** (`replace`) keeps its start, position and width unless `place` changed. What was written is on the asset (`Asset.anim`), with its sound clips, so they leave together.
+- **In the automatic edits (`server/pro/animPick.ts`):** one text call points at a moment; `cleanPicks` then refuses a number that was not said in that stretch, a text whose words were mostly not said, a score under 8, and anything over the hook, sources, graphics or end card. Often none. The preference is `anims` (on by default).
+- **API:** `POST /api/projects/:id/pro/anim {kind, ...fields, start?, seconds?, color?, place?, sounds?, replace?}` returns a job (`{clipId, start, end, kind, x, y}`). `DELETE /api/projects/:id/pro/anim/:clipId`. MCP: `add_animation`, `remove_animation`. Test: `npm run test:anim`.
+
 ## Later
 
 - **Comment automation.** Sending the promised file to whoever comments the word happens outside the video, for example with ManyChat or Meta's API.

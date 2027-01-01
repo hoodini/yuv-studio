@@ -9,7 +9,7 @@ import { ReadyNote } from '../components/Setup';
 import { Shelf } from '../components/Shelf';
 import { useMe } from '../me';
 import { playback, usePlayhead, usePlaying } from '../playback';
-import { ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, Download, Film, FolderOpen, Gem, Images, Image as ImageIcon, LayoutDashboard, Lightbulb, TrendingUp, Loader2, MessageCircle, Monitor, Maximize, MoreHorizontal, Palette, Pause, Play, RotateCcw, Scissors, Send, Share2, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, Captions, Check, ChevronDown, ChevronFirst, Download, Film, FolderOpen, Gem, Images, Image as ImageIcon, LayoutDashboard, Lightbulb, TrendingUp, Loader2, MessageCircle, Monitor, Maximize, MoreHorizontal, Palette, Pause, Play, RotateCcw, Scissors, Send, Shapes, Share2, Sparkles, Upload, X } from 'lucide-react';
 import { DESTINATIONS, destinationOf, destinationOfPreset } from '../../shared/destinations';
 import { CoverHost, openCover } from '../components/Cover';
 import { destNote } from '../components/DestPick';
@@ -799,6 +799,7 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
   const [menu, setMenu] = useState(false);
   const [library, setLibrary] = useState(false);
   const [upgrade, setUpgrade] = useState(false);
+  const [anims, setAnims] = useState(false);
   const owner = useMe((x) => x.owner);
   const [adding, setAdding] = useState(false);
   const reload = useStore((x) => x.reload);
@@ -874,6 +875,11 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
                   <Gem size={20} /> {he ? 'שדרוג בצילומים אמיתיים' : 'Upgrade with real footage'}
                 </button>
               )}
+              {pro?.Anims && (
+                <button role="menuitem" data-track="m.anims" onClick={() => setAnims(true)}>
+                  <Shapes size={20} /> {he ? 'אנימציות' : 'Animations'}
+                </button>
+              )}
               <button role="menuitem" onClick={openVersions}>
                 <Send size={20} /> {he ? 'לעוד יעדים (ריל, יוטיוב...)' : 'More places (Reel, YouTube...)'}
               </button>
@@ -907,6 +913,21 @@ function ProjectScreen({ onReady, hand, setHand, made, setMade, onNew, onBack, o
               </button>
             </header>
             <pro.Upgrade />
+          </div>
+        </div>
+      )}
+      {anims && pro?.Anims && (
+        <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && setAnims(false)}>
+          <div className="dialog wide" role="dialog" aria-modal="true" aria-label={he ? 'אנימציות' : 'Animations'}>
+            <header>
+              <h2>
+                <Shapes size={20} /> {he ? 'אנימציות' : 'Animations'}
+              </h2>
+              <button className="icon-btn sm" onClick={() => setAnims(false)} aria-label={he ? 'סגירה' : 'Close'}>
+                <X size={18} />
+              </button>
+            </header>
+            <pro.Anims onDone={() => setAnims(false)} />
           </div>
         </div>
       )}
