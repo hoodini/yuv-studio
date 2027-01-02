@@ -252,13 +252,15 @@ The words a speaker builds up to land one by one in metal when they are said, me
 
 ### Ready animations (`shared/anim.ts`, `server/pro/anim.ts`, `src/pro/Anims.tsx`)
 
-Six templates: `counter`, `bars`, `versus`, `checklist`, `name`, `quote`. Free, no AI model, no outside library.
+Eight kinds: `title`, `counter`, `part`, `bars`, `versus`, `checklist`, `name`, `quote`, each in five looks: `giant`, `paper`, `blocks`, `sport`, `hand` (`shared/looks/`, shared helpers in `shared/animKit.ts`). Free, no AI model, no outside library. The rules of the looks: [animations.md](animations.md).
 
-- **One drawing for both,** as in words that land: `drawAnim(ctx, t, dur, spec, colors, W, H)` is a pure function of time and must stay self-contained. The panel plays it live; the server draws it in the sealed page and encodes a WebM with alpha (`data/media/anim-<hash>.webm`, reused for the same input). Change `VERSION` in `server/pro/anim.ts` when the drawing changes. `cleanAnim` is the only way in: it checks and trims every field.
-- **Place (`layAnim`):** tries places and sizes and takes the cheapest by what it would cover: faces (`detectFaces`, only ones that stay about where they are), captions, titles, logos and other animations. Without Python and OpenCV no faces are known.
+- **One drawing for both,** as in words that land: `drawAnim(ctx, t, dur, spec, look, colors, W)` is a pure function of time. The kit and each look must stay self-contained: their source goes into the sealed page (`animCode`). The panel plays it live; the server draws it in the sealed page and encodes a WebM with alpha (`data/media/anim-<hash>.webm`, reused for the same input). Change `VERSION` in `server/pro/anim.ts` when the drawing changes. `cleanAnim` is the only way in: it checks and trims every field.
+- **Place (`layAnim`):** tries places and sizes and takes the cheapest by what it would cover: faces (`detectFaces`, only ones that stay about where they are), captions, titles, logos, other animations and writing burned into the footage (`server/burned.py`). Without Python and OpenCV no faces and no burned writing are known.
+- **Behind the speaker** (`behind`): `ensureCutouts` cuts the speaker out of the clips in that stretch, and the animation goes on a track right below the cut-out. The words shrink to the room above the head.
+- **Edges:** a look may draw outside its box while it enters and leaves, so the canvas is larger than the box (`animBox`).
 - **Changing one** (`replace`) keeps its start, position and width unless `place` changed. What was written is on the asset (`Asset.anim`), with its sound clips, so they leave together.
 - **In the automatic edits (`server/pro/animPick.ts`):** one text call points at a moment; `cleanPicks` then refuses a number that was not said in that stretch, a text whose words were mostly not said, a score under 8, and anything over the hook, sources, graphics or end card. Often none. The preference is `anims` (on by default).
-- **API:** `POST /api/projects/:id/pro/anim {kind, ...fields, start?, seconds?, color?, place?, sounds?, replace?}` returns a job (`{clipId, start, end, kind, x, y}`). `DELETE /api/projects/:id/pro/anim/:clipId`. MCP: `add_animation`, `remove_animation`. Test: `npm run test:anim`.
+- **API:** `POST /api/projects/:id/pro/anim {kind, look?, behind?, hot?, ...fields, start?, seconds?, color?, place?, sounds?, replace?}` returns a job (`{clipId, start, end, kind, x, y}`). `DELETE /api/projects/:id/pro/anim/:clipId`. MCP: `add_animation`, `remove_animation`. Test: `npm run test:anim`.
 
 ## Later
 

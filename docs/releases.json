@@ -1,5 +1,39 @@
 [
  {
+  "version": "0.28.0",
+  "date": "2027-01-01",
+  "title": {
+   "he": "אנימציות עם אופי",
+   "en": "Animations with character"
+  },
+  "added": [
+   {
+    "he": "חמישה סגנונות חדשים במקום העיצוב הקודם: ענק, נייר גזור, קוביות בתלת־ממד, ספורט וציור ביד. לכל סגנון חומר, אותיות ותנועה משלו.",
+    "en": "Five new looks in place of the old design: giant, cut paper, 3D blocks, sport and by hand. Each has its own material, type and way of moving."
+   },
+   {
+    "he": "שתי אנימציות נוספו: כותרת, וכמה מתוך כמה. עכשיו יש שמונה, וכל אחת עובדת בכל סגנון.",
+    "en": "Two more animations: a title, and so many out of so many. There are eight now, and each works in every look."
+   },
+   {
+    "he": "מאחורי הדובר: המילים עומדות מאחוריכם בתוך הצילום. הפעם הראשונה בסרטון לוקחת כמה דקות.",
+    "en": "Behind the speaker: the words stand behind you, inside the shot. The first time in a video takes a few minutes."
+   },
+   {
+    "he": "בוחרים איזו מילה בולטת, ורואים את האנימציה זזה על תמונה מהסרטון שלכם.",
+    "en": "Choose which word stands out, and see the animation move over a picture from your own video."
+   },
+   {
+    "he": "האנימציה לא מסתירה כיתוב שכבר נמצא בצילום, כמו כתוביות צרובות או פס של חדשות.",
+    "en": "The animation does not cover writing that is already in the footage, like burned-in captions or a news strap."
+   },
+   {
+    "he": "אנימציה נוצרת מהר יותר, ובסרטון של 60 פריימים היא נעה ב־60.",
+    "en": "An animation is made faster, and in a 60 frames a second video it moves at 60."
+   }
+  ]
+ },
+ {
   "version": "0.27.0",
   "date": "2027-01-01",
   "title": {

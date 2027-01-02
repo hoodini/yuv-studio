@@ -25,6 +25,7 @@ import '@fontsource/inter/800.css';
 import '@fontsource/jetbrains-mono/500.css';
 import '@fontsource/jetbrains-mono/700.css';
 import '@fontsource/press-start-2p/400.css';
+import './pro/animFonts.css';
 
 export const FONT_WEIGHTS: Record<string, number[]> = {
   Assistant: [400, 500, 600, 700, 800],
@@ -34,6 +35,8 @@ export const FONT_WEIGHTS: Record<string, number[]> = {
   'JetBrains Mono': [500, 700],
   'Press Start 2P': [400],
 };
+/** The ready animations' own faces (src/pro/animFonts.css): asked for when one is about to be drawn. */
+export const loadAnimFonts = () => Promise.allSettled(['700 40px "Anim Poster"', '800 40px "Anim Plain"', '900 40px "Anim Serif"', '400 40px "Anim Hand"'].map((f) => document.fonts.load(f, 'אב Ab 12')));
 
 let once: Promise<void> | null = null;
 /**

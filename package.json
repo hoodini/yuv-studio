@@ -1,6 +1,6 @@
 {
   "name": "yuv-studio",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "private": true,
   "type": "module",
   "description": "YUV.AI Studio - browser video editor with REST API and MCP server",
@@ -61,6 +61,8 @@
     "@anthropic-ai/sdk": "^1.8.0",
     "@fontsource/anton": "^5.3.0",
     "@fontsource/assistant": "^5.3.0",
+    "@fontsource/frank-ruhl-libre": "^6.0.1",
+    "@fontsource/gveret-levin": "^6.0.0",
     "@fontsource/heebo": "^6.0.0",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/inter-tight": "^5.3.0",

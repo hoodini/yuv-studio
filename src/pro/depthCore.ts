@@ -17,7 +17,8 @@ export const FRONT_NAME = 'In front';
 export const DEPTH_TRACK_NAMES = new Set([BEHIND_NAME, FRONT_NAME, 'Text behind']);
 
 const covers = (c: Clip, t: number) => t >= c.start - EPS && t < clipEnd(c) - EPS;
-const alphaOf = (p: Project, c: Clip) => !!p.assets.find((a) => a.id === c.assetId)?.alpha;
+// A ready animation is transparent too, but it is not a person.
+const alphaOf = (p: Project, c: Clip) => !!p.assets.find((a) => a.id === c.assetId && !a.anim)?.alpha;
 
 /** The speaker's cut-out at time t: the lowest visible video layer whose clip there has a transparent background. */
 export function cutoutAt(p: Project, t: number): { track: Track; clip: Clip } | null {
@@ -38,7 +39,7 @@ export function speakerClipAt(p: Project, t: number): Clip | null {
   for (let i = p.tracks.length - 1; i >= 0; i--) {
     const track = p.tracks[i];
     if (track.kind !== 'video' || track.hidden) continue;
-    const clip = track.clips.find((c) => covers(c, t) && !c.id.endsWith('_bg'));
+    const clip = track.clips.find((c) => covers(c, t) && !c.id.endsWith('_bg') && !p.assets.find((a) => a.id === c.assetId)?.anim);
     if (!clip) continue;
     const a = p.assets.find((x) => x.id === clip.assetId);
     return clip.type === 'video' && a?.kind === 'video' && !a.alpha ? clip : null;

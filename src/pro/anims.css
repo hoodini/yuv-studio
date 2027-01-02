@@ -33,11 +33,87 @@
   aspect-ratio: 16 / 11;
   overflow: hidden;
   border-radius: 10px;
-  background: linear-gradient(135deg, #6f7787, #a9afba);
+  background: linear-gradient(135deg, #6f7787, #a9afba) center / cover;
 }
 .anm-choice canvas {
   max-width: 100%;
   max-height: 100%;
+}
+.anm-looks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.anm-looks button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 5px;
+  padding: 4px 2px 7px;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: calc(14px * var(--ts, 1));
+  line-height: 1.15;
+  text-align: center;
+  align-content: start;
+}
+.anm-looks span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #6f7787, #a9afba) center / cover;
+}
+/* One word, large: the drawings leave room around it that a tile this small has no use for. */
+.anm-looks canvas {
+  width: 210%;
+}
+.anm-looks .look-giant canvas {
+  width: 150%;
+  justify-self: start;
+}
+.anm-looks .look-sport canvas {
+  width: 190%;
+  justify-self: start;
+  margin-inline-start: -8%;
+}
+.anm-looks button[aria-pressed='true'] {
+  background: var(--panel-2);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 2px var(--cyan);
+}
+.anm-part {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.anm-hot {
+  display: grid;
+  gap: 6px;
+  font-size: calc(15px * var(--ts, 1));
+}
+.anm-hot > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.anm-hot button {
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--well);
+  color: var(--ink);
+}
+.anm-hot button[aria-pressed='true'] {
+  background: var(--pill);
+  color: var(--pill-ink);
+  font-weight: 700;
+}
+.anm .wfx-check small {
+  display: block;
+  color: var(--ink-2);
 }
 .anm-head {
   display: flex;
@@ -55,11 +131,11 @@
   gap: 4px;
   padding: 8px;
   border-radius: 14px;
-  background: linear-gradient(135deg, #6f7787, #a9afba);
+  background: linear-gradient(135deg, #6f7787, #a9afba) center / cover;
 }
 .anm-stage canvas {
   max-width: 100%;
-  max-height: 210px;
+  max-height: 250px;
 }
 .anm-stage.sample canvas {
   opacity: 0.55;
@@ -130,6 +206,9 @@
   text-align: end;
 }
 @media (pointer: coarse), (max-width: 767px) {
+  .anm-hot button {
+    min-height: 40px;
+  }
   .anm .mini {
     min-width: 40px;
     min-height: 40px;

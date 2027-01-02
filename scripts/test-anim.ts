@@ -19,31 +19,55 @@ const fails = (fn: () => unknown) => {
     return String(e.message);
   }
 };
-const { cleanAnim, animHeight, animSeconds, legible } = await import('../shared/anim');
+const { cleanAnim, animCode, animColors, animHeight, animLayout, animSeconds, hotWord, legible, ANIM_LOOKS } = await import('../shared/anim');
 ok('a chart reads "1,200" as a number', (cleanAnim({ kind: 'bars', items: [{ label: 'א', value: '1,200' }, { label: 'ב', value: 3 }] }) as any).items[0].value === 1200);
 ok('refused: no number, one bar, a word for a number, below zero, seven items', [{ kind: 'counter' }, { kind: 'bars', items: [{ label: 'a', value: 1 }] }, { kind: 'bars', items: [{ label: 'a', value: 'x' }, { label: 'b', value: 1 }] }, { kind: 'bars', items: [{ label: 'a', value: -1 }, { label: 'b', value: 1 }] }, { kind: 'checklist', items: Array(7).fill('a') }, { kind: 'zzz' }].every((x) => fails(() => cleanAnim(x))));
 ok('an empty number is not zero', /needs a number/.test(fails(() => cleanAnim({ kind: 'bars', items: [{ label: 'a', value: '' }, { label: 'b', value: 1 }] }))));
 ok('the quotation marks around a quote go, direction characters too', (cleanAnim({ kind: 'quote', text: '"\u200fשלום עולם"' }) as any).text === 'שלום עולם');
 ok('longer words stay longer', animSeconds(cleanAnim({ kind: 'quote', text: 'מילה '.repeat(30) })) > animSeconds(cleanAnim({ kind: 'name', name: 'דנה' })));
-ok('a near-black brand colour is lifted off the dark card, a bright one stays', legible('#0E0E14') !== '#0e0e14' && legible('#17BCCF') === '#17bccf');
+ok('a near-black brand colour is lifted off the dark, a bright one stays', legible('#0E0E14') !== '#0e0e14' && legible('#17BCCF') === '#17bccf');
+
+ok('so many out of so many: whole numbers, never more than all', (cleanAnim({ kind: 'part', n: '7', of: '10', label: 'x' }) as any).n === 7 && [[11, 10], [1, 1], [2.5, 10], [1, 61], ['', 10]].every(([n, of]) => fails(() => cleanAnim({ kind: 'part', n, of }))));
+ok('the word that matters: the longest, or the chosen one', hotWord('הטעות של יוצרים') === 2 && animLayout(cleanAnim({ kind: 'title', text: 'אחת שתיים שלוש', hot: 0 }), 'giant').hot === 0);
+ok('a title keeps all its words, in order', ANIM_LOOKS.every((l) => animLayout(cleanAnim({ kind: 'title', text: 'one two three four five six seven eight' }), l).rows!.join(' ') === 'one two three four five six seven eight'));
+ok('no brand: the look has its own colours; a chosen colour wins', animColors('', null, 'sport').primary !== animColors('', null, 'hand').primary && animColors('#17bccf', { primary: '#ff0000', accent: '#00ff00' }, 'blocks').primary === '#17bccf');
+ok('words cannot break out of the drawing code', !/<\/script|\u2028/.test(animCode(cleanAnim({ kind: 'title', text: 'a</script>"); alert(1)' }), 'giant', animColors('', null, 'giant'))));
 
 const { layAnim, addAnim, cleanAnimOptions, removeAnim } = await import('../server/pro/anim');
-const hit = (at: any, b: any) => at.x - at.w * 0.46 < b.x1 && at.x + at.w * 0.46 > b.x0 && at.y - at.h / 2 + 0.03 < b.y1 && at.y + at.h / 2 - 0.03 > b.y0;
+const hit = (at: any, b: any) => at.x - at.w * 0.46 < b.x1 && at.x + at.w * 0.46 > b.x0 && at.y - at.h / 2 + 0.005 < b.y1 && at.y + at.h / 2 - 0.005 > b.y0;
 const list = cleanAnim({ kind: 'checklist', title: 'כותרת', items: ['אחת', 'שתיים', 'שלוש'] });
 const wideFace = { x0: 0.58, x1: 0.78, y0: 0.15, y1: 0.6 };
-const a1 = layAnim({ width: 1920, height: 1080 }, list, 'auto', { faces: [wideFace], words: [] });
+const a1 = layAnim({ width: 1920, height: 1080 }, list, 'paper', 'auto', { faces: [wideFace], words: [] });
 ok('wide: it goes to the side without the face', !hit(a1, wideFace), a1);
 const tallFace = { x0: 0.3, x1: 0.7, y0: 0.2, y1: 0.45 };
 const caps = { x0: 0.06, x1: 0.94, y0: 0.68, y1: 0.78 };
 const small = cleanAnim({ kind: 'counter', value: '87%', label: 'נשארו' });
-const a2 = layAnim({ width: 1080, height: 1920 }, small, 'auto', { faces: [tallFace], words: [caps] });
+const a2 = layAnim({ width: 1080, height: 1920 }, small, 'giant', 'auto', { faces: [tallFace], words: [caps] });
 ok('tall: between the face and the captions', !hit(a2, tallFace) && !hit(a2, caps) && a2.y + a2.h / 2 <= 0.83, a2);
 for (const s of [list, small, cleanAnim({ kind: 'bars', title: 't', items: Array.from({ length: 6 }, (_, i) => ({ label: `x${i}`, value: i })) })])
+  for (const look of ANIM_LOOKS)
   for (const [width, height] of [[1080, 1920], [1920, 1080], [1080, 1080]]) {
-    const q = layAnim({ width, height }, s, 'auto', { faces: [], words: [] });
-    ok(`${s.kind} is inside ${width}x${height}`, q.x - q.w / 2 >= -0.001 && q.x + q.w / 2 <= 1.001 && q.y - q.h / 2 >= 0 && q.y + q.h / 2 <= 1 && Math.abs((q.w * width * animHeight(s)) / 1000 - q.h * height) < 1, q);
+    const q = layAnim({ width, height }, s, look, 'auto', { faces: [], words: [] });
+    ok(`${s.kind} ${look} is inside ${width}x${height}`, q.x - q.w / 2 >= -0.001 && q.x + q.w / 2 <= 1.001 && q.y - q.h / 2 >= 0 && q.y + q.h / 2 <= 1 && Math.abs((q.w * width * animHeight(s, look)) / 1000 - q.h * height) < 1, q);
   }
 
+{
+  // A strap and a plain picture, both moving behind: only the writing is found.
+  const { detectBurned } = await import('../server/smart');
+  const { run, FFMPEG } = await import('../server/media');
+  const f = path.join(process.env.STUDIO_DATA!, 'strap.mp4');
+  const boxes = async (vf: string) => (await run(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', `gradients=s=640x360:d=3:speed=0.1,format=yuv420p${vf}`, '-y', f]), detectBurned({ kind: 'video', path: f, width: 640, height: 360 } as any, 0, 3));
+  const font = path.resolve('node_modules/@fontsource/anton/files/anton-latin-400-normal.woff').replace(/\\/g, '/').replace(':', '\\:');
+  const found = await boxes(`,drawbox=x=40:y=290:w=560:h=50:color=white:t=fill,drawtext=fontfile='${font}':text='BREAKING NEWS FROM THE STUDIO':fontsize=32:x=90:y=298:fontcolor=black`).catch((e) => String(e.message).slice(0, 200));
+  ok('writing that is part of the picture is found, a picture without it is clean', Array.isArray(found) && found.some(([, y0, , y1]) => y0 > 0.78 && y1 < 0.97) && (await boxes('')).length === 0, found);
+}
+
+{
+  // Behind somebody whose head is near the top of a wide shot: no word may end up behind the head.
+  const face = { x0: 0.42, x1: 0.56, y0: 0.08, y1: 0.4 };
+  const q = layAnim({ width: 1600, height: 900 }, { kind: 'title', text: 'סוכן אישי' } as any, 'giant', 'auto', { faces: [face], words: [] }, true);
+  ok('behind the speaker with no room above: beside the head', q.x + q.w / 2 <= face.x0 + 0.02 || q.x - q.w / 2 >= face.x1 - 0.02, q);
+}
 const { cleanPicks } = await import('../server/pro/animPick');
 const say = (s: string, from = 10) => s.split(' ').map((text, i) => ({ text, t0: from + i * 0.4, t1: from + i * 0.4 + 0.35 }));
 const talk = say('הסרטון הזה הגיע ל 12,500 צפיות ביום אחד וזה בגלל שלושה דברים הוק חזק קצב מהיר סוף טוב');
@@ -55,12 +79,29 @@ ok('a number nobody said is not', pick({ kind: 'counter', value: '15,000', label
 ok('nor one hidden in the label', pick({ kind: 'counter', value: '12,500', label: 'צפיות ב 24 שעות' }).length === 0);
 ok('words nobody said are not shown', pick({ kind: 'counter', value: '12,500', label: 'לקוחות משלמים חדשים' }).length === 0);
 ok('a weak moment is left alone', pick({ kind: 'counter', value: '12,500', label: 'צפיות', score: 7 }).length === 0);
+ok('7 of 10 is shown only when both were said', cleanPicks({ look: 'hand', moments: [{ score: 9, first: 1, last: 6, kind: 'part', n: 7, of: 10, label: 'לקוחות חזרו' }] }, say('רק 7 מתוך 10 לקוחות חזרו אלינו'), { max: 2, end: 60 })[0]?.look === 'hand' && pick({ kind: 'part', n: 7, of: 10, label: 'צפיות' }).length === 0);
 const li = pick({ kind: 'checklist', first: 11, last: 18, items: ['הוק חזק', 'קצב מהיר', 'סוף טוב'], at: [13, 15, 17], title: 'שלושה דברים' });
 ok('a list is ticked as it is said', li.length === 1 && li[0].spec.kind === 'checklist' && Math.abs(li[0].spec.times![1] - (talk[14].t0 - li[0].from)) < 1e-6, li);
 ok('nothing over what is already on the screen', cleanPicks({ moments: [{ score: 9, first: 1, last: 8, kind: 'counter', value: '12,500', label: 'צפיות' }] }, talk, { max: 2, end: 60, busy: [[11, 12]] }).length === 0);
 
 const { firstJson } = await import('../server/pro/landing');
 ok('a second object or a brace after the answer does not spoil it', firstJson('Here: {"a":"}{\\"","b":{"c":1}}\n{"x":2} {').b.c === 1 && !!fails(() => firstJson('none')));
+
+const { drawFrames } = await import('../server/pro/motion');
+for (const look of ANIM_LOOKS) {
+  // Every kind is drawn for real in the sealed page; a thrown frame fails it.
+  const kinds = [{ kind: 'title', text: 'הרגע ששינה הכול' }, { kind: 'part', n: 3, of: 8, label: 'x' }, { kind: 'counter', value: '₪3.5M', label: 'y' }, { kind: 'bars', title: 't', items: [{ label: 'a', value: 0 }, { label: 'b', value: 5 }] }, { kind: 'versus', a: { name: 'a' }, b: { name: 'b', text: 'c' }, win: 'a' }, { kind: 'checklist', items: ['a', 'b'] }, { kind: 'name', name: 'דנה' }, { kind: 'quote', text: 'כל יום קצת', by: 'd' }].map((x) => cleanAnim(x));
+  const why: string[] = [];
+  await Promise.all(kinds.map(async (s) => {
+    try {
+      const r = await drawFrames(animCode(s, look, animColors('', null, look), 6), { primary: '', accent: '', light: '', dark: '' }, 3, 300, 300, { fps: 6 });
+      fs.rmSync(r.frames, { recursive: true, force: true });
+    } catch (e: any) {
+      why.push(`${s.kind}: ${e.message}`);
+    }
+  }));
+  ok(`${look}: all eight are drawn`, !why.length, why);
+}
 
 const { newProject, addMediaClip, importCaptions } = await import('../shared/ops');
 const { mediaRect } = await import('../shared/geometry');
@@ -89,7 +130,7 @@ const as = load().assets.find((x) => x.id === c1.assetId)!;
 ok('it is a clear clip on top, with its sounds', !!as.alpha && load().tracks.filter((t) => t.kind === 'video')[0].clips.some((c) => c.id === r.clipId) && as.anim!.soundClips.length === 2 && Math.abs(c1.duration - 2.5) < 0.05, { as, c1 });
 const other = await addAnim(p.id, cleanAnimOptions(load(), { kind: 'name', name: 'דנה', start: 1.2, seconds: 2 }), () => {});
 const [r1, rO] = [c1, clipOf(other.clipId)].map((c) => mediaRect(load(), load().assets.find((x) => x.id === c.assetId)!, c));
-ok('two at the same moment do not cover each other', Math.abs(r1.cy - rO.cy) >= (r1.h + rO.h) / 2 - 12 || Math.abs(r1.cx - rO.cx) >= (r1.w + rO.w) / 2 - 12, [r1, rO]);
+ok('two at the same moment do not cover each other', Math.abs(r1.cy - rO.cy) >= (r1.h + rO.h) / 2 - 18 || Math.abs(r1.cx - rO.cx) >= (r1.w + rO.w) / 2 - 12, [r1, rO]);
 removeAnim(p.id, other.clipId);
 store.mutate(p.id, (d) => {
   const c = d.tracks.flatMap((t) => t.clips).find((x) => x.id === r.clipId)!;

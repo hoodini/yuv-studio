@@ -52,7 +52,7 @@ function placeTitle(d: Project, clipId: string, depth: Depth) {
 }
 
 /** Make sure the speaker is cut out under each of these times; runs the background removal where needed. */
-async function ensureCutouts(projectId: string, times: number[], quality: MatteQuality, update: Update) {
+export async function ensureCutouts(projectId: string, times: number[], quality: MatteQuality, update: Update) {
   const p = loadProject(projectId);
   const need = new Map<string, Clip>();
   for (const t of times) {

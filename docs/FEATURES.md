@@ -1,7 +1,7 @@
 <!-- Written from shared/guide.ts. Do not edit here: change it there and run npm run guide. -->
 # Everything the studio can do
 
-As of version 0.27.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
+As of version 0.28.0. The same guide, with a button that opens each thing, is in the studio: side menu, "Guide and what's new".
 
 ## The studio edits for you
 
@@ -26,7 +26,7 @@ As of version 0.27.0. The same guide, with a button that opens each thing, is in
 | What | What it does | Where | State | Since |
 |---|---|---|---|---|
 | **Cut** | Remove the beginning, the end, a part from the middle, or all the silences. | Beside the video: Cut | Works | 0.11.0 |
-| **Ready animations** | Six animations: a number that counts, a growing chart, side by side, a ticked list, name and role, and a quote. Choose one, write the words, see it move, and add it. The words can be changed later. It goes where it covers no face and no captions, and the automatic edit adds one when a number, a list or a comparison is said. | Beside the video: Animations | Works | 0.27.0 |
+| **Ready animations** | Eight animations in five looks: giant, cut paper, blocks, sport and by hand. A title, a number that counts, so many out of so many, a growing chart, side by side, a ticked list, name and role, and a quote. Choose a look, write the words, see it move over your own video, and add it. It can go behind the speaker, and everything can be changed later. It goes where it covers no face, no captions and no writing already in the footage, and the automatic edit adds one when a number, a list or a comparison is said. | Beside the video: Animations | Works | 0.27.0 |
 | **Captions** | Transcription in Hebrew and English, nine looks, fixing words, translation, and uploading a subtitle file: SRT, VTT, or SBV from YouTube. | Beside the video: Captions | Works. Note: Translation needs an AI model | 0.1.0 |
 | **Titles and fonts** | Ready title looks, any Google font, and your own font files. | Beside the video: Title | Works | 0.1.0 |
 | **Music and sound effects** | A song from the computer, free music, and short effects. | Beside the video: Music | Works | 0.11.0 |

@@ -1,29 +1,34 @@
-// Ready animations on a video: a number that counts, a chart, two sides, a list, a name, a quote. The drawing is
+// Ready animations on a video: a title, a number that counts, a chart, two sides, a list, a name, a quote, in five looks. The drawing is
 // shared/anim.ts, the same one the panel plays; here it is drawn frame by frame into a transparent video and laid
-// above the picture, where it covers neither the face nor the captions. An ordinary clip from then on: it can be
+// above the picture, where it covers neither the face nor the captions, or between the speaker and what is behind them. An ordinary clip from then on: it can be
 // moved, trimmed and deleted, and opened again to change its words. No AI model and no cost.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type express from 'express';
-import { ANIM_KINDS, ANIM_MAX, ANIM_MIN, ANIM_PLACES, animBeats, animColors, animHeight, animSeconds, animTitle, cleanAnim, drawAnim, type AnimInfo, type AnimPlace, type AnimSpec } from '../../shared/anim';
+import { ANIM_KINDS, ANIM_LOOKS, ANIM_MAX, ANIM_MIN, ANIM_PLACES, animBeats, animBox, animCode, animColors, animHeight, animLayout, animSeconds, animTitle, cleanAnim, type AnimInfo, type AnimLook, type AnimPlace, type AnimSpec } from '../../shared/anim';
 import { mediaRect, transformAt } from '../../shared/geometry';
-import { addMediaClip, addTrack, findClip, freeStart } from '../../shared/ops';
-import { clipEnd, projectDuration, uid, type Asset, type Project } from '../../shared/types';
+import { addMediaClip, addTrack, findClip, freeStart, moveTrack } from '../../shared/ops';
+import { clipEnd, projectDuration, uid, type Asset, type Project, type Track } from '../../shared/types';
 import { mcpExtensions } from '../mcp';
 import { FFMPEG, importAsset, run } from '../media';
 import { sfxPath } from '../sfx';
-import { detectFaces } from '../smart';
+import { detectBurned, detectFaces } from '../smart';
 import { DIRS, loadProject, mutate, startJob } from '../store';
+import { cutoutAt, speakerClipAt } from '../../src/pro/depthCore';
+import { ensureCutouts } from './depth';
 import { drawFrames } from './motion';
 
-const VERSION = 2;
-const FPS = 30;
+const VERSION = 9;
 type Update = (f: number, m?: string) => void;
 const err = (message: string, status = 400) => Object.assign(new Error(message), { status });
 
 export interface AnimOptions {
   spec: AnimSpec;
+  look: AnimLook;
+  /** Between the speaker and what is behind them: the speaker is cut out first, which takes a while. */
+  behind?: boolean;
   start: number;
   seconds: number;
   color: string;
@@ -47,9 +52,13 @@ export function cleanAnimOptions(p: Project, b: any): AnimOptions {
   if (start < 0 || start > end - 0.5) throw err(`start is between 0 and ${Math.max(0, end - 0.5).toFixed(1)} seconds.`);
   const asked = num(b?.seconds);
   if (asked != null && (asked < ANIM_MIN || asked > ANIM_MAX)) throw err(`seconds is ${ANIM_MIN} to ${ANIM_MAX}.`);
+  const look = b?.look ? String(b.look) : (old && p.assets.find((a) => a.id === old.clip.assetId)?.anim?.look) || 'giant';
+  if (!ANIM_LOOKS.includes(look as AnimLook)) throw err(`look is one of ${ANIM_LOOKS.join(', ')}.`);
   // Never past the end of the video: it would add a black tail.
-  const seconds = Math.round(Math.min(asked ?? animSeconds(spec), end - start) * FPS) / FPS;
-  return { spec, start, seconds, color, place: ANIM_PLACES.includes(b?.place) ? b.place : 'auto', sounds: b?.sounds !== false, replace };
+  const seconds = Math.round(Math.min(asked ?? animSeconds(spec), end - start) * 30) / 30;
+  const behind = b?.behind === true;
+  if (behind && !cutoutAt(p, start + seconds / 2) && !speakerClipAt(p, start + seconds / 2)) throw err('There is no video of a speaker at this time, so nothing to go behind.');
+  return { spec, look: look as AnimLook, behind, start, seconds, color, place: ANIM_PLACES.includes(b?.place) ? b.place : 'auto', sounds: b?.sounds !== false, replace };
 }
 
 interface Box {
@@ -78,7 +87,15 @@ async function inTheWay(p: Project, from: number, to: number, skip?: string): Pr
       const t0 = Math.max(0, from - c.start);
       const t1 = Math.min(c.duration, to - c.start);
       // No Python or OpenCV: no faces are known, and it goes where it usually fits.
-      const all = await detectFaces(a, c.in + t0 * c.speed, c.in + t1 * c.speed, () => {}).catch(() => []);
+      const [all, burned] = await Promise.all([
+        detectFaces(a, c.in + t0 * c.speed, c.in + t1 * c.speed, () => {}).catch(() => []),
+        detectBurned(a, c.in + t0 * c.speed, c.in + t1 * c.speed).catch(() => []),
+      ]);
+      for (const [x0, y0, x1, y1] of burned) {
+        const r = mediaRect(p, a, c, transformAt(c, (t0 + t1) / 2));
+        const at = (u: number, size: number, mid: number, whole: number) => (mid + (u - 0.5) * size) / whole;
+        words.push({ x0: at(x0, r.w, r.cx, p.width) - 0.01, x1: at(x1, r.w, r.cx, p.width) + 0.01, y0: at(y0, r.h, r.cy, p.height) - 0.02, y1: at(y1, r.h, r.cy, p.height) + 0.02 });
+      }
       const seen = all.filter((f) => f.u != null && f.v != null && f.s != null);
       // A pattern that looks like a face for a moment is not one: a face stays about where it is.
       const real = seen.filter((f) => seen.filter((g) => Math.abs(g.u! - f.u!) < 0.15 && Math.abs(g.v! - f.v!) < 0.15).length >= Math.max(2, all.length * 0.25));
@@ -123,11 +140,12 @@ async function inTheWay(p: Project, from: number, to: number, skip?: string): Pr
 }
 
 /** Its size and place: the share of the width it takes, and its centre, as fractions of the frame. */
-export function layAnim(p: Pick<Project, 'width' | 'height'>, spec: AnimSpec, place: AnimPlace, way: { faces: Box[]; words: Box[] }) {
-  const ratio = animHeight(spec) / 1000;
+export function layAnim(p: Pick<Project, 'width' | 'height'>, spec: AnimSpec, look: AnimLook, place: AnimPlace, way: { faces: Box[]; words: Box[] }, behind = false) {
+  const ratio = animHeight(spec, look) / 1000;
   const wide = p.width > p.height * 1.15;
   const rtl = /[\u0590-\u05FF\u0600-\u06FF]/.test(JSON.stringify(spec));
-  const most = spec.kind === 'name' ? (wide ? 0.42 : 0.8) : wide ? 0.5 : p.width < p.height * 0.8 ? 0.9 : 0.78;
+  const loud = spec.kind === 'title' || behind;
+  const most = behind ? (wide ? 0.8 : 0.96) : spec.kind === 'name' ? (wide ? 0.42 : 0.8) : wide ? (loud ? 0.56 : 0.5) : p.width < p.height * 0.8 ? 0.94 : 0.8;
   const size = (w: number) => ({ w, h: (w * p.width * ratio) / p.height });
   const tall = !wide && p.height > p.width * 1.3;
   // A phone app's own buttons lie over the lowest part of a tall video.
@@ -136,8 +154,23 @@ export function layAnim(p: Pick<Project, 'width' | 'height'>, spec: AnimSpec, pl
   let first = size(most);
   if (first.h > (hi - lo) * 0.8) first = size((most * (hi - lo) * 0.8) / first.h);
   const side = rtl ? 1 : -1;
+  if (behind) {
+    // Behind the head, not hidden by it: the hair only touches the last row. In Hebrew the foot of a letter is what tells נ from ר.
+    const rows = animLayout(spec, look).rows?.length || 1;
+    const head = way.faces.length ? Math.min(...way.faces.map((f) => f.y0)) : 0.3;
+    // Little room above the head: smaller words, down to half, before any of them is lost behind it.
+    const fits = (head - lo * 0.8) / (1 - 0.1 / rows) / first.h;
+    if (fits < 0.5 && place === 'auto') {
+      // No room there, as in a wide shot of somebody near the top: beside them, clear of the shoulders too.
+      const bodies = way.faces.map((f) => ({ x0: f.x0 - (f.x1 - f.x0) * 1.1, x1: f.x1 + (f.x1 - f.x0) * 1.1, y0: f.y1, y1: 1 }));
+      return layAnim(p, spec, look, place, { faces: way.faces, words: [...way.words, ...bodies] });
+    }
+    const { w, h } = size(first.w * Math.min(1, Math.max(0.5, fits)));
+    const y = place === 'top' ? lo + h / 2 : place === 'middle' ? 0.5 : place === 'bottom' ? hi - h / 2 : Math.max(lo * 0.8 + h / 2, head + (h * 0.1) / rows - h / 2);
+    return { w, h, x: 0.5, y, cost: 0 };
+  }
   let best: { w: number; h: number; x: number; y: number; cost: number } | null = null;
-  for (const k of [1, 0.9, 0.8, 0.7]) {
+  for (const k of [1, 0.9, 0.8, 0.7, 0.6]) {
     const { w, h } = size(first.w * k);
     const edge = 0.5 - w / 2 - (wide ? 0.03 : 0.01);
     const xs = spec.kind === 'name' ? [side * edge, -side * edge] : wide ? [side * edge, -side * edge, 0] : [0];
@@ -149,13 +182,13 @@ export function layAnim(p: Pick<Project, 'width' | 'height'>, spec: AnimSpec, pl
     for (const [i, dx] of xs.entries())
       for (const y of ys) {
         const x = 0.5 + dx;
-        // The drawing has an empty margin of 4% around it.
-        const b = { x0: x - w * 0.46, x1: x + w * 0.46, y0: y - h / 2 + w * 0.04, y1: y + h / 2 - w * 0.04 };
+        const b = { x0: x - w * 0.48, x1: x + w * 0.48, y0: y - h / 2, y1: y + h / 2 };
         const area = Math.max(1e-6, (b.x1 - b.x0) * (b.y1 - b.y0));
         // Each face counts by how much of it is hidden; the worst moment matters, not the average one.
-        const face = Math.max(0, ...way.faces.map((f) => overlap(b, f) / Math.max(1e-6, (f.x1 - f.x0) * (f.y1 - f.y0))));
+        const face = Math.max(0, ...way.faces.map((f) => overlap(b, { ...f, y0: f.y0 - (f.y1 - f.y0) * 0.05 }) / Math.max(1e-6, (f.x1 - f.x0) * (f.y1 - f.y0))));
         const text = Math.max(0, ...way.words.map((f) => overlap(b, f) / Math.min(area, Math.max(1e-6, (f.x1 - f.x0) * (f.y1 - f.y0)))));
-        const cost = face * 10 + text * 7 + (1 - k) * 4 + Math.abs(y - like) * 0.5 + i * 0.06;
+        // Smaller is better than over somebody's forehead.
+        const cost = (face > 0.01 ? 2 : 0) + face * 10 + text * 7 + (1 - k) * 4 + Math.abs(y - like) * 0.5 + i * 0.06;
         if (!best || cost < best.cost - 1e-9) best = { w, h, x, y, cost };
       }
   }
@@ -173,32 +206,41 @@ function takeOff(d: Project, clipId: string) {
 }
 export const removeAnim = (projectId: string, clipId: string, origin?: string) => (mutate(projectId, (d) => takeOff(d, clipId), origin), { ok: true });
 
+/** A layer of its own right below the speaker's cut-out, above the picture they were cut from. */
+function under(d: Project, cut: Track) {
+  const t = addTrack(d, 'video', 'Animations');
+  moveTrack(d, t.id, d.tracks.indexOf(cut) + 1);
+  return t;
+}
+
 export async function addAnim(projectId: string, o: AnimOptions, update: Update, origin?: string) {
   const p = loadProject(projectId);
   const { spec } = o;
-  const colors = animColors(o.color, p.brand?.colors);
+  const { look } = o;
+  const colors = animColors(o.color, p.brand?.colors, look);
+  const box = animBox(spec, look);
+  const fps = p.fps >= 50 ? 60 : 30;
   const end = o.start + o.seconds;
   update(0.01, 'Looking for a clear place');
-  const at = layAnim(p, spec, o.place, await inTheWay(p, o.start, end, o.replace));
-  const W = Math.max(2, Math.round((at.w * Math.min(1920, p.width)) / 2) * 2);
-  const H = Math.round((W * animHeight(spec)) / 1000 / 2) * 2;
-  const key = crypto.createHash('sha1').update(JSON.stringify([VERSION, spec, colors, o.seconds, W, H])).digest('hex').slice(0, 14);
+  const at = layAnim(p, spec, look, o.place, await inTheWay(p, o.start, end, o.replace), o.behind);
+  const W = Math.max(2, Math.round((at.w * Math.min(1920, p.width) * box.w) / 2000) * 2);
+  const H = Math.round((W * box.h) / box.w / 2) * 2;
+  const key = crypto.createHash('sha1').update(JSON.stringify([VERSION, spec, look, colors, o.seconds, fps, W, H])).digest('hex').slice(0, 14);
   const file = path.join(DIRS.media, `anim-${key}.webm`);
   if (!fs.existsSync(file)) {
     update(0.06, 'Drawing the animation');
-    // The function's own text goes into the sealed page; the words go in as JSON (tsx's name helper is a no-op there).
-    const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ');
-    const code = `const __name = (f) => f;\nconst SPEC = ${json(spec)};\nconst COLORS = ${json(colors)};\nconst F = ${drawAnim.toString()};\nfunction draw(ctx, t, dur, W, H) { F(ctx, t, dur, SPEC, COLORS, W, H); }`;
-    const { frames } = await drawFrames(code, { primary: '', accent: '', light: '', dark: '' }, o.seconds, W, H, { maxMs: 300_000, onFrame: (i, n) => update(0.06 + (0.76 * i) / n) });
+    const code = animCode(spec, look, colors, fps);
+    const { frames } = await drawFrames(code, { primary: '', accent: '', light: '', dark: '' }, o.seconds, W, H, { maxMs: 600_000, fps, pages: Math.min(6, Math.max(1, Math.floor(os.cpus().length / 3))), onFrame: (i, n) => update(0.06 + (0.76 * i) / n) });
     try {
       update(0.84, 'Making the video');
       const tmp = file.replace(/\.webm$/, `.${uid()}.tmp.webm`);
-      await run(FFMPEG, ['-v', 'error', '-framerate', String(FPS), '-i', path.join(frames, '%04d.png'), '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '20', '-row-mt', '1', '-cpu-used', '5', '-auto-alt-ref', '0', '-y', tmp]);
+      await run(FFMPEG, ['-v', 'error', '-framerate', String(fps), '-i', path.join(frames, '%04d.png'), '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '20', '-row-mt', '1', '-cpu-used', '5', '-auto-alt-ref', '0', '-y', tmp]);
       fs.renameSync(tmp, file);
     } finally {
       fs.rmSync(frames, { recursive: true, force: true });
     }
   }
+  if (o.behind) await ensureCutouts(projectId, Array.from({ length: Math.ceil(o.seconds / 0.2) }, (_, i) => o.start + 0.05 + i * 0.2).filter((t) => t < end), 'quality', (f, m) => update(0.3 + 0.64 * f, m));
   update(0.95, 'Placing it on the video');
   const asset = await importAsset(projectId, file, `▣ ${animTitle(spec).slice(0, 60)}`, origin);
   const sound = new Map<string, Asset>();
@@ -214,19 +256,20 @@ export async function addAnim(projectId: string, o: AnimOptions, update: Update,
       // Changed, not new: it stays exactly where the person put it, at the size they gave it.
       const old = o.replace ? findClip(d, o.replace) : null;
       const info = old && d.assets.find((a) => a.id === old.clip.assetId)?.anim;
-      const before = old && info ? { tf: { ...old.clip.transform }, asset: d.assets.find((a) => a.id === old.clip.assetId)!, place: info.place, start: old.clip.start } : null;
+      const before = old && info ? { behind: !!info.behind, outer: animBox(info.spec, info.look).w, tf: { ...old.clip.transform }, asset: d.assets.find((a) => a.id === old.clip.assetId)!, place: info.place, start: old.clip.start } : null;
       if (before) takeOff(d, o.replace!);
       const t0 = Math.max(0, Math.round(o.start * d.fps) / d.fps);
       const dur = Math.min(asset.duration || o.seconds, o.seconds);
       const videos = d.tracks.filter((t) => t.kind === 'video');
       const top = videos[0];
-      const free = videos.length > 1 && !top.slot && !top.hidden && !top.muted && freeStart(top, t0, dur) <= t0 + 0.001;
-      const clip = addMediaClip(d, asset.id, { trackId: (free ? top : addTrack(d, 'video')).id, start: t0, duration: dur, broll: true });
+      const cut = o.behind ? cutoutAt(d, t0 + dur / 2) : null;
+      const free = !cut && videos.length > 1 && !top.slot && !top.hidden && !top.muted && freeStart(top, t0, dur) <= t0 + 0.001;
+      const clip = addMediaClip(d, asset.id, { trackId: (cut ? under(d, cut.track) : free ? top : addTrack(d, 'video')).id, start: t0, duration: dur, broll: true });
       const fit = (w: number) => w / mediaRect(d, asset, { ...clip, transform: { ...clip.transform, scale: 1 } }).w;
-      clip.transform = { ...clip.transform, x: at.x, y: at.y, scale: fit(at.w * d.width) };
-      if (before && before.place === o.place) {
+      clip.transform = { ...clip.transform, x: at.x, y: at.y, scale: fit((at.w * d.width * box.w) / 1000) };
+      if (before && before.place === o.place && before.behind === !!cut) {
         const width = mediaRect(d, before.asset, { ...clip, transform: before.tf }).w;
-        clip.transform = { ...before.tf, scale: fit(width) };
+        clip.transform = { ...before.tf, scale: fit((width * box.w) / before.outer) };
       }
       const soundClips: string[] = [];
       for (const [what, t] of animBeats(spec)) {
@@ -238,7 +281,7 @@ export async function addAnim(projectId: string, o: AnimOptions, update: Update,
         c.volume = what === 'in' ? 0.25 : 0.3;
         soundClips.push(c.id);
       }
-      const mine: AnimInfo = { spec, seconds: o.seconds, color: o.color, place: o.place, sounds: o.sounds, soundClips };
+      const mine: AnimInfo = { spec, look, ...(cut ? { behind: true } : {}), seconds: o.seconds, color: o.color, place: o.place, sounds: o.sounds, soundClips };
       d.assets.find((a) => a.id === asset.id)!.anim = mine;
       return { clipId: clip.id, start: clip.start, end: clipEnd(clip), kind: spec.kind, x: clip.transform.x, y: clip.transform.y };
     },
@@ -267,14 +310,19 @@ export function mountAnim(app: express.Express, h: { wrap: Wrap; pid: (req: expr
     const side = z.object({ name: z.string(), text: z.string().optional() });
     tool(
       'add_animation',
-      "A ready animation over the video, in the brand's colours: counter (a number that counts up, with a line under it), bars (a chart that grows, 2-6 bars), versus (two things side by side, one may win), checklist (1-6 items ticked one by one), name (who is speaking and what they do), quote (words that come one after the other). Use it when something said is a number, a comparison, a list or a name. Only numbers and facts from the video or from the user: never invent one. Hebrew and English. Placed clear of the face and the captions; look at the result with look_at_video. It is an ordinary clip: move, trim or delete it. No AI model and no cost, a few seconds to draw.",
+      "A ready animation over the video, in the brand's colours and one of five looks: title (a sentence that lands big, one word of it in colour), counter (a number that counts up, with a line under it), part (so many out of so many: 7 of 10 people), bars (a chart that grows, 2-6 bars), versus (two things side by side, one may win), checklist (1-6 items ticked one by one), name (who is speaking and what they do), quote (words that come one after the other). Keep one look through a video. Use it when something said is a number, a comparison, a list or a name. Only numbers and facts from the video or from the user: never invent one. Hebrew and English. Placed clear of the face and the captions; look at the result with look_at_video. It is an ordinary clip: move, trim or delete it. No AI model and no cost, a few seconds to draw.",
       {
         projectId: pid,
         kind: z.enum(ANIM_KINDS),
+        look: z.enum(ANIM_LOOKS).optional().describe('giant: huge bare poster type, hard cuts of colour. paper: cut and torn paper, newsprint, a marker; for stories, history, calm subjects. blocks: solid 3D blocks that turn; playful, products, numbers. sport: slanted broadcast plates at speed; energy, contests. hand: drawn on the video with a marker; personal, explaining. Default giant'),
+        behind: z.boolean().optional().describe('Behind the speaker, who covers a little of it: strong for a title or a number. Cuts the speaker out first (minutes, on this computer)'),
+        hot: z.number().int().optional().describe('title, quote: which word gets the colour, from 0. Default: the longest'),
+        n: z.number().int().optional().describe('part: how many'),
+        of: z.number().int().optional().describe('part: out of how many, 2-60'),
         start: z.number().optional().describe('Seconds on the timeline. Default 0, or where the replaced one was'),
         seconds: z.number().optional().describe(`How long it stays, ${ANIM_MIN}-${ANIM_MAX}. Default: long enough to read`),
         value: z.string().optional().describe('counter: the number as shown, with its sign: "12,500", "87%", "₪3.5M"'),
-        label: z.string().optional().describe('counter: the line under the number'),
+        label: z.string().optional().describe('counter, part: what is counted'),
         title: z.string().optional().describe('bars, versus, checklist'),
         unit: z.string().optional().describe('bars: after every number, e.g. "%" or "min"'),
         items: z.array(z.union([z.string(), z.object({ label: z.string(), value: z.number() })])).optional().describe('checklist: texts. bars: {label, value}'),
@@ -284,7 +332,7 @@ export function mountAnim(app: express.Express, h: { wrap: Wrap; pid: (req: expr
         win: z.enum(['', 'a', 'b']).optional().describe('versus: the side that wins, if one does'),
         name: z.string().optional().describe('name: the name'),
         role: z.string().optional().describe('name: what they do'),
-        text: z.string().optional().describe('quote: the words, exactly as said'),
+        text: z.string().optional().describe('title: the words. quote: the words, exactly as said'),
         by: z.string().optional().describe('quote: who said it'),
         color: z.string().optional().describe("#rrggbb. Default: the brand's colours"),
         place: z.enum(ANIM_PLACES).optional().describe('Default auto: clear of the face and the captions'),

@@ -1,5 +1,21 @@
 # What's new
 
+## 0.28.0 · 2027-01-01
+
+**Animations with character**
+
+- **Five looks** (`shared/looks/`, `shared/animKit.ts`) replace the first design, which looked like every other template: `giant` (bare poster type), `paper` (cut and torn paper), `blocks` (solid 3D blocks), `sport` (slanted boards) and `hand` (drawn with a marker). Each has its own type, colours and way of moving. Why they look as they do: [docs/animations.md](docs/animations.md). A brand's colour replaces a look's main colour.
+- **Two more animations:** `title` (a sentence that lands large, one word in colour) and `part` (so many out of so many). Eight in all, each in every look.
+- **Behind the speaker** (`behind`): the speaker is cut out on your computer and the words stand behind them. The first time in a video takes minutes.
+- **Writing in the footage is not covered** (`server/burned.py`): burned-in captions and news straps are found and avoided. Needs Python with OpenCV, like finding faces; without it nothing is found and the rest works.
+- **The panel** plays the animations over a picture from your own video, and lets you choose the word that stands out.
+- **The automatic edit** chooses one look for the video by its tone.
+- **Each one builds to its point:** in a chart the longest bar grows last, alone; a comparison strikes the old fact out and then marks the new one, which is as large as the names; the last tick of a list is the big one; in a quote only the line that matters is marked.
+- Real motion blur, 60 frames a second in a 60 fps project, and frames drawn on several pages at once.
+- **For agents:** `add_animation` takes `look`, `behind`, `hot`, `n` and `of`.
+- Animations made with 0.27.0 stay as they are until they are changed.
+- New fonts, all under the Open Font License: Frank Ruhl Libre, Gveret Levin.
+
 ## 0.27.0 · 2027-01-01
 
 **Ready animations**

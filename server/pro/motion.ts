@@ -53,7 +53,18 @@ export function fontFaces() {
   const base = path.join(process.cwd(), 'node_modules', '@fontsource');
   const HE = 'U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F';
   const LATIN = 'U+0000-00FF,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+20AC';
-  const faces: [string, number, string, string?][] = [
+  // The faces of the ready animations (shared/looks); in the editor they are src/pro/animFonts.css, the same files.
+  const anim = (name: string, weight: number, dir: string, file: number, latin?: string): [string, number, string, string, string?][] => [
+    [name, weight, `${dir}/files/${dir}-hebrew-${file}-normal.woff2`, HE],
+    [name, weight, latin || `${dir}/files/${dir}-latin-${file}-normal.woff2`, LATIN],
+  ];
+  const faces: [string, number, string, string?, string?][] = [
+    ...anim('Anim Plain', 800, 'assistant', 800),
+    ...anim('Anim Serif', 900, 'frank-ruhl-libre', 900),
+    ...anim('Anim Hand', 400, 'gveret-levin', 400),
+    ['Anim Poster', 700, 'karantina/files/karantina-hebrew-700-normal.woff2', HE],
+    // Anton's capitals are far taller than Karantina's letters: brought to the same height they are one face.
+    ['Anim Poster', 700, 'anton/files/anton-latin-400-normal.woff2', LATIN, 'size-adjust:69.8%;'],
     ['Assistant', 800, 'assistant/files/assistant-hebrew-800-normal.woff2'],
     ['Assistant', 800, 'assistant/files/assistant-latin-800-normal.woff2'],
     ['Assistant', 700, 'assistant/files/assistant-hebrew-700-normal.woff2', HE],
@@ -64,7 +75,7 @@ export function fontFaces() {
   ];
   return faces
     .filter(([, , f]) => fs.existsSync(path.join(base, f)))
-    .map(([family, weight, f, range]) => `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(base, f)).toString('base64')}) format('woff2');${range ? `unicode-range:${range};` : ''}}`)
+    .map(([family, weight, f, range, more]) => `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(base, f)).toString('base64')}) format('woff2');${range ? `unicode-range:${range};` : ''}${more || ''}}`)
     .join('\n');
 }
 
@@ -132,7 +143,7 @@ async function writeCode(idea: MotionIdea, lang: string, calm: boolean, notes = 
 }
 
 /** Draw every frame of the code in a sealed page; returns the PNG frames' folder and a review image (JPEG, base64). */
-export async function drawFrames(code: string, P: Palette, dur: number, W = MOTION_W, H = MOTION_H, o: { maxMs?: number; onFrame?: (done: number, total: number) => void } = {}) {
+export async function drawFrames(code: string, P: Palette, dur: number, W = MOTION_W, H = MOTION_H, o: { maxMs?: number; fps?: number; /** Our own drawings, each frame of which stands alone: this many pages share them. */ pages?: number; onFrame?: (done: number, total: number) => void } = {}) {
   const frames = path.join(DIRS.tmp, uid('mot_'));
   fs.mkdirSync(frames, { recursive: true });
   // The code is the model's (and the model read a transcript), so it runs sealed: Chrome's own sandbox on (no
@@ -150,93 +161,103 @@ export async function drawFrames(code: string, P: Palette, dur: number, W = MOTI
   });
   const deadline = setTimeout(() => browser.process()?.kill('SIGKILL'), o.maxMs ?? 90_000);
   try {
-    const page = await browser.newPage();
+    const pages = await Promise.all(Array.from({ length: Math.max(1, o.pages || 1) }, () => browser.newPage()));
     browser.on('targetcreated', (t) => {
       if (t.type() === 'page')
         void t.page().then((p) => {
-          if (p && p !== page) void p.close().catch(() => {});
+          if (p && !pages.includes(p)) void p.close().catch(() => {});
         });
     });
-    await page.setRequestInterception(true);
-    page.on('request', (r) => (r.url().startsWith('data:') ? r.continue() : r.abort()));
-    const csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
-    await page.setContent(`<html><head><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${fontFaces()}</style></head><body style="margin:0;background:transparent"><canvas id="c" width="${Math.round(W)}" height="${Math.round(H)}"></canvas></body></html>`);
-    await page.evaluate(async () => {
-      await (document as any).fonts.load('800 40px Assistant');
-      await (document as any).fonts.load('700 40px Assistant', 'אב Ab');
-      await (document as any).fonts.load('700 40px Karantina', 'אב 12');
-      await (document as any).fonts.load('400 40px Anton');
-    });
-    const ok = await page.evaluate((src: string) => {
-      // No way out of the page from the drawing code.
-      for (const k of ['open', 'fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'RTCPeerConnection', 'Worker', 'SharedWorker']) {
+    const open = async (page: (typeof pages)[number]) => {
+      await page.setRequestInterception(true);
+      page.on('request', (r) => (r.url().startsWith('data:') ? r.continue() : r.abort()));
+      const csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+      await page.setContent(`<html><head><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${fontFaces()}</style></head><body style="margin:0;background:transparent"><canvas id="c" width="${Math.round(W)}" height="${Math.round(H)}"></canvas></body></html>`);
+      await page.evaluate(async () => {
+        await (document as any).fonts.load('800 40px Assistant');
+        await (document as any).fonts.load('700 40px Assistant', 'אב Ab');
+        await (document as any).fonts.load('700 40px Karantina', 'אב 12');
+        await (document as any).fonts.load('400 40px Anton');
+        for (const f of ['800 40px "Anim Plain"', '900 40px "Anim Serif"', '400 40px "Anim Hand"', '700 40px "Anim Poster"']) await (document as any).fonts.load(f, 'אב Ab 12');
+      });
+      const ok = await page.evaluate((src: string) => {
+        // No way out of the page from the drawing code.
+        for (const k of ['open', 'fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'RTCPeerConnection', 'Worker', 'SharedWorker']) {
+          try {
+            Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false });
+          } catch {}
+        }
+        // A part that springs in from nothing dips under zero for a frame: that is a circle of no size, not a failure.
+        const C = CanvasRenderingContext2D.prototype as any;
+        const { arc, ellipse, arcTo } = C;
+        C.arc = function (x: number, y: number, r: number, ...a: any[]) { return arc.call(this, x, y, Math.max(0, r), ...a); };
+        C.ellipse = function (x: number, y: number, rx: number, ry: number, ...a: any[]) { return ellipse.call(this, x, y, Math.max(0, rx), Math.max(0, ry), ...a); };
+        C.arcTo = function (x1: number, y1: number, x2: number, y2: number, r: number) { return arcTo.call(this, x1, y1, x2, y2, Math.max(0, r)); };
         try {
-          Object.defineProperty(window, k, { value: undefined, writable: false, configurable: false });
-        } catch {}
-      }
-      // A part that springs in from nothing dips under zero for a frame: that is a circle of no size, not a failure.
-      const C = CanvasRenderingContext2D.prototype as any;
-      const { arc, ellipse, arcTo } = C;
-      C.arc = function (x: number, y: number, r: number, ...a: any[]) { return arc.call(this, x, y, Math.max(0, r), ...a); };
-      C.ellipse = function (x: number, y: number, rx: number, ry: number, ...a: any[]) { return ellipse.call(this, x, y, Math.max(0, rx), Math.max(0, ry), ...a); };
-      C.arcTo = function (x1: number, y1: number, x2: number, y2: number, r: number) { return arcTo.call(this, x1, y1, x2, y2, Math.max(0, r)); };
-      try {
-        (window as any).__draw = new Function(`${src}\nreturn draw;`)();
-        return typeof (window as any).__draw === 'function' ? '' : 'draw is not a function';
-      } catch (e: any) {
-        return String(e?.message || e);
-      }
-    }, code);
-    if (ok) throw new Error(`the code does not run: ${ok}`);
-    const n = Math.round(dur * FPS);
+          (window as any).__draw = new Function(`${src}\nreturn draw;`)();
+          return typeof (window as any).__draw === 'function' ? '' : 'draw is not a function';
+        } catch (e: any) {
+          return String(e?.message || e);
+        }
+      }, code);
+      if (ok) throw new Error(`the code does not run: ${ok}`);
+    };
+    await Promise.all(pages.map(open));
+    const fps = o.fps || FPS;
+    const n = Math.round(dur * fps);
     let review = '';
     let blank = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / FPS;
-      const r: { png: string; err: string; empty: boolean; jpg: string } = await page.evaluate(
-        (tt: number, d: number, pal: Palette, wantJpg: boolean) => {
-          const c = document.getElementById('c') as HTMLCanvasElement;
-          const ctx = c.getContext('2d')!;
-          ctx.save();
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.clearRect(0, 0, c.width, c.height);
-          ctx.restore();
-          let err = '';
-          ctx.save();
-          try {
-            (window as any).__draw(ctx, tt, d, c.width, c.height, pal);
-          } catch (e: any) {
-            err = String(e?.message || e);
-          }
-          ctx.restore();
-          // Is anything drawn? A few sample rows are enough.
-          let empty = true;
-          const data = ctx.getImageData(0, 0, c.width, c.height).data;
-          for (let k = 3; k < data.length; k += 4 * 97) if (data[k] > 8) { empty = false; break; }
-          let jpg = '';
-          if (wantJpg) {
-            const v = document.createElement('canvas');
-            v.width = c.width;
-            v.height = c.height;
-            const vx = v.getContext('2d')!;
-            vx.fillStyle = '#5b6170';
-            vx.fillRect(0, 0, v.width, v.height);
-            vx.drawImage(c, 0, 0);
-            jpg = v.toDataURL('image/jpeg', 0.85).split(',')[1];
-          }
-          return { png: c.toDataURL('image/png').split(',')[1], err, empty, jpg };
-        },
-        t,
-        dur,
-        P,
-        i === Math.round(n * 0.62),
-      );
-      if (r.err) throw new Error(`the drawing failed at ${t.toFixed(2)} s: ${r.err}`);
-      if (r.empty && t > 0.6 && t < dur - 0.6) blank++;
-      if (r.jpg) review = r.jpg;
-      fs.writeFileSync(path.join(frames, `${String(i).padStart(4, '0')}.png`), Buffer.from(r.png, 'base64'));
-      o.onFrame?.(i + 1, n);
-    }
+    let next = 0;
+    let done = 0;
+    const work = async (page: (typeof pages)[number]) => {
+      for (let i = next++; i < n; i = next++) {
+        const t = i / fps;
+        const r: { png: string; err: string; empty: boolean; jpg: string } = await page.evaluate(
+          (tt: number, d: number, pal: Palette, wantJpg: boolean) => {
+            const c = document.getElementById('c') as HTMLCanvasElement;
+            const ctx = c.getContext('2d')!;
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, c.width, c.height);
+            ctx.restore();
+            let err = '';
+            ctx.save();
+            try {
+              (window as any).__draw(ctx, tt, d, c.width, c.height, pal);
+            } catch (e: any) {
+              err = String(e?.message || e);
+            }
+            ctx.restore();
+            // Is anything drawn? A few sample rows are enough.
+            let empty = true;
+            const data = ctx.getImageData(0, 0, c.width, c.height).data;
+            for (let k = 3; k < data.length; k += 4 * 97) if (data[k] > 8) { empty = false; break; }
+            let jpg = '';
+            if (wantJpg) {
+              const v = document.createElement('canvas');
+              v.width = c.width;
+              v.height = c.height;
+              const vx = v.getContext('2d')!;
+              vx.fillStyle = '#5b6170';
+              vx.fillRect(0, 0, v.width, v.height);
+              vx.drawImage(c, 0, 0);
+              jpg = v.toDataURL('image/jpeg', 0.85).split(',')[1];
+            }
+            return { png: c.toDataURL('image/png').split(',')[1], err, empty, jpg };
+          },
+          t,
+          dur,
+          P,
+          i === Math.round(n * 0.62),
+        );
+        if (r.err) throw new Error(`the drawing failed at ${t.toFixed(2)} s: ${r.err}`);
+        if (r.empty && t > 0.6 && t < dur - 0.6) blank++;
+        if (r.jpg) review = r.jpg;
+        fs.writeFileSync(path.join(frames, `${String(i).padStart(4, '0')}.png`), Buffer.from(r.png, 'base64'));
+        o.onFrame?.(++done, n);
+      }
+    };
+    await Promise.all(pages.map(work));
     if (blank > n * 0.3) throw new Error('the drawing is empty most of the time');
     return { frames, review };
   } catch (e) {

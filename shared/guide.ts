@@ -65,7 +65,7 @@ export const FEATURES: FeatureGroup[] = [
     name: w('עורכים ביד', 'Editing by hand'),
     items: [
       f('cut', '0.11.0', 'ready', w('לחתוך', 'Cut'), w('להוריד התחלה, סוף, קטע מהאמצע או את כל השתיקות.', 'Remove the beginning, the end, a part from the middle, or all the silences.'), w('לצד הסרטון: לחתוך', 'Beside the video: Cut'), { open: 'tool:cut' }),
-      f('anims', '0.27.0', 'ready', w('אנימציות מוכנות', 'Ready animations'), w('שש אנימציות: מספר שרץ, גרף שגדל, השוואה, רשימה עם ✓, שם ותפקיד, וציטוט. בוחרים, כותבים את המילים, רואים אותה זזה ומוסיפים. אפשר לשנות את המילים גם אחר כך. היא נכנסת איפה שלא מסתירים פנים או כתוביות, והעריכה האוטומטית מוסיפה אחת כשנאמרים מספר, רשימה או השוואה.', 'Six animations: a number that counts, a growing chart, side by side, a ticked list, name and role, and a quote. Choose one, write the words, see it move, and add it. The words can be changed later. It goes where it covers no face and no captions, and the automatic edit adds one when a number, a list or a comparison is said.'), w('לצד הסרטון: אנימציות', 'Beside the video: Animations'), { open: 'tool:anims' }),
+      f('anims', '0.27.0', 'ready', w('אנימציות מוכנות', 'Ready animations'), w('שמונה אנימציות בחמישה סגנונות: ענק, נייר גזור, קוביות, ספורט וציור ביד. כותרת, מספר שרץ, כמה מתוך כמה, גרף שגדל, השוואה, רשימה עם ✓, שם ותפקיד, וציטוט. בוחרים סגנון, כותבים את המילים, רואים אותה זזה על הסרטון שלכם ומוסיפים. אפשר לשים אותה מאחורי הדובר, ולשנות הכול גם אחר כך. היא נכנסת איפה שלא מסתירים פנים, כתוביות או כיתוב שכבר בצילום, והעריכה האוטומטית מוסיפה אחת כשנאמרים מספר, רשימה או השוואה.', 'Eight animations in five looks: giant, cut paper, blocks, sport and by hand. A title, a number that counts, so many out of so many, a growing chart, side by side, a ticked list, name and role, and a quote. Choose a look, write the words, see it move over your own video, and add it. It can go behind the speaker, and everything can be changed later. It goes where it covers no face, no captions and no writing already in the footage, and the automatic edit adds one when a number, a list or a comparison is said.'), w('לצד הסרטון: אנימציות', 'Beside the video: Animations'), { open: 'tool:anims' }),
       f('captions', '0.1.0', 'ready', w('כתוביות', 'Captions'), w('תמלול בעברית ובאנגלית, תשעה סגנונות, תיקון מילים, תרגום, והעלאה של קובץ כתוביות: SRT, VTT, או SBV מיוטיוב.', 'Transcription in Hebrew and English, nine looks, fixing words, translation, and uploading a subtitle file: SRT, VTT, or SBV from YouTube.'), w('לצד הסרטון: כתוביות', 'Beside the video: Captions'), { open: 'tool:captions', needs: w('תרגום צריך מודל AI', 'Translation needs an AI model') }),
       f('titles', '0.1.0', 'ready', w('כותרות וגופנים', 'Titles and fonts'), w('סגנונות כותרת מוכנים, כל גופן של Google, והעלאת גופן משלך.', 'Ready title looks, any Google font, and your own font files.'), w('לצד הסרטון: כותרת', 'Beside the video: Title'), { open: 'tool:text' }),
       f('music', '0.11.0', 'ready', w('מוזיקה ואפקטים קוליים', 'Music and sound effects'), w('שיר מהמחשב, מוזיקה חינם, ואפקטים קצרים.', 'A song from the computer, free music, and short effects.'), w('לצד הסרטון: מוזיקה', 'Beside the video: Music'), { open: 'tool:sounds' }),
@@ -131,6 +131,19 @@ export const FEATURES: FeatureGroup[] = [
 
 /** Newest first. The first one is the version that runs. */
 export const RELEASES: Release[] = [
+  {
+    version: '0.28.0',
+    date: '2027-01-01',
+    title: w('אנימציות עם אופי', 'Animations with character'),
+    added: [
+      w('חמישה סגנונות חדשים במקום העיצוב הקודם: ענק, נייר גזור, קוביות בתלת־ממד, ספורט וציור ביד. לכל סגנון חומר, אותיות ותנועה משלו.', 'Five new looks in place of the old design: giant, cut paper, 3D blocks, sport and by hand. Each has its own material, type and way of moving.'),
+      w('שתי אנימציות נוספו: כותרת, וכמה מתוך כמה. עכשיו יש שמונה, וכל אחת עובדת בכל סגנון.', 'Two more animations: a title, and so many out of so many. There are eight now, and each works in every look.'),
+      w('מאחורי הדובר: המילים עומדות מאחוריכם בתוך הצילום. הפעם הראשונה בסרטון לוקחת כמה דקות.', 'Behind the speaker: the words stand behind you, inside the shot. The first time in a video takes a few minutes.'),
+      w('בוחרים איזו מילה בולטת, ורואים את האנימציה זזה על תמונה מהסרטון שלכם.', 'Choose which word stands out, and see the animation move over a picture from your own video.'),
+      w('האנימציה לא מסתירה כיתוב שכבר נמצא בצילום, כמו כתוביות צרובות או פס של חדשות.', 'The animation does not cover writing that is already in the footage, like burned-in captions or a news strap.'),
+      w('אנימציה נוצרת מהר יותר, ובסרטון של 60 פריימים היא נעה ב־60.', 'An animation is made faster, and in a 60 frames a second video it moves at 60.'),
+    ],
+  },
   {
     version: '0.27.0',
     date: '2027-01-01',

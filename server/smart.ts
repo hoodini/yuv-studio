@@ -75,6 +75,17 @@ export async function detectFaces(asset: Asset, from: number, to: number, update
   return (JSON.parse(line).samples || []).map(([t, u, v, s]: (number | null)[]) => ({ t, u, v, s }));
 }
 
+/** Writing that is already part of the picture (captions or a news strap burned into the file): where, as fractions of it. */
+export async function detectBurned(asset: Asset, from: number, to: number): Promise<[number, number, number, number][]> {
+  const py = asset.kind === 'video' && (await checkPython());
+  if (!py) return [];
+  const [aw, ah] = [asset.width || 16, asset.height || 9];
+  const w = aw < ah ? 480 : 640;
+  const h = Math.max(2, Math.round((w * ah) / aw / 2) * 2);
+  const { stdout } = await run(py, [path.join(HERE, 'burned.py'), FFMPEG, asset.path, String(Math.max(0, from)), String(Math.max(0.5, to - from)), String(w), String(h)]);
+  return JSON.parse(stdout.toString().trim().split('\n').pop() || '{}').boxes || [];
+}
+
 /**
  * Make the project vertical (or any narrower size) and keep the speaker in the frame: every main video clip gets
  * keyframes that follow the face. Clips that are picture-in-picture or already animated are left alone.
